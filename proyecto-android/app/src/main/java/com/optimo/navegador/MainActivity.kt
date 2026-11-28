@@ -4089,6 +4089,7 @@ class MainActivity : Activity() {
             return
         }
         val delDispositivo = origenDelDispositivo(uri)
+        origenLocalTexto = (uri.scheme ?: "?") + "://" + (uri.authority ?: "")
         Thread {
             var archivo: File? = null
             var error: String? = null
@@ -4140,18 +4141,39 @@ class MainActivity : Activity() {
      * como del dispositivo según el ajuste «Descargas cuenta como del dispositivo» (Menú › General). Cualquier otro proveedor cuenta como
      * «de fuera». Es una heurística: Android no dice de dónde vino un archivo.
      */
+    /** Origen del último .html abierto (esquema y proveedor), para explicar por qué se pregunta. */
+    private var origenLocalTexto = ""
+
     private fun origenDelDispositivo(uri: Uri): Boolean {
         val descargas = ajustes.htmlDescargasConfianza
+        fun enDescargas(ruta: String) = ruta.lowercase().replace('\\', '/').split('/', ':').any { it == "download" || it == "downloads" }
         return try {
             when (uri.scheme?.lowercase()) {
-                "file" -> descargas || !(uri.path ?: "").lowercase().split('/').any { it == "download" || it == "downloads" }
-                "content" -> when (uri.authority) {
-                    "com.android.providers.downloads.documents" -> descargas
-                    "com.android.externalstorage.documents" -> {
-                        val id = android.provider.DocumentsContract.getDocumentId(uri).lowercase()
-                        descargas || !id.substringAfter(':').split('/').any { it == "download" || it == "downloads" }
+                "file" -> descargas || !enDescargas(uri.path ?: "")
+                "content" -> {
+                    val aut = (uri.authority ?: "").lowercase()
+                    when {
+                        aut == "com.android.providers.downloads.documents" || aut == "downloads" -> descargas
+                        aut == "com.android.externalstorage.documents" ->
+                            descargas || !enDescargas(android.provider.DocumentsContract.getDocumentId(uri))
+                        aut == "media" || aut == "com.android.providers.media.documents" -> {
+                            // MediaStore: la carpeta sale de la ruta o de la ruta relativa, si el sistema la da
+                            var ruta = uri.toString()
+                            try {
+                                contentResolver.query(uri, arrayOf("relative_path", "_data"), null, null, null)?.use { c ->
+                                    if (c.moveToFirst()) for (k in 0 until c.columnCount) ruta += "/" + (c.getString(k) ?: "")
+                                }
+                            } catch (e: Exception) {
+                            }
+                            descargas || !enDescargas(ruta)
+                        }
+                        aut.startsWith(packageName) -> true
+                        // Gestores de archivos (Archivos de Google, Samsung, MiXplorer…): no dicen la carpeta, se decide por la ruta del enlace
+                        aut.contains("documentsui") || aut.contains("myfiles") || aut.contains("filemanager") ||
+                            aut.contains("nbu.files") || aut.contains("mixplorer") || aut.contains("explorer") ->
+                            descargas || !enDescargas(Uri.decode(uri.path ?: ""))
+                        else -> false
                     }
-                    else -> false
                 }
                 else -> false
             }
@@ -4186,7 +4208,7 @@ class MainActivity : Activity() {
             "Sin JavaScript"
         )
         nuevoDialogo()
-            .setTitle(nombre + (if (modo == 3) " viene de fuera y contiene JavaScript" else " contiene JavaScript"))
+            .setTitle(nombre + (if (modo == 3) " viene de fuera (" + origenLocalTexto + ") y contiene JavaScript" else " contiene JavaScript"))
             .setItems(opciones) { _, i ->
                 when (i) {
                     0 -> pedirEspacioApp(archivo, nombre)
