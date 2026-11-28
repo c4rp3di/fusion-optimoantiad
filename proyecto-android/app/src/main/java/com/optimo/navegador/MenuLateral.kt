@@ -13,7 +13,7 @@ enum class AccionMenu(val cierra: Boolean = true) {
     PAGINAS_GUARDADAS, APPS_LOCALES, LISTAS_ENLACES, REABRIR, CERRAR_TODAS, SALIR,
     MEDIA, SEGUNDO_PLANO, LECTURA_VOZ,
     BARRA, INICIO_AJUSTES, OSCURECER(false), AHORRO(false),
-    MOTOR, ARRANQUE, HTML_LOCALES, DEV_CAPTURA(false), COPIA, ACERCA
+    MOTOR, ARRANQUE, DEV_CAPTURA(false), COPIA, ACERCA
 }
 
 /** Un botón de los accesos rápidos del menú. */
@@ -88,6 +88,9 @@ interface AnfitrionMenu {
 
     /** Nombre corto del modo elegido para abrir los .html del dispositivo. */
     fun htmlLocales(): String
+
+    /** Abre una aplicación web guardada (la dirección de su copia) en una pestaña. */
+    fun abrirApp(url: String)
     fun oscurecer(): Boolean
     fun ahorro(): String
     fun devCaptura(): Boolean
@@ -110,6 +113,7 @@ class MenuLateral(
         const val MULTIMEDIA = "multimedia"
         const val GENERAL = "general"
         const val CONSERVAR = "conservar"
+        const val HTMLLOCAL = "html_local"
     }
 
     private val privada = g.pestana()?.privada == true
@@ -122,6 +126,9 @@ class MenuLateral(
         hoja.interceptarAtras {
             if (pagina == CONSERVAR) {
                 ir(PAGINA)
+                true
+            } else if (pagina == HTMLLOCAL) {
+                ir(GENERAL)
                 true
             } else if (pagina != RAIZ) {
                 ir(RAIZ)
@@ -156,6 +163,7 @@ class MenuLateral(
             MULTIMEDIA -> pintarMultimedia()
             GENERAL -> pintarGeneral()
             CONSERVAR -> pintarConservar()
+            HTMLLOCAL -> pintarHtmlLocal()
             else -> pintarRaiz()
         }
     }
@@ -262,6 +270,66 @@ class MenuLateral(
         hoja.fila("Ir a la pantalla de inicio", icono = "⌂") { hacer(AccionMenu.IR_INICIO) }
     }
 
+    // ---------------------------------------------------------------- archivos .html y aplicaciones web
+
+    private fun pintarHtmlLocal() {
+        hoja.barraTitulo("Archivos .html y aplicaciones", { ir(GENERAL) }, { hoja.cerrar() })
+        hoja.seccion("Al abrir un .html con JavaScript")
+        val modos = listOf(
+            Pair("Preguntar siempre", "Eliges cada vez cómo abrirlo"),
+            Pair("Sin JavaScript", "Solo se ve el archivo; nada se ejecuta"),
+            Pair("Con JavaScript, sin red ni datos", "Se ejecuta, pero no usa internet ni guarda nada"),
+            Pair("Aplicación web", "Con red y datos propios, como en otro navegador. Directo si el archivo es tuyo; si viene de fuera, pregunta")
+        )
+        val modo = ajustes.htmlLocalModo
+        for (i in modos.indices) {
+            hoja.fila(modos[i].first, modos[i].second, null, icono = if (modo == i) "●" else "○") {
+                ajustes.htmlLocalModo = i
+                repintar()
+            }
+        }
+        hoja.nota("Un .html sin JavaScript se abre siempre sin preguntar.")
+
+        hoja.seccion("Origen del archivo")
+        hoja.interruptor(
+            "Descargas cuenta como del dispositivo",
+            if (modo == 3) "Los .html de la carpeta Descargas se abren sin preguntar. Desactívalo para que pregunten" else "Solo se usa con el modo «Aplicación web»",
+            ajustes.htmlDescargasConfianza
+        ) { v ->
+            ajustes.htmlDescargasConfianza = v
+            repintar()
+        }
+        hoja.nota("Los archivos que llegan por correo, mensajería, la nube u otro navegador siempre preguntan.")
+
+        val apps = AppLocal.registradas()
+        hoja.seccion("Aplicaciones web guardadas · " + apps.size)
+        if (apps.isEmpty()) {
+            hoja.nota("Aún no hay ninguna. Aparecen al abrir un .html como aplicación web.")
+        }
+        val fecha = java.text.DateFormat.getDateInstance(java.text.DateFormat.SHORT)
+        for (a in apps.take(3)) {
+            val conservada = (ajustes.conservadoDe(AppLocal.host(a.espacio)) and Conservar.DATOS) != 0
+            hoja.filaLista(
+                a.nombre.firstOrNull()?.uppercase() ?: "?", tonoDe(a.espacio), a.nombre,
+                "espacio " + a.espacio + " · " + fecha.format(java.util.Date(a.ultima)) + (if (conservada) " · 🔒 datos conservados" else ""), null,
+                {
+                    if (a.copia.isEmpty()) {
+                        hacer(AccionMenu.APPS_LOCALES)
+                    } else {
+                        hoja.cerrar()
+                        g.abrirApp(a.copia)
+                    }
+                },
+                { hacer(AccionMenu.APPS_LOCALES) }, { hacer(AccionMenu.APPS_LOCALES) }
+            )
+        }
+        hoja.fila("Ver todas, abrir y borrar datos", null, apps.size.toString(), icono = "🧩") { hacer(AccionMenu.APPS_LOCALES) }
+        hoja.nota("«Borrar todo» y «Borrar cookies y datos de todos los sitios» también borran los datos de las aplicaciones, salvo las que conserven los suyos.")
+
+        hoja.seccion("También")
+        hoja.fila("Privacidad y datos por sitio", icono = "🔒") { hacer(AccionMenu.PRIVACIDAD) }
+    }
+
     // ---------------------------------------------------------------- conservar el sitio de la pestaña
 
     private fun pintarConservar() {
@@ -291,16 +359,7 @@ class MenuLateral(
         sub("General")
         hoja.fila("Buscador", null, g.buscador(), icono = "🔍") { hacer(AccionMenu.MOTOR) }
         hoja.fila("Al abrir Optimo", null, g.arranque(), icono = "🚀") { hacer(AccionMenu.ARRANQUE) }
-        hoja.fila("Aplicaciones web guardadas", "Los .html que abres como aplicación, con sus datos", icono = "🧩") { hacer(AccionMenu.APPS_LOCALES) }
-        hoja.fila("Archivos .html del dispositivo", "Cómo se abren los que traen JavaScript", g.htmlLocales(), icono = "📄") { hacer(AccionMenu.HTML_LOCALES) }
-        hoja.interruptor(
-            "Descargas cuenta como del dispositivo",
-            "En el modo «Aplicación web»: los .html de la carpeta Descargas se abren sin preguntar. Desactívalo para que pregunten",
-            ajustes.htmlDescargasConfianza
-        ) { v ->
-            ajustes.htmlDescargasConfianza = v
-            repintar()
-        }
+        hoja.fila("Archivos .html y aplicaciones", "Cómo se abren, aplicaciones guardadas", g.htmlLocales(), icono = "📄") { ir(HTMLLOCAL) }
         hoja.interruptor("Herramientas de desarrollo: capturar desde el inicio", "Recarga las páginas abiertas para aplicarlo", g.devCaptura()) { hacer(AccionMenu.DEV_CAPTURA) }
         hoja.fila("Copia de seguridad", "Exportar e importar tus datos", icono = "💽") { hacer(AccionMenu.COPIA) }
         hoja.fila("Acerca de Optimo", icono = "ℹ") { hacer(AccionMenu.ACERCA) }
