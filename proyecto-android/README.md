@@ -842,3 +842,10 @@ Sin compilar ni probar todavía (sobre 1.45.2).
   - **También:** acceso a Privacidad y datos por sitio.
 - Se quitan la acción `HTML_LOCALES` y el diálogo de modo de 1.45.0; el ajuste sigue siendo `html_local_modo`/`html_descargas`.
 - **A probar:** la fila de General y que su valor cambie; cada modo (un toque basta) y que un .html se comporte como el modo elegido; el interruptor de Descargas; que tocar una aplicación la abra; «Ver todas…» abre Guardados › Aplicaciones; «‹» vuelve a General.
+
+## 1.46.1 — Descargas se reconoce mejor como «del dispositivo»
+
+Sin compilar ni probar todavía.
+
+- El origen de un .html se decide ahora también para el proveedor de medios (MediaStore, por ruta relativa) y para gestores de archivos (Archivos de Google, Samsung, MiXplorer…, por la ruta del enlace), que antes contaban siempre como «de fuera» aunque el archivo estuviera en Descargas. Los archivos de Optimo mismo cuentan como del dispositivo.
+- Si aun así pregunta, el título del diálogo indica el proveedor (p. ej. `content://…`) para poder ampliar la lista.
