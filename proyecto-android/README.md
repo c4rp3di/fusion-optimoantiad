@@ -830,3 +830,15 @@ Sin compilar ni probar todavía (sobre 1.45.1).
 
 - **Menú › General** tiene, bajo «Archivos .html del dispositivo», el interruptor **«Descargas cuenta como del dispositivo»** (`html_descargas`, activado por defecto; entra en la copia de seguridad). Activado, los .html de Descargas se abren directo como aplicación en el modo «Aplicación web»; desactivado, preguntan como los de otras apps (el almacenamiento interno o la tarjeta fuera de Descargas sigue contando como del dispositivo). No hace falta recompilar para cambiarlo.
 - **A probar:** con el interruptor activado, un .html de Descargas abre directo; desactivado, pregunta; un .html de otra carpeta abre directo en ambos casos.
+
+## 1.46.0 — «Archivos .html y aplicaciones»: todo en una pantalla
+
+Sin compilar ni probar todavía (sobre 1.45.2).
+
+- **Menú › General › «Archivos .html y aplicaciones»** (una sola fila, con el modo elegido como valor) sustituye a las tres filas de 1.45.x («Aplicaciones web guardadas», «Archivos .html del dispositivo» y el interruptor de Descargas). Abre una pantalla del propio menú, con los mismos componentes de siempre (secciones, filas, interruptores y filas de lista), que se cierra con «‹» a General:
+  - **Al abrir un .html con JavaScript:** las cuatro opciones (Preguntar siempre, Sin JavaScript, Con JavaScript sin red ni datos, Aplicación web) como lista de selección única (●/○); se cambia con un toque y no hace falta salir.
+  - **Origen del archivo:** «Descargas cuenta como del dispositivo» (atenuado en el texto cuando el modo no es «Aplicación web») y una nota de que correo, mensajería, la nube y otros navegadores siempre preguntan.
+  - **Aplicaciones web guardadas · n:** las tres más recientes (toque: abrir; pulsación larga: Guardados › Aplicaciones) con su espacio, fecha y «🔒 datos conservados», y «Ver todas, abrir y borrar datos» hacia Guardados › Aplicaciones.
+  - **También:** acceso a Privacidad y datos por sitio.
+- Se quitan la acción `HTML_LOCALES` y el diálogo de modo de 1.45.0; el ajuste sigue siendo `html_local_modo`/`html_descargas`.
+- **A probar:** la fila de General y que su valor cambie; cada modo (un toque basta) y que un .html se comporte como el modo elegido; el interruptor de Descargas; que tocar una aplicación la abra; «Ver todas…» abre Guardados › Aplicaciones; «‹» vuelve a General.
