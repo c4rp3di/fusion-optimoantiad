@@ -849,3 +849,7 @@ Sin compilar ni probar todavía.
 
 - El origen de un .html se decide ahora también para el proveedor de medios (MediaStore, por ruta relativa) y para gestores de archivos (Archivos de Google, Samsung, MiXplorer…, por la ruta del enlace), que antes contaban siempre como «de fuera» aunque el archivo estuviera en Descargas. Los archivos de Optimo mismo cuentan como del dispositivo.
 - Si aun así pregunta, el título del diálogo indica el proveedor (p. ej. `content://…`) para poder ampliar la lista.
+
+## 1.46.2 — Reconoce «com.carpe.gestorarchivos»
+
+Sin compilar ni probar todavía. El gestor de archivos del usuario (`content://com.carpe.gestorarchivos.fileprovider`) se añade a los gestores reconocidos (también cualquier proveedor cuyo nombre contenga «archivos»), de modo que Descargas cuenta como del dispositivo.
