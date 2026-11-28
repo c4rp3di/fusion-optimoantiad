@@ -2097,6 +2097,7 @@ class MainActivity : Activity() {
         override fun buscador(): String = Omnibox.motor(ajustes.motor).nombre
         override fun arranque(): String = nombreArranque()
         override fun htmlLocales(): String = nombreModoHtmlLocal()
+        override fun abrirApp(url: String) = cargarEnActual(url)
         override fun oscurecer(): Boolean = ajustes.oscurecerPaginas
         override fun ahorro(): String = NOMBRES_AHORRO[ajustes.ahorroDatos]
         override fun devCaptura(): Boolean = ajustes.devCaptura
@@ -2400,7 +2401,6 @@ class MainActivity : Activity() {
             }
             AccionMenu.MOTOR -> elegirMotor()
             AccionMenu.ARRANQUE -> elegirArranque()
-            AccionMenu.HTML_LOCALES -> elegirModoHtmlLocal()
             AccionMenu.DEV_CAPTURA -> {
                 ajustes.devCaptura = !ajustes.devCaptura
                 reinstalarDev()
@@ -2904,24 +2904,6 @@ class MainActivity : Activity() {
         2 -> "Con JavaScript"
         3 -> "Aplicación web"
         else -> "Preguntar"
-    }
-
-    private fun elegirModoHtmlLocal() {
-        val actual = ajustes.htmlLocalModo
-        val textos = listOf(
-            "Preguntar siempre: eliges cada vez",
-            "Sin JavaScript: solo se ve el archivo",
-            "Con JavaScript, sin red ni almacenamiento",
-            "Aplicación web (con red y datos) si el archivo es del dispositivo (Descargas según el interruptor de abajo); si viene de otra app, preguntar"
-        )
-        val items = ArrayList<Pair<String, () -> Unit>>()
-        for (i in textos.indices) {
-            items.add(Pair((if (actual == i) "● " else "") + textos[i]) {
-                ajustes.htmlLocalModo = i
-                abrirMenuLateral(MenuLateral.GENERAL)
-            })
-        }
-        opciones("Archivos .html con JavaScript", items)
     }
 
     // ---------------------------------------------------------------- ajustes por sitio: emergentes y resumen
