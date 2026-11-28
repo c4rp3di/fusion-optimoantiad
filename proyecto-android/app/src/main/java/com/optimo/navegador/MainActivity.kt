@@ -4170,7 +4170,7 @@ class MainActivity : Activity() {
                         aut.startsWith(packageName) -> true
                         // Gestores de archivos (Archivos de Google, Samsung, MiXplorer…): no dicen la carpeta, se decide por la ruta del enlace
                         aut.contains("documentsui") || aut.contains("myfiles") || aut.contains("filemanager") ||
-                            aut.contains("nbu.files") || aut.contains("mixplorer") || aut.contains("explorer") ->
+                            aut.contains("nbu.files") || aut.contains("gestorarchivos") || aut.contains("archivos") || aut.contains("mixplorer") || aut.contains("explorer") ->
                             descargas || !enDescargas(Uri.decode(uri.path ?: ""))
                         else -> false
                     }
