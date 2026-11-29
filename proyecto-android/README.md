@@ -873,3 +873,15 @@ Sobre 1.47.0. Sin compilar ni probar en el móvil; los lectores de texto sí est
 - Solo cambian `Rastreador.kt`, `RastreadorUI.kt` y `Almacen.kt`, más los dos ficheros nuevos; `MainActivity` no se toca.
 - **A probar:** rastrear un sitio con sitemap (¿aparecen páginas que no estaban?), uno sin sitemap (que no se quede esperando), uno con índice de sitemaps, una galería con `srcset` y un blog con feed RSS; comparar con los interruptores apagados.
 
+## 1.49.0 — «Todos» los tipos y resultados agrupados con grupos plegables
+
+Sobre 1.48.0. Sin compilar ni probar en el móvil; la regla de los tipos nuevos sí está probada fuera de Android (`pruebas/rastreo/probar_tipos.py`).
+
+- **Dos tipos nuevos** (`TipoEnlace.OTRO` y `TipoEnlace.PAGINA`, al final de la lista para no mover los bits ya guardados; la máscara de `enlaces_tipos` pasa a 13 bits y por defecto siguen apagados):
+  - **Otros archivos**: cualquier archivo con extensión (de 2 a 5 caracteres y con alguna letra) que no encaje en los demás tipos. Quedan fuera CSS, JS, módulos, mapas de código, fuentes e iconos, y las páginas (`.html`, `.php`…).
+  - **Página**: las páginas web enlazadas (sin extensión de archivo o `.html`, `.php`…). Las de otros sitios solo se ven con «Incluir archivos de otros sitios». Sirve también para las del sitemap y las de los feeds.
+- **Chip «Todos»** en «Qué buscar»: marca o desmarca todos los tipos de golpe (no toca el filtro propio). Una nota explica los dos tipos nuevos.
+- **Resultados agrupados por tipo, con cada grupo plegable.** Con más de 60 enlaces se agrupa por tipo desde el principio y los grupos empiezan plegados; con menos, desplegados. Tocar la cabecera pliega o despliega; cada grupo carga sus filas solo al abrirse, con su propio «Mostrar más» (150 cada vez). Al buscar, los grupos se abren para ver las coincidencias. La cabecera tiene menú (⋮ o pulsación larga): marcar todo el grupo, copiar, exportar o guardarlo como lista. Muestra cuántos hay marcados en cada grupo.
+- La búsqueda en la página abierta también entiende los tipos nuevos.
+- **A probar:** rastrear con «Todos» (¿salen archivos sueltos como .exe o .apk? ¿ningún .css/.js?), con solo «Página», y con muchos resultados (grupos plegados, abrir uno, «Mostrar más», marcar un grupo entero, exportar solo un grupo, buscar con grupos cerrados).
+
