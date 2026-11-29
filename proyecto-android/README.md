@@ -922,3 +922,9 @@ Sin compilar ni probar todavía (sobre 1.51.0). Cierra los pendientes de pestañ
 - Dos descargas a la vez, tope de 1,5 MB por imagen, reducidas a ~256 px, caché en memoria de 8 MB (nada en disco), referer de la página de origen y respetando el bloqueador de anuncios. SVG/AVIF u otros formatos que el móvil no lea muestran la extensión como marcador.
 - Con selección activa, tocar marca la miniatura y mantener pulsado inicia la selección; sin selección, tocar abre el menú del enlace.
 - Se liberan al cerrar el panel de resultados.
+
+## 1.53.1 — Rastreador: el progreso vuelve a verse mientras rastrea
+- El reloj de la hoja de progreso avanza cada segundo (antes solo al terminar cada página, y se quedaba en 00:00 mientras se leían los sitemaps o bajaba una página lenta).
+- Se avisa del progreso al empezar a leer los sitemaps («Leyendo sitemaps…») y antes de bajar cada página (muestra la dirección en curso).
+- La barra toma el mayor avance entre páginas y tiempo respecto a los topes.
+- Nuevo botón **Ver ahora**: abre la lista de lo encontrado hasta el momento sin parar el rastreo (llega al acabar la página en curso). «Ver resultados» pasa a llamarse **Terminar** (para y muestra los resultados).
