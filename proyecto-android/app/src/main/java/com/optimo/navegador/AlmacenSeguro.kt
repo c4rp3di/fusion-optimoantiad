@@ -65,7 +65,7 @@ object AlmacenSeguro {
         return true
     }
 
-    private fun cifrarBytes(claro: ByteArray, etiqueta: String): ByteArray? {
+    fun cifrarBytes(claro: ByteArray, etiqueta: String): ByteArray? {
         for (intento in 0..1) {
             try {
                 val c = Cipher.getInstance("AES/GCM/NoPadding")
@@ -85,7 +85,7 @@ object AlmacenSeguro {
         return null
     }
 
-    private fun descifrarBytes(datos: ByteArray, etiqueta: String): ByteArray? {
+    fun descifrarBytes(datos: ByteArray, etiqueta: String): ByteArray? {
         if (!esCifrado(datos) || datos.size < MAGIA.size + TAM_IV + 16) return null
         return try {
             val iv = datos.copyOfRange(MAGIA.size, MAGIA.size + TAM_IV)
