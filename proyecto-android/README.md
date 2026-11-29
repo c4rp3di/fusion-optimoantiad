@@ -885,3 +885,14 @@ Sobre 1.48.0. Sin compilar ni probar en el móvil; la regla de los tipos nuevos 
 - La búsqueda en la página abierta también entiende los tipos nuevos.
 - **A probar:** rastrear con «Todos» (¿salen archivos sueltos como .exe o .apk? ¿ningún .css/.js?), con solo «Página», y con muchos resultados (grupos plegados, abrir uno, «Mostrar más», marcar un grupo entero, exportar solo un grupo, buscar con grupos cerrados).
 
+
+## 1.50.0 — Las miniaturas de las pestañas se conservan entre sesiones
+
+Sin compilar ni probar todavía (sobre 1.49.0).
+
+- Al cerrar y volver a abrir Optimo, la cuadrícula del gestor muestra las miniaturas de las pestañas restauradas, no solo la inicial de color.
+- **Cómo:** la sesión guarda ahora también el identificador de cada pestaña (`ids` en `optimo_sesion`); al restaurar, la pestaña recupera su id y con él su miniatura, guardada en `files/miniaturas/<id>.m` (JPEG calidad 70, ~320 px, **cifrada** con la misma clave que el resto de datos locales, etiqueta «miniatura»). Una sesión de versión anterior (sin `ids`) se restaura como siempre, sin miniaturas hasta que se visiten.
+- Solo pestañas normales (las privadas, las de aplicación web y las sin conexión no se guardan). La pestaña activa se captura al pausar la app, para que tampoco le falte.
+- Solo se escriben las miniaturas nuevas o cambiadas, en un hilo aparte; al guardar la sesión se borran las de pestañas que ya no están. Se borran todas con «Borrar historial», al cerrar una pestaña y al desactivar «Recordar pestañas abiertas».
+- **Sacado de `MainActivity`:** guardar, leer y borrar la sesión pasa a `SesionPestanas.kt` (nuevo); en `MainActivity` quedan tres funciones de pocas líneas y la creación de las pestañas restauradas.
+- **A probar:** abrir varias pestañas, cerrar Optimo desde recientes, volver a abrir y mirar la cuadrícula (activa incluida); cerrar una pestaña y reabrir; «Borrar historial» vacía las miniaturas; con «Recordar pestañas» desactivado no queda nada.
