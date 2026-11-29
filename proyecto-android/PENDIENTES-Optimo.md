@@ -213,3 +213,7 @@ Pestaña «Auditoría» del panel de DevTools; ver README 1.15.0. Pendiente:
 - Rastreador: «Descargar» los enlaces marcados no está (no hay descargas de varios archivos desde la lista); se exporta o comparte la lista.
 - Rastreo en segundo plano con servicio (hoy solo con la app abierta).
 
+
+## Apuntado en 1.47.0
+- Quedan en `MainActivity` las dos clases más grandes: `ClienteWeb` (~280 líneas, 34 miembros de la actividad) y `ClienteChrome` (~220 líneas, 28 miembros). Sacarlas exige una interfaz con unos 50 métodos y mover el estado de pantalla completa y selector de archivos. Hacerlo primero con `ClienteChrome`.
+- `anfitrionMultimedia` y los ajustes de segundo plano (~60 líneas) podrían pasar a `ControlMedios.kt`.
