@@ -542,7 +542,8 @@ class Hoja(private val act: Activity, private val paleta: Paleta, private val pr
      */
     fun filaLista(
         letra: String, tono: Int, titulo: String, detalle: String?, marcado: Boolean?,
-        alTocar: () -> Unit, alMantener: (() -> Unit)?, alMenu: (() -> Unit)?, alCerrar: (() -> Unit)? = null
+        alTocar: () -> Unit, alMantener: (() -> Unit)?, alMenu: (() -> Unit)?, alCerrar: (() -> Unit)? = null,
+        alMover: ((Int) -> Unit)? = null
     ) {
         val fila = LinearLayout(act)
         fila.orientation = LinearLayout.HORIZONTAL
@@ -572,6 +573,7 @@ class Hoja(private val act: Activity, private val paleta: Paleta, private val pr
         val lp = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
         lp.leftMargin = dp(12)
         fila.addView(col, lp)
+        if (alMover != null) fila.addView(asaArrastre(fila, alMover), LinearLayout.LayoutParams(dp(36), dp(40)))
         if (alMenu != null) fila.addView(botonIcono("⋮") { alMenu() }, LinearLayout.LayoutParams(dp(40), dp(40)))
         if (alCerrar != null) fila.addView(botonIcono("✕") { alCerrar() }, LinearLayout.LayoutParams(dp(40), dp(40)))
         fila.isClickable = true
@@ -584,6 +586,52 @@ class Hoja(private val act: Activity, private val paleta: Paleta, private val pr
             }
         }
         agregar(fila)
+    }
+
+    /**
+     * Asa «≡» para arrastrar una fila dentro de su contenedor: mientras se arrastra la fila sigue al dedo y, al soltar, [alMover] recibe
+     * la posición (entre los hijos del contenedor) donde ha quedado. El contenedor solo debe tener filas de la misma lista.
+     */
+    private fun asaArrastre(fila: View, alMover: (Int) -> Unit): View {
+        val asa = texto("≡", 22f, paleta.tenue, true)
+        asa.gravity = Gravity.CENTER
+        var y0 = 0f
+        asa.setOnTouchListener { v, e ->
+            when (e.actionMasked) {
+                android.view.MotionEvent.ACTION_DOWN -> {
+                    y0 = e.rawY
+                    v.parent.requestDisallowInterceptTouchEvent(true)
+                    fila.elevation = dp(8).toFloat()
+                    fila.alpha = 0.9f
+                    true
+                }
+                android.view.MotionEvent.ACTION_MOVE -> {
+                    fila.translationY = e.rawY - y0
+                    true
+                }
+                android.view.MotionEvent.ACTION_UP, android.view.MotionEvent.ACTION_CANCEL -> {
+                    val cont = fila.parent as? LinearLayout
+                    var destino = -1
+                    if (cont != null && e.actionMasked == android.view.MotionEvent.ACTION_UP) {
+                        val centro = fila.top + fila.height / 2f + (e.rawY - y0)
+                        destino = 0
+                        for (i in 0 until cont.childCount) {
+                            val c = cont.getChildAt(i)
+                            if (c !== fila && c.top + c.height / 2f < centro) destino++
+                        }
+                        if (destino == cont.indexOfChild(fila)) destino = -1
+                    }
+                    fila.translationY = 0f
+                    fila.alpha = 1f
+                    fila.elevation = 0f
+                    v.parent.requestDisallowInterceptTouchEvent(false)
+                    if (destino >= 0) alMover(destino)
+                    true
+                }
+                else -> false
+            }
+        }
+        return asa
     }
 
     /** Barra de acciones en «píldoras»: [texto] a la izquierda (puede ir vacío) y acciones (nombre, en rojo, acción). */
