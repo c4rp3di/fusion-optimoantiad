@@ -2753,7 +2753,10 @@ class MainActivity : Activity() {
                 val host = try { Uri.parse(r.url.ifEmpty { p.url }).host ?: "" } catch (e: Exception) { "" }
                 val propio = ajustes.enlacesPropio.let { if (it.isBlank()) null else FiltroPropio(it) }
                 val mascara = ajustes.enlacesTipos
-                val todos = Enlaces.procesar(r.crudos, host, r.titulo.ifBlank { p.titulo }, propio)
+                val todos = Enlaces.procesar(
+                    r.crudos, host, r.titulo.ifBlank { p.titulo }, propio,
+                    (mascara shr TipoEnlace.OTRO.ordinal) and 1 != 0, (mascara shr TipoEnlace.PAGINA.ordinal) and 1 != 0
+                )
                     .filter { it.tipo == TipoEnlace.PROPIO || (mascara shr it.tipo.ordinal) and 1 != 0 }
                 if (todos.isEmpty()) {
                     nuevoDialogo()
