@@ -187,6 +187,32 @@ class Rastreador(
 
     val enPausa: Boolean get() = pausado
 
+    @Volatile
+    private var inicioMs = 0L
+
+    @Volatile
+    private var msPausa = 0L
+
+    @Volatile
+    private var pedidaInstantanea: ((List<EnlaceEncontrado>) -> Unit)? = null
+
+    @Volatile
+    private var accionActual = ""
+
+    /** Tiempo de rastreo en marcha (sin contar las pausas), para que el reloj avance aunque una página tarde. */
+    fun transcurrido(): Long = if (inicioMs == 0L) 0L else (SystemClock.elapsedRealtime() - inicioMs - msPausa).coerceAtLeast(0L)
+
+    /** Qué está haciendo ahora (leer sitemaps, bajar una página); vacío si nada especial. */
+    val haciendo: String get() = accionActual
+
+    /**
+     * Pide una copia de lo encontrado hasta ahora, sin parar el rastreo. Llega al hilo principal en cuanto el hilo de rastreo
+     * termina la página en curso.
+     */
+    fun pedirInstantanea(alLlegar: (List<EnlaceEncontrado>) -> Unit) {
+        pedidaInstantanea = alLlegar
+    }
+
     /** Detiene el rastreo sin perder lo encontrado; el tiempo en pausa no cuenta para el tope de minutos. */
     fun pausar() {
         pausado = true
@@ -455,15 +481,26 @@ class Rastreador(
         var tituloInicio = ""
         var motivo = "completo"
         var t0 = SystemClock.elapsedRealtime()
+        inicioMs = t0
         val limiteProf = if (cfg.soloPagina) 0 else if (cfg.profMax <= 0) Int.MAX_VALUE else cfg.profMax
         try {
-            if (cfg.sitemaps && !cfg.soloPagina) delSitemap = cargarSitemaps(hostInicio, resultados, vistas, cola)
+            if (cfg.sitemaps && !cfg.soloPagina) {
+                accionActual = "Leyendo sitemaps…"
+                val p0 = ProgresoRastreo(0, resultados.size, 0, cola.size, "", contTipo.copyOf(), repetidos, emptyList(), transcurrido(), 0)
+                principal.post { alProgreso(p0) }
+                delSitemap = cargarSitemaps(hostInicio, resultados, vistas, cola)
+                accionActual = ""
+            }
             while (cola.isNotEmpty()) {
                 while (pausado && motivoParada == null) {
                     val ini = SystemClock.elapsedRealtime()
                     Thread.sleep(200)
-                    t0 += SystemClock.elapsedRealtime() - ini
+                    val d = SystemClock.elapsedRealtime() - ini
+                    t0 += d
+                    msPausa += d
+                    atenderInstantanea(resultados)
                 }
+                atenderInstantanea(resultados)
                 val parada = motivoParada
                 if (parada != null) { motivo = parada; break }
                 if (paginas >= cfg.maxPaginas) { motivo = "tope de páginas"; break }
@@ -473,6 +510,11 @@ class Rastreador(
                 val (url, prof) = cola.removeFirst()
                 intentos++
                 if (!robotsPermite(url)) continue
+                accionActual = "Descargando"
+                val pAntes = ProgresoRastreo(
+                    paginas, resultados.size, minOf(prof, 999), cola.size, url, contTipo.copyOf(), repetidos, recientes.toList(), transcurrido(), delSitemap
+                )
+                principal.post { alProgreso(pAntes) }
                 val pagina = descargarPagina(url, hostInicio) ?: continue
                 paginas++
                 val titulo = RE_TITULO.find(pagina.html)?.let { limpio(it.groupValues[1], 120) } ?: ""
@@ -493,6 +535,13 @@ class Rastreador(
         }
         val res = ResultadoRastreo(ArrayList(resultados.values), paginas, motivo, cfg.inicio, tituloInicio)
         principal.post { alTerminar(res) }
+    }
+
+    private fun atenderInstantanea(resultados: Map<String, EnlaceEncontrado>) {
+        val f = pedidaInstantanea ?: return
+        pedidaInstantanea = null
+        val copia = ArrayList(resultados.values)
+        principal.post { f(copia) }
     }
 
     private fun anadirResultado(e: EnlaceEncontrado, origen: String, resultados: MutableMap<String, EnlaceEncontrado>) {
