@@ -915,3 +915,10 @@ Sin compilar ni probar todavía (sobre 1.51.0). Cierra los pendientes de pestañ
 - **Sesión:** además de las direcciones y los ids, ahora se guardan por pestaña si está fijada, su grupo y la versión de escritorio elegida a mano (antes se perdía al reiniciar); los grupos, cifrados (`grupos_c`). Sesiones antiguas se restauran como siempre.
 - **Código:** la lógica de orden/fijado/grupos vive en `GruposPestanas.kt` y la de la sesión en `SesionPestanas.kt`; en `MainActivity` solo quedan dos líneas en el anfitrión del gestor, una condición en `cerrarTodas` y `e.aplicarA(p)` al restaurar.
 - **A probar:** fijar y soltar (orden, sin ✕, «Cerrar todas» las respeta y también «Cerrar todas» del menú principal); crear grupo con nombre y color, añadir varias pestañas, renombrar, cambiar color, deshacer; cerrar y reabrir Optimo (fijadas, grupos y escritorio de cada pestaña); arrastrar con el asa; que «Mover al principio/final» respete las fijadas.
+
+## 1.53.0 — Rastreador: miniaturas de imágenes (opcional)
+- Nuevo archivo `MiniaturasEnlaces.kt`: rejilla de 3 columnas para el grupo «Imagen» de los resultados. Desactivado por defecto (`rastro_miniaturas`).
+- Se activa en «Más › Miniaturas de imágenes» o en el menú del grupo Imagen. Solo se descargan al abrir el grupo, de 30 en 30 («Mostrar más»).
+- Dos descargas a la vez, tope de 1,5 MB por imagen, reducidas a ~256 px, caché en memoria de 8 MB (nada en disco), referer de la página de origen y respetando el bloqueador de anuncios. SVG/AVIF u otros formatos que el móvil no lea muestran la extensión como marcador.
+- Con selección activa, tocar marca la miniatura y mantener pulsado inicia la selección; sin selección, tocar abre el menú del enlace.
+- Se liberan al cerrar el panel de resultados.
