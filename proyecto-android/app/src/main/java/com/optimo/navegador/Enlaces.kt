@@ -20,7 +20,14 @@ enum class TipoEnlace(val etiqueta: String) {
     COMPRIMIDO("Comprimido"),
     DOCUMENTO("Documento"),
     IMAGEN("Imagen"),
-    PROPIO("Propio")
+    PROPIO("Propio"),
+
+    // Al final para no mover los bits de lo que ya hay guardado (la máscara de tipos usa el orden).
+    /** Cualquier archivo con extensión que no encaja en los demás tipos (sin CSS, JS, fuentes ni iconos). */
+    OTRO("Otros archivos"),
+
+    /** Páginas web enlazadas. */
+    PAGINA("Página")
 }
 
 /** Enlace tal como lo recoge `assets/enlaces/extraer.js`, con el texto que lo rodea. */
@@ -100,6 +107,24 @@ object Enlaces {
     private val COMPRIMIDO = setOf("zip", "rar", "7z", "tar", "gz", "tgz", "bz2", "xz", "iso")
     private val DOCUMENTO = setOf("pdf", "epub", "mobi", "azw3", "cbz", "cbr", "doc", "docx", "xls", "xlsx", "ppt", "pptx", "txt", "odt")
     private val IMAGEN = setOf("jpg", "jpeg", "png", "gif", "webp", "bmp", "svg", "avif")
+
+    /** Extensiones de páginas web (más las que no tienen extensión). */
+    private val EXT_PAGINA = setOf("html", "htm", "xhtml", "php", "asp", "aspx", "jsp", "shtml", "cfm", "cgi")
+
+    /** Archivos de soporte de las páginas: no cuentan como «otros archivos». */
+    private val EXT_SOPORTE = setOf("css", "js", "mjs", "map", "woff", "woff2", "ttf", "otf", "eot", "ico", "cur")
+
+    /** ¿La dirección parece una página web (http o https, sin extensión de archivo)? */
+    fun esUrlDePagina(url: String): Boolean {
+        if (url.length > 400) return false
+        val minus = url.lowercase()
+        if (!(minus.startsWith("http://") || minus.startsWith("https://"))) return false
+        val ext = extension(url)
+        return ext.isEmpty() || EXT_PAGINA.contains(ext)
+    }
+
+    /** Una extensión de archivo creíble: de 2 a 5 caracteres y con alguna letra (no «2» de «v1.2»). */
+    private fun extensionCreible(ext: String): Boolean = ext.length in 2..5 && ext.any { it.isLetter() }
 
     private val HOSTS_NUBE = listOf(
         "mediafire.com", "drive.google.com", "dropbox.com", "1fichier.com", "gofile.io", "pixeldrain.com",
@@ -202,7 +227,7 @@ object Enlaces {
     }
 
     /** Clasifica un enlace; null si no es de ningún tipo buscado. */
-    fun clasificar(c: EnlaceCrudo, paginaHost: String, tituloPagina: String, propio: FiltroPropio?): EnlaceEncontrado? {
+    fun clasificar(c: EnlaceCrudo, paginaHost: String, tituloPagina: String, propio: FiltroPropio?, otros: Boolean = false): EnlaceEncontrado? {
         val url = c.url.trim()
         if (url.isEmpty() || url.length > 4000) return null
         val minus = url.lowercase()
@@ -241,11 +266,22 @@ object Enlaces {
             DOCUMENTO.contains(ext) -> TipoEnlace.DOCUMENTO
             IMAGEN.contains(ext) -> TipoEnlace.IMAGEN
             propio != null && propio.coincide(url) -> TipoEnlace.PROPIO
+            otros && extensionCreible(ext) && !EXT_PAGINA.contains(ext) && !EXT_SOPORTE.contains(ext) -> TipoEnlace.OTRO
             else -> return null
         }
         val nombreOrigen = nombreDe(c, tipo, url, tituloPagina, host)
         val externo = dominioBase(host) != dominioBase(paginaHost)
         return EnlaceEncontrado(url, tipo, nombreOrigen.first, nombreOrigen.second, -1L, host, externo)
+    }
+
+    /** Una página web enlazada, como resultado de tipo [TipoEnlace.PAGINA]. Null si no parece una página. */
+    fun comoPagina(c: EnlaceCrudo, paginaHost: String, tituloPagina: String): EnlaceEncontrado? {
+        val url = c.url.trim()
+        if (!esUrlDePagina(url)) return null
+        val host = (Uri.parse(url).host ?: "").lowercase()
+        if (host.isEmpty()) return null
+        val n = nombreDe(c, TipoEnlace.PAGINA, url, tituloPagina, host)
+        return EnlaceEncontrado(url, TipoEnlace.PAGINA, n.first, n.second, -1L, host, dominioBase(host) != dominioBase(paginaHost))
     }
 
     fun clave(e: EnlaceEncontrado): String {
@@ -258,10 +294,13 @@ object Enlaces {
     }
 
     /** Clasifica todos los enlaces de la página, quita repetidos (un magnet se repite por su hash) y conserva el mejor nombre. */
-    fun procesar(crudos: List<EnlaceCrudo>, paginaHost: String, tituloPagina: String, propio: FiltroPropio?): List<EnlaceEncontrado> {
+    fun procesar(
+        crudos: List<EnlaceCrudo>, paginaHost: String, tituloPagina: String, propio: FiltroPropio?,
+        otros: Boolean = false, paginas: Boolean = false
+    ): List<EnlaceEncontrado> {
         val mapa = LinkedHashMap<String, EnlaceEncontrado>()
         for (c in crudos) {
-            val e = clasificar(c, paginaHost, tituloPagina, propio) ?: continue
+            val e = clasificar(c, paginaHost, tituloPagina, propio, otros) ?: (if (paginas) comoPagina(c, paginaHost, tituloPagina) else null) ?: continue
             val k = clave(e)
             val previo = mapa[k]
             if (previo == null || pesoOrigen(e.origenNombre) > pesoOrigen(previo.origenNombre)) mapa[k] = e
