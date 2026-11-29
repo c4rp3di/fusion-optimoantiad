@@ -236,3 +236,6 @@ Pestaña «Auditoría» del panel de DevTools; ver README 1.15.0. Pendiente:
 ## Apuntado en 1.53.0
 - Miniaturas: se cargan por lotes de 30 del grupo abierto, no solo las filas visibles; no se envían cookies (webs que exigen sesión mostrarán el marcador).
 - Siguiente, en este orden: perfiles de filtro, reanudar un rastreo, tamaño por HEAD, paginación inteligente, segundo hilo y duplicados.
+
+## Apuntado en 1.53.1
+- «Ver ahora» no se actualiza solo: es una copia del momento; para ver más hay que volver a pedirla. Durante la lectura de sitemaps (puede tardar) no se atiende.
