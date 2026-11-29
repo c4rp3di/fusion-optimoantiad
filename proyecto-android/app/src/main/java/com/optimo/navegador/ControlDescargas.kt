@@ -3,6 +3,7 @@ package com.optimo.navegador
 import android.app.Activity
 import android.app.DownloadManager
 import android.content.Context
+import android.content.Intent
 import android.net.Uri
 import android.os.Build
 import android.os.Environment
@@ -25,7 +26,13 @@ interface AnfitrionControlDescargas {
     fun paginaActual(): String
     fun appActual(): Pestana?
     fun avisar(texto: String)
+    fun abrirEnPestana(url: String)
+    fun copiar(texto: String)
+    fun volverAlMenu()
 }
+
+/** Descarga de una aplicación web en curso: nombre, bytes guardados y total (0 si la página no lo dijo). */
+class ProgresoBlob(val nombre: String, val bytes: Long, val total: Long)
 
 /**
  * Descargas de Optimo: las normales (con el gestor de descargas de Android: comprueba la dirección, pide confirmar y el nombre si
@@ -89,11 +96,55 @@ class ControlDescargas(
         }
     }
 
+    // ---------------------------------------------------------------- pantalla de Descargas
+
+    /** Pantalla de Descargas de Optimo (las hechas desde aquí, con progreso, filtros y acciones). */
+    fun abrirPanel(privada: Boolean) {
+        PanelDescargas(act, paleta, ajustes, anfitrionPanel, privada).mostrar()
+    }
+
+    private val anfitrionPanel = object : AnfitrionDescargas {
+        override fun abrirCarpeta() = abrirCarpetaDescargas()
+
+        override fun reintentar(r: RegistroDescarga) {
+            descargar(r.url, null, null, r.mime.ifEmpty { null }, false, r.nombre)
+        }
+
+        override fun abrirEnPestana(url: String) = g.abrirEnPestana(url)
+        override fun copiar(texto: String) = g.copiar(texto)
+        override fun avisar(texto: String) = g.avisar(texto)
+        override fun volverAlMenu() = g.volverAlMenu()
+        override fun progresoBlob(): ProgresoBlob? = this@ControlDescargas.progresoBlob()
+        override fun cancelarBlob() = this@ControlDescargas.cancelarBlob()
+    }
+
+    private fun abrirCarpetaDescargas() {
+        // Tu gestor de archivos, en la carpeta Descargas; si no está instalado, el gestor de descargas del sistema.
+        if (GestorExterno.abrirDescargas(act)) return
+        try {
+            act.startActivity(Intent(DownloadManager.ACTION_VIEW_DOWNLOADS))
+        } catch (e: Exception) {
+            g.avisar("No se pudo abrir las descargas")
+        }
+    }
+
     // ---------------------------------------------------------------- aplicación web local: descargas blob:
 
     private val ejecutor: java.util.concurrent.ExecutorService = java.util.concurrent.Executors.newSingleThreadExecutor()
     private var descargaBlob: EscritorDescarga? = null
     private var tokenBlob: String? = null
+    @Volatile private var totalBlob: Long = 0L
+
+    /** La descarga de aplicación web que hay ahora mismo, o null. */
+    fun progresoBlob(): ProgresoBlob? {
+        val e = descargaBlob ?: return null
+        return ProgresoBlob(e.nombre, e.bytes, totalBlob)
+    }
+
+    /** Cancela la descarga de aplicación web en curso (se descarta lo escrito). */
+    fun cancelarBlob() {
+        if (descargaBlob != null || tokenBlob != null) abortarBlob("Descarga cancelada")
+    }
 
     private val soportaPuente: Boolean by lazy {
         try { WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER) } catch (e: Throwable) { false }
@@ -156,6 +207,7 @@ class ControlDescargas(
                     return
                 }
                 descargaBlob = esc
+                totalBlob = j.optLong("s")
                 respuesta.postMessage("ok")
             }
             "dat" -> {
