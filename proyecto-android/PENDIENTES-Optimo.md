@@ -182,7 +182,7 @@ Pestaña «Auditoría» del panel de DevTools; ver README 1.15.0. Pendiente:
 
 ## Apuntado en 1.33.0
 - Miniaturas: si en algún móvil `WebView.draw` sale en blanco, cambiar a `PixelCopy` sobre la ventana (API 26+) para la pestaña activa.
-- Miniaturas persistentes entre sesiones solo para pestañas normales (hoy se pierden al cerrar la app y las restauradas las recuperan al volver a visitarlas).
+- ~~Miniaturas persistentes entre sesiones~~ — hecho en 1.50.0.
 - Miniaturas también en la lista (vista pequeña a la izquierda) como ajuste opcional.
 - Candidatos a salir de `MainActivity`: capas (`mostrarMuros`, `quitarMuros`) y `editarCss` (`CapasPagina.kt`).
 
