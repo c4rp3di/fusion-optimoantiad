@@ -223,3 +223,8 @@ Pestaña «Auditoría» del panel de DevTools; ver README 1.15.0. Pendiente:
 - Sitemaps: no se leen los que declara un dominio distinto del de partida salvo con «Seguir a otros sitios».
 - Feeds: solo se descubren al rastrear una página que ya sea un feed; no se buscan los de `<link rel="alternate">` del `<head>`.
 
+## Apuntado en 1.49.0
+- Miniaturas de las imágenes en los resultados (acordado: cuadrícula de 3 columnas, solo al abrir el grupo, interruptor desactivado por defecto, caché en memoria de pocos MB, 2 descargas a la vez, tope de tamaño, referer de la página de origen, respetando el bloqueador).
+- Después: perfiles de filtro, reanudar un rastreo, tamaño por HEAD, paginación inteligente, segundo hilo y duplicados.
+- «Otros archivos» no mira el tipo MIME: una dirección sin extensión que sirve un archivo no se detecta.
+
