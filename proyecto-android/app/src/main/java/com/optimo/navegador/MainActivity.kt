@@ -2248,6 +2248,8 @@ class MainActivity : Activity() {
         override fun cerradas(): Int = this@MainActivity.cerradas.size
         override fun reabrir() = mostrarCerradas()
         override fun cerrarTodas() = this@MainActivity.cerrarTodas()
+        override fun mover(p: Pestana, indice: Int) = GruposPestanas.mover(this@MainActivity.pestanas, p, indice)
+        override fun fijar(p: Pestana, fija: Boolean) = GruposPestanas.fijar(this@MainActivity.pestanas, p, fija)
 
         override fun marcar(p: Pestana): Boolean {
             val u = p.url
@@ -3267,7 +3269,7 @@ class MainActivity : Activity() {
     private fun cerrarTodas() {
         val copia = ArrayList<Pestana>(pestanas)
         for (q in copia) {
-            cerrarPestana(q)
+            if (!q.fijada) cerrarPestana(q)
         }
     }
 
@@ -4278,6 +4280,7 @@ class MainActivity : Activity() {
                     p.url = e.url
                     p.pendiente = e.url
                 }
+                e.aplicarA(p)
                 pestanas.add(p)
             }
             activar(pestanas[if (guardada.activa in 0 until pestanas.size) guardada.activa else 0])
