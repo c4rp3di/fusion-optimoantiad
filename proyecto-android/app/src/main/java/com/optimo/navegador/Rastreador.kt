@@ -211,6 +211,9 @@ class Rastreador(
 
     private class Pagina(val url: String, val html: String)
 
+    private val quiereOtros = (cfg.tiposMascara shr TipoEnlace.OTRO.ordinal) and 1 != 0
+    private val quierePaginas = (cfg.tiposMascara shr TipoEnlace.PAGINA.ordinal) and 1 != 0
+
     private val robotsPorHost = HashMap<String, ReglasRobots?>()
     private val variantesPorRuta = HashMap<String, Int>()
 
@@ -396,12 +399,17 @@ class Rastreador(
             val c = Sitemaps.interpretar(textoDeSitemap(bytes), MAX_URLS_SITEMAP)
             for (s in c.submapas) if (pendientes.size < 60) pendientes.addLast(s)
             for (m in c.medios) {
-                val e = Enlaces.clasificar(EnlaceCrudo(m, "", "", "", ""), hostInicio, "", cfg.propio) ?: continue
+                val e = Enlaces.clasificar(EnlaceCrudo(m, "", "", "", ""), hostInicio, "", cfg.propio, quiereOtros) ?: continue
                 anadirResultado(e, mapa, resultados)
             }
             for (pg in c.paginas) {
-                val e = Enlaces.clasificar(EnlaceCrudo(pg, "", "", "", ""), hostInicio, "", cfg.propio)
-                if (e != null) anadirResultado(e, mapa, resultados) else seguir(pg, Int.MAX_VALUE, hostInicio, vistas, cola)
+                val e = Enlaces.clasificar(EnlaceCrudo(pg, "", "", "", ""), hostInicio, "", cfg.propio, quiereOtros)
+                if (e != null) {
+                    anadirResultado(e, mapa, resultados)
+                } else {
+                    anadirPagina(pg, "", "", mapa, hostInicio, "", resultados)
+                    seguir(pg, Int.MAX_VALUE, hostInicio, vistas, cola)
+                }
             }
             if (cfg.pausaMs > 0) Thread.sleep(cfg.pausaMs)
         }
@@ -508,6 +516,18 @@ class Rastreador(
         }
     }
 
+    /** Si se pidió el tipo «Página», anota una página enlazada como resultado (las de otros sitios solo se ven si se incluyen). */
+    private fun anadirPagina(
+        abs: String, texto: String, aviso: String, origen: String, hostInicio: String, tituloPagina: String,
+        resultados: MutableMap<String, EnlaceEncontrado>
+    ) {
+        if (!quierePaginas || !esPaginaSeguible(abs)) return
+        val host = hostDe(abs)
+        if (host.isEmpty() || bloqueado(host)) return
+        val e = Enlaces.comoPagina(EnlaceCrudo(abs, texto, aviso, "", ""), hostInicio, tituloPagina) ?: return
+        anadirResultado(e, origen, resultados)
+    }
+
     private fun procesarPagina(
         pagina: Pagina, titulo: String, prof: Int, limiteProf: Int, hostInicio: String,
         resultados: MutableMap<String, EnlaceEncontrado>, vistas: MutableSet<String>, cola: ArrayDeque<Pair<String, Int>>
@@ -533,32 +553,37 @@ class Rastreador(
             val fin = html.indexOf("</a", m.range.last, ignoreCase = true).let { if (it < 0 || it - m.range.last > 600) minOf(html.length, m.range.last + 300) else it }
             val texto = limpio(html.substring(m.range.last + 1, fin), 200)
             val aviso = decodificar(atributo(RE_TITLE_ATTR.find(attrs)).ifEmpty { atributo(RE_ARIA.find(attrs)) }).trim().take(200)
-            val e = Enlaces.clasificar(EnlaceCrudo(abs, texto, aviso, "", actual), hostInicio, titulo, cfg.propio)
+            val e = Enlaces.clasificar(EnlaceCrudo(abs, texto, aviso, "", actual), hostInicio, titulo, cfg.propio, quiereOtros)
             if (e != null) {
                 anadirResultado(e, pagina.url, resultados)
-            } else if (prof < limiteProf) {
-                seguir(abs, prof + 1, hostInicio, vistas, cola)
+            } else {
+                anadirPagina(abs, texto, aviso, pagina.url, hostInicio, titulo, resultados)
+                if (prof < limiteProf) seguir(abs, prof + 1, hostInicio, vistas, cola)
             }
         }
         // Magnets y enlaces de Mega escritos como texto o dentro de scripts.
         for (m in RE_CRUDO.findAll(html)) {
             val u = decodificar(m.value).trimEnd('.', ',', ';', ')', ']')
             if (u.length > 4000) continue
-            val e = Enlaces.clasificar(EnlaceCrudo(u, "", "", "", ""), hostInicio, titulo, cfg.propio) ?: continue
+            val e = Enlaces.clasificar(EnlaceCrudo(u, "", "", "", ""), hostInicio, titulo, cfg.propio, quiereOtros) ?: continue
             anadirResultado(e, pagina.url, resultados)
         }
         if (cfg.medios) {
             val f = FuentesEnlaces.extraer(html)
             for (m in f.medios) {
                 val abs = resolver(base, decodificar(m.first)) ?: continue
-                val e = Enlaces.clasificar(EnlaceCrudo(abs, "", m.second, "", ""), hostInicio, titulo, cfg.propio) ?: continue
+                val e = Enlaces.clasificar(EnlaceCrudo(abs, "", m.second, "", ""), hostInicio, titulo, cfg.propio, quiereOtros) ?: continue
                 anadirResultado(e, pagina.url, resultados)
             }
             for (pg in f.paginas) {
                 val abs = resolver(base, decodificar(pg)) ?: continue
-                val e = Enlaces.clasificar(EnlaceCrudo(abs, "", "", "", ""), hostInicio, titulo, cfg.propio)
-                if (e != null) anadirResultado(e, pagina.url, resultados)
-                else if (prof < limiteProf) seguir(abs, prof + 1, hostInicio, vistas, cola)
+                val e = Enlaces.clasificar(EnlaceCrudo(abs, "", "", "", ""), hostInicio, titulo, cfg.propio, quiereOtros)
+                if (e != null) {
+                    anadirResultado(e, pagina.url, resultados)
+                } else {
+                    anadirPagina(abs, "", "", pagina.url, hostInicio, titulo, resultados)
+                    if (prof < limiteProf) seguir(abs, prof + 1, hostInicio, vistas, cola)
+                }
             }
         }
     }
