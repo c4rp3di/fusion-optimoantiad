@@ -21,6 +21,10 @@ interface AnfitrionDescargas {
     fun copiar(texto: String)
     fun avisar(texto: String)
     fun volverAlMenu()
+
+    /** La descarga de una aplicación web que se está guardando ahora (no pasa por el gestor del sistema), o null. */
+    fun progresoBlob(): ProgresoBlob?
+    fun cancelarBlob()
 }
 
 /**
@@ -52,6 +56,7 @@ class PanelDescargas(
     private val muestra = HashMap<Long, Pair<Long, Long>>()
     private val velocidad = HashMap<Long, Long>()
     private var vivo = true
+    private var habiaBlob = false
     private lateinit var zonaLista: LinearLayout
 
     fun mostrar() {
@@ -76,7 +81,15 @@ class PanelDescargas(
         ui.postDelayed({
             if (vivo) {
                 refrescarEstados()
-                if (estados.values.any { it.enCurso }) pintarLista()
+                val blob = g.progresoBlob() != null
+                if (habiaBlob && !blob) {
+                    // Terminó (o se canceló): entra en la lista, así que se repinta todo.
+                    habiaBlob = false
+                    pintarTodo()
+                } else {
+                    habiaBlob = blob
+                    if (blob || estados.values.any { it.enCurso }) pintarLista()
+                }
                 programar()
             }
         }, 1000L)
@@ -127,6 +140,14 @@ class PanelDescargas(
         }
         val tipoSel = TIPOS_ID[filtroTipo]
         return okEstado && (tipoSel < 0 || tipoDe(r) == tipoSel)
+    }
+
+    /** Si la descarga de aplicación web en curso cumple la búsqueda y el filtro de tipo. */
+    private fun coincideBlob(b: ProgresoBlob): Boolean {
+        val q = consulta.trim().lowercase()
+        if (q.isNotEmpty() && !b.nombre.lowercase().contains(q) && !"aplicación web".contains(q)) return false
+        val tipoSel = TIPOS_ID[filtroTipo]
+        return tipoSel < 0 || TiposDescarga.de(b.nombre, "") == tipoSel
     }
 
     private fun etiquetaDia(t: Long): String {
@@ -224,12 +245,25 @@ class PanelDescargas(
             )
         }
         val visibles = todas.filter { cumple(it) }
-        if (visibles.isEmpty()) {
+        if (visibles.isEmpty() && g.progresoBlob() == null) {
             hoja.nota(
                 if (todas.isEmpty()) "Aún no hay descargas. Las que hagas desde Optimo aparecerán aquí (las de pestañas privadas no se anotan)."
                 else "Nada coincide con estos filtros."
             )
             return
+        }
+        // Descarga de una aplicación web en curso, arriba (con las demás en curso).
+        val blob = g.progresoBlob()
+        if (blob != null && (filtroEstado == 0 || filtroEstado == 1) && coincideBlob(blob)) {
+            val avance = if (blob.total > 0) formatoTamano(blob.bytes) + " de " + formatoTamano(blob.total) else formatoTamano(blob.bytes)
+            hoja.tarjetaProgreso(
+                blob.nombre, "Aplicación web · " + avance,
+                if (blob.total > 0) (blob.bytes * 1000L / blob.total).toInt().coerceIn(0, 1000) else -1,
+                "Cancelar", {
+                    g.cancelarBlob()
+                    pintarLista()
+                }
+            )
         }
         // En curso, arriba y con su progreso.
         for (r in visibles) {
