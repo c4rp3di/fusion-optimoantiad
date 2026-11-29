@@ -861,3 +861,15 @@ Sin compilar ni probar todavía. El gestor de archivos del usuario (`content://c
   - `ControlDescargas.kt` incorpora la pantalla de Descargas (`abrirPanel`) y la apertura de la carpeta Descargas, que seguían en `MainActivity`.
   - Nuevo **`ControlMedios.kt`**: qué hacer con un vídeo, audio, torrent o magnet (navegador, Optimo Play u otra app; preguntar o recordar), el selector de aplicaciones, los ajustes de «Enlaces multimedia y magnets» y la entrega de enlaces externos al sistema (`mailto:`, `intent:`, `tel:`…) con sus restricciones de seguridad.
 - El Kotlin, sin compilar ni probar en el móvil. Por probar: descargar un archivo grande desde una aplicación web y ver el progreso y «Cancelar»; abrir un vídeo o un magnet con «Preguntar cada vez» y con una app fija; un enlace `mailto:`.
+
+## 1.48.0 — El rastreador lee sitemaps y busca en imágenes, vídeo y feeds
+
+Sobre 1.47.0. Sin compilar ni probar en el móvil; los lectores de texto sí están probados fuera de Android (`pruebas/rastreo`).
+
+- **Sitemaps** (`Sitemaps.kt`): al rastrear (alcance «esta sección» o «todo el sitio») lee los `Sitemap:` de `robots.txt` o, si no hay, `/sitemap.xml`; entiende índices de sitemaps, `.xml.gz`, CDATA y los sitemaps de imágenes y vídeo. Sus páginas entran en la cola como hojas (se leen, pero no se siguen sus enlaces, porque el sitemap ya las enumera) y respetan alcance, sección, dominios bloqueados, robots.txt y todos los topes. Los archivos que listan (pdf, imágenes, vídeo…) se clasifican como resultados. Hasta 30 archivos de sitemap y 20 000 direcciones por archivo, con pausa entre descargas.
+- **Más fuentes dentro de la página** (`FuentesEnlaces.kt`): `img` (con `srcset`, quedándose con la versión mayor y no con todas las reducidas), `data-src`, `video` y `poster`, `audio`, `source`, `enclosure` y `media:content` de feeds, `og:video`, `og:audio`, `og:image`, `twitter:player:stream` y `contentUrl`/`embedUrl` de JSON-LD. En un feed RSS o Atom, sus entradas se siguen como páginas.
+- **Dos interruptores** en el panel de configuración, con ajuste propio cada uno y dentro de la copia de seguridad: «Leer el sitemap del sitio» (`rastro_sitemap`, no sale en «esta página») y «Buscar en imágenes, vídeo y feeds» (`rastro_medios`). Ambos activados por defecto; apágalos para comparar.
+- En la hoja de progreso aparece «N páginas añadidas desde el sitemap».
+- Solo cambian `Rastreador.kt`, `RastreadorUI.kt` y `Almacen.kt`, más los dos ficheros nuevos; `MainActivity` no se toca.
+- **A probar:** rastrear un sitio con sitemap (¿aparecen páginas que no estaban?), uno sin sitemap (que no se quede esperando), uno con índice de sitemaps, una galería con `srcset` y un blog con feed RSS; comparar con los interruptores apagados.
+
