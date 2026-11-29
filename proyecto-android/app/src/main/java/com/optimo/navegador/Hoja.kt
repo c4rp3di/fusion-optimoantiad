@@ -587,27 +587,32 @@ class Hoja(private val act: Activity, private val paleta: Paleta, private val pr
     }
 
     /** Barra de acciones en «píldoras»: [texto] a la izquierda (puede ir vacío) y acciones (nombre, en rojo, acción). */
-    fun barraAcciones(izquierda: String, acciones: List<Triple<String, Boolean, () -> Unit>>) {
+    fun barraAcciones(izquierda: String, acciones: List<Triple<String, Boolean, () -> Unit>>, repartir: Boolean = false) {
         val fila = LinearLayout(act)
         fila.orientation = LinearLayout.HORIZONTAL
         fila.gravity = Gravity.CENTER_VERTICAL
         fila.setPadding(0, dp(8), 0, dp(4))
-        val t = texto(izquierda, 12f, paleta.tenue)
-        t.setSingleLine(true)
-        t.ellipsize = android.text.TextUtils.TruncateAt.END
-        fila.addView(t, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-        for (a in acciones) {
+        if (!repartir) {
+            val t = texto(izquierda, 12f, paleta.tenue)
+            t.setSingleLine(true)
+            t.ellipsize = android.text.TextUtils.TruncateAt.END
+            fila.addView(t, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        }
+        for ((i, a) in acciones.withIndex()) {
             val p = texto(a.first, 12f, if (a.second) paleta.advertencia else paleta.texto, true)
             p.gravity = Gravity.CENTER
-            p.setPadding(dp(12), dp(8), dp(12), dp(8))
+            // Repartidas: mismo ancho para todas, con el texto en dos líneas si no cabe; un botón de solo un símbolo («⋯») queda estrecho.
+            p.setPadding(dp(if (repartir) 6 else 12), dp(8), dp(if (repartir) 6 else 12), dp(8))
             val f = GradientDrawable()
             f.cornerRadius = dp(16).toFloat()
             f.setColor(paleta.campo)
             p.background = f
             p.isClickable = true
             p.setOnClickListener { a.third() }
-            val lp = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT)
-            lp.leftMargin = dp(6)
+            val estrecho = repartir && a.first.length <= 2
+            val lp = if (repartir && !estrecho) LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+                else LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+            if (i > 0 || !repartir) lp.leftMargin = dp(6)
             fila.addView(p, lp)
         }
         agregar(fila)
