@@ -853,3 +853,11 @@ Sin compilar ni probar todavía.
 ## 1.46.2 — Reconoce «com.carpe.gestorarchivos»
 
 Sin compilar ni probar todavía. El gestor de archivos del usuario (`content://com.carpe.gestorarchivos.fileprovider`) se añade a los gestores reconocidos (también cualquier proveedor cuyo nombre contenga «archivos»), de modo que Descargas cuenta como del dispositivo.
+
+## 1.47.0 — Progreso de las descargas de aplicaciones web y más código fuera de MainActivity
+
+- **Descargas de aplicaciones web con progreso:** mientras una aplicación web local guarda un archivo (`blob:`), la lista de Descargas lo muestra arriba con su barra de progreso, «X de Y» (la página dice el tamaño total) y «Cancelar». Cumple los filtros y la búsqueda; al terminar o cancelar la lista se actualiza sola y el archivo pasa a la lista normal.
+- **Código fuera de `MainActivity`** (–254 líneas, de 5.155 a 4.901), con el mismo comportamiento:
+  - `ControlDescargas.kt` incorpora la pantalla de Descargas (`abrirPanel`) y la apertura de la carpeta Descargas, que seguían en `MainActivity`.
+  - Nuevo **`ControlMedios.kt`**: qué hacer con un vídeo, audio, torrent o magnet (navegador, Optimo Play u otra app; preguntar o recordar), el selector de aplicaciones, los ajustes de «Enlaces multimedia y magnets» y la entrega de enlaces externos al sistema (`mailto:`, `intent:`, `tel:`…) con sus restricciones de seguridad.
+- El Kotlin, sin compilar ni probar en el móvil. Por probar: descargar un archivo grande desde una aplicación web y ver el progreso y «Cancelar»; abrir un vídeo o un magnet con «Preguntar cada vez» y con una app fija; un enlace `mailto:`.
