@@ -341,11 +341,11 @@ class Ajustes(contexto: Context) {
             sp.edit().putInt("rastro_alcance", v.coerceIn(0, 2)).apply()
         }
 
-    /** Rastreador de enlaces: tipos que se buscan, un bit por [TipoEnlace.ordinal]. Por defecto todos menos imágenes. */
+    /** Rastreador de enlaces: tipos que se buscan, un bit por [TipoEnlace.ordinal]. Por defecto todos menos imágenes, otros archivos y páginas. */
     var enlacesTipos: Int
         get() = sp.getInt("enlaces_tipos", 511)
         set(v) {
-            sp.edit().putInt("enlaces_tipos", v and 2047).apply()
+            sp.edit().putInt("enlaces_tipos", v and 8191).apply()
         }
 
     /** Rastreador de enlaces: incluir también archivos que están en otros sitios (magnets, Mega y nubes se muestran siempre). */
