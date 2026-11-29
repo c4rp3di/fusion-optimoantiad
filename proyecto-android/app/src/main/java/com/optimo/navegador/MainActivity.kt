@@ -261,6 +261,7 @@ class MainActivity : Activity() {
         uaEscritorio = calcularUaEscritorio()
         construirUi()
         configurarVentana()
+        Miniaturas.iniciar(this)
         restaurarSesion(ajustes.arranque == 1 && savedInstanceState == null && !traeEnlace(intent))
         procesarIntent(intent)
         ServicioSegundoPlano.manejador = { orden -> controlarMedios(orden) }
@@ -4246,30 +4247,12 @@ class MainActivity : Activity() {
 
     // ---------------------------------------------------------------- sesion
 
-    private fun borrarSesionGuardada() {
-        getSharedPreferences("optimo_sesion", Context.MODE_PRIVATE).edit().clear().apply()
-    }
+    private fun borrarSesionGuardada() = SesionPestanas.borrar(this)
 
     private fun guardarSesion() {
-        if (!ajustes.guardarSesion) {
-            borrarSesionGuardada()
-            return
-        }
-        val arr = JSONArray()
-        var activa = 0
-        var n = 0
-        for (p in pestanas) {
-            if (p.privada || p.sinConexion || p.appWeb) continue
-            if (p === actual) activa = n
-            arr.put(if (p.inicio) "" else p.url)
-            n++
-        }
-        val cifrada = AlmacenSeguro.cifrarTexto(arr.toString(), "sesion")
-        val ed = getSharedPreferences("optimo_sesion", Context.MODE_PRIVATE).edit()
-        ed.remove("urls") // formato antiguo, en texto plano
-        if (cifrada != null) ed.putString("urls_c", cifrada) else ed.remove("urls_c")
-        ed.putInt("activa", activa)
-        ed.apply()
+        // La pestaña activa no se ha «abandonado», así que su miniatura se toma ahora para que no falte al volver.
+        actual?.let { Miniaturas.capturar(it) }
+        SesionPestanas.guardar(this, ajustes, pestanas, actual)
     }
 
     /** ¿El intent que abre Optimo trae una dirección (un enlace desde otra app)? Entonces no se añade la pantalla de inicio. */
@@ -4282,32 +4265,23 @@ class MainActivity : Activity() {
     /** [irAlInicio]: «Al abrir Optimo: pantalla de inicio»; las pestañas guardadas se restauran igualmente y quedan detrás. */
     private fun restaurarSesion(irAlInicio: Boolean) {
         var restaurada = false
-        try {
-            val sp = getSharedPreferences("optimo_sesion", Context.MODE_PRIVATE)
-            val cifrada = sp.getString("urls_c", null)
-            val texto = if (!ajustes.guardarSesion) null else if (cifrada != null) AlmacenSeguro.descifrarTexto(cifrada, "sesion") else sp.getString("urls", null)
-            if (texto != null) {
-                val arr = JSONArray(texto)
-                val n = minOf(arr.length(), 10)
-                for (i in 0 until n) {
-                    val u = arr.getString(i)
-                    val p = Pestana(siguienteId++, false)
-                    if (u.isEmpty()) {
-                        p.inicio = true
-                    } else {
-                        p.url = u
-                        p.pendiente = u
-                    }
-                    pestanas.add(p)
+        val guardada = SesionPestanas.leer(this, ajustes)
+        if (guardada != null) {
+            for (e in guardada.entradas) {
+                // Se conserva el identificador guardado para que la pestaña recupere su miniatura.
+                val id = if (e.id > 0 && pestanas.none { it.id == e.id }) e.id else siguienteId
+                siguienteId = maxOf(siguienteId, id) + 1
+                val p = Pestana(id, false)
+                if (e.url.isEmpty()) {
+                    p.inicio = true
+                } else {
+                    p.url = e.url
+                    p.pendiente = e.url
                 }
-                if (pestanas.isNotEmpty()) {
-                    val activa = sp.getInt("activa", 0)
-                    activar(pestanas[if (activa in 0 until pestanas.size) activa else 0])
-                    restaurada = true
-                }
+                pestanas.add(p)
             }
-        } catch (e: Exception) {
-            restaurada = false
+            activar(pestanas[if (guardada.activa in 0 until pestanas.size) guardada.activa else 0])
+            restaurada = true
         }
         if (!restaurada) {
             pestanas.clear()
