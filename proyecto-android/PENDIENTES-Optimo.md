@@ -217,3 +217,9 @@ Pestaña «Auditoría» del panel de DevTools; ver README 1.15.0. Pendiente:
 ## Apuntado en 1.47.0
 - Quedan en `MainActivity` las dos clases más grandes: `ClienteWeb` (~280 líneas, 34 miembros de la actividad) y `ClienteChrome` (~220 líneas, 28 miembros). Sacarlas exige una interfaz con unos 50 métodos y mover el estado de pantalla completa y selector de archivos. Hacerlo primero con `ClienteChrome`.
 - `anfitrionMultimedia` y los ajustes de segundo plano (~60 líneas) podrían pasar a `ControlMedios.kt`.
+
+## Apuntado en 1.48.0
+- Rastreador, siguiente tanda acordada: perfiles de filtro (incluir/excluir rutas, tamaño) y reanudar un rastreo interrumpido; luego tamaño real con HEAD, paginación inteligente, segundo hilo y detección de duplicados.
+- Sitemaps: no se leen los que declara un dominio distinto del de partida salvo con «Seguir a otros sitios».
+- Feeds: solo se descubren al rastrear una página que ya sea un feed; no se buscan los de `<link rel="alternate">` del `<head>`.
+
