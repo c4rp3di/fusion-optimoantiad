@@ -39,6 +39,7 @@ class RastreadorUI(
         val MINUTOS = intArrayOf(1, 2, 5, 10, 20, 30, 60, 120)
         val PAUSAS = intArrayOf(0, 100, 300, 600, 1000, 2000, 5000, 10000)
         const val LOTE = 150
+        const val LOTE_IMAGENES = 30
     }
 
     private var rastreador: Rastreador? = null
@@ -436,9 +437,11 @@ class RastreadorUI(
         // Con muchos enlaces se agrupa por tipo, con los grupos plegados: así no se pinta una lista enorme de golpe.
         var agrupar = if (todos.size > 60) 1 else 0
         var limite = LOTE
+        var limiteImagenes = LOTE_IMAGENES
         val abiertos = HashSet<String>()
         val limitesGrupo = HashMap<String, Int>()
         var iniciado = false
+        var miniaturas: MiniaturasEnlaces? = null
         var hojaAcc: Hoja? = null
         var refrescarTodo: () -> Unit = {}
         val modos = if (deRastreo) listOf(0, 1, 2, 3) else listOf(0, 1, 3)
@@ -487,6 +490,12 @@ class RastreadorUI(
             }))
             acc.add(Pair<String, () -> Unit>("Exportar o copiar con nombres…", { exportarMenu(items) }))
             if (nueva && !privada) acc.add(Pair<String, () -> Unit>("Guardar este grupo como lista…", { guardar(items) }))
+            if (nombre == TipoEnlace.IMAGEN.etiqueta) {
+                acc.add(Pair<String, () -> Unit>("Miniaturas: " + (if (ajustes.rastroMiniaturas) "sí (quitar)" else "no (mostrar)"), {
+                    ajustes.rastroMiniaturas = !ajustes.rastroMiniaturas
+                    refrescarTodo()
+                }))
+            }
             g.opciones(nombre.take(80), acc)
         }
 
@@ -600,13 +609,52 @@ class RastreadorUI(
             )
         }
 
+        // Rejilla de miniaturas (solo imágenes): se descargan al pintarla, de 30 en 30.
+        fun rejilla(items: List<EnlaceEncontrado>, lim: Int, mas: () -> Unit) {
+            val mi = miniaturas ?: MiniaturasEnlaces(act, paleta, ajustes.bloquearAnuncios, WebSettings.getDefaultUserAgent(act)).also { miniaturas = it }
+            val mostradas = items.take(lim)
+            var i = 0
+            while (i < mostradas.size) {
+                val celdas = ArrayList<View>()
+                for (e in mostradas.subList(i, minOf(i + MiniaturasEnlaces.COLUMNAS, mostradas.size))) {
+                    celdas.add(
+                        mi.celda(
+                            e, if (seleccion) marcados.contains(e.url) else null, e.origen.ifEmpty { fuenteUrl },
+                            {
+                                if (seleccion) {
+                                    if (!marcados.add(e.url)) marcados.remove(e.url)
+                                    refrescarTodo()
+                                } else {
+                                    menuEnlace(e)
+                                }
+                            },
+                            {
+                                seleccion = true
+                                marcados.add(e.url)
+                                refrescarTodo()
+                            }
+                        )
+                    )
+                }
+                h.agregar(mi.fila(celdas, mi.lado()))
+                i += MiniaturasEnlaces.COLUMNAS
+            }
+            if (items.size > mostradas.size) h.fila("Mostrar más", null, (items.size - mostradas.size).toString()) { mas() }
+        }
+
         fun pintarLista() {
+            miniaturas?.reiniciar()
             h.llenar(zLista) {
                 val lista = filtrados()
                 if (lista.isEmpty()) {
                     h.nota(if (consulta.isBlank()) "No hay enlaces con estos filtros." else "Nada coincide con la búsqueda.")
                 } else {
-                    if (agrupar == 0) {
+                    if (agrupar == 0 && tipoSel == TipoEnlace.IMAGEN && ajustes.rastroMiniaturas) {
+                        rejilla(lista, limiteImagenes) {
+                            limiteImagenes += LOTE_IMAGENES
+                            refrescarTodo()
+                        }
+                    } else if (agrupar == 0) {
                         var pintados = 0
                         for (e in lista) {
                             if (pintados >= limite) break
@@ -646,7 +694,13 @@ class RastreadorUI(
                                 { menuGrupo(gr.key, gr.value) },
                                 { menuGrupo(gr.key, gr.value) }
                             )
-                            if (abierto) {
+                            if (abierto && agrupar == 1 && gr.key == TipoEnlace.IMAGEN.etiqueta && ajustes.rastroMiniaturas) {
+                                val lim = limitesGrupo[gr.key] ?: LOTE_IMAGENES
+                                rejilla(gr.value, lim) {
+                                    limitesGrupo[gr.key] = lim + LOTE_IMAGENES
+                                    refrescarTodo()
+                                }
+                            } else if (abierto) {
                                 val lim = limitesGrupo[gr.key] ?: LOTE
                                 var n = 0
                                 for (e in gr.value) {
@@ -722,6 +776,8 @@ class RastreadorUI(
         h.alCerrar {
             hojaAcc?.cerrar()
             hojaAcc = null
+            miniaturas?.cerrar()
+            miniaturas = null
         }
         refrescarTodo()
         h.mostrar()
@@ -735,6 +791,12 @@ class RastreadorUI(
         val items = ArrayList<Pair<String, () -> Unit>>()
         items.add(Pair<String, () -> Unit>("Copiar los " + visibles.size + " enlaces", { g.copiar(Enlaces.texto(visibles)) }))
         items.add(Pair<String, () -> Unit>("Exportar o copiar con nombres…", { exportar(visibles) }))
+        if (visiblesTodos.any { it.tipo == TipoEnlace.IMAGEN }) {
+            items.add(Pair<String, () -> Unit>("Miniaturas de imágenes: " + (if (ajustes.rastroMiniaturas) "sí" else "no"), {
+                ajustes.rastroMiniaturas = !ajustes.rastroMiniaturas
+                alCambiar()
+            }))
+        }
         if (nueva) {
             items.add(Pair<String, () -> Unit>("Guardar esta lista para después…", { guardar(visibles) }))
             items.add(Pair<String, () -> Unit>("Incluir archivos de otros sitios: " + (if (ajustes.enlacesOtros) "sí" else "no"), {
