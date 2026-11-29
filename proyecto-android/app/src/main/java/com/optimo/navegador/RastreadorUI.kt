@@ -161,6 +161,12 @@ class RastreadorUI(
             h.nota("Son topes, no una predicción: termina antes si el sitio tiene menos páginas.")
             h.interruptor("Respetar robots.txt", "No lee lo que el sitio pide que no se lea", ajustes.rastroRobots) { ajustes.rastroRobots = it }
             if (ajustes.rastroAlcance != 0) {
+                h.interruptor("Leer el sitemap del sitio", "Encuentra páginas que nadie enlaza", ajustes.rastroSitemap) { ajustes.rastroSitemap = it }
+            }
+            h.interruptor(
+                "Buscar en imágenes, vídeo y feeds", "img y srcset, video, audio, source, RSS, og:video", ajustes.rastroMedios
+            ) { ajustes.rastroMedios = it }
+            if (ajustes.rastroAlcance != 0) {
                 h.interruptor("Seguir a otros sitios", "Además del sitio de partida", ajustes.rastroOtros) { ajustes.rastroOtros = it }
             }
             h.interruptor(
@@ -212,7 +218,7 @@ class RastreadorUI(
             ajustes.rastroPausa.toLong(), ajustes.rastroOtros && alcance != 0, ajustes.rastroCookies && !privada, ajustes.rastroRobots,
             WebSettings.getDefaultUserAgent(act), ajustes.bloquearAnuncios, ajustes.enlacesTipos, propio,
             if (alcance == 1) prefijoRuta(inicio).let { if (it == "/") "" else it } else "",
-            alcance == 0
+            alcance == 0, ajustes.rastroSitemap, ajustes.rastroMedios
         )
         cfgActual = cfg
         privadaRastreo = privada
@@ -300,6 +306,7 @@ class RastreadorUI(
                     .take(5)
                     .map { it.etiqueta + " " + pr.porTipo[it.ordinal] }
                 h.insignias(porTipo)
+                if (pr.delSitemap > 0) h.nota(pr.delSitemap.toString() + " páginas añadidas desde el sitemap")
                 if (pr.repetidos > 0) h.nota(pr.repetidos.toString() + " repetidos no se cuentan dos veces")
                 for (e in pr.recientes.reversed()) {
                     h.filaLista(e.tipo.etiqueta.take(1), tonoDe(e.tipo.etiqueta), e.nombre, lineaEnlace(e), null, {}, null, null)
