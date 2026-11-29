@@ -896,3 +896,11 @@ Sin compilar ni probar todavía (sobre 1.49.0).
 - Solo se escriben las miniaturas nuevas o cambiadas, en un hilo aparte; al guardar la sesión se borran las de pestañas que ya no están. Se borran todas con «Borrar historial», al cerrar una pestaña y al desactivar «Recordar pestañas abiertas».
 - **Sacado de `MainActivity`:** guardar, leer y borrar la sesión pasa a `SesionPestanas.kt` (nuevo); en `MainActivity` quedan tres funciones de pocas líneas y la creación de las pestañas restauradas.
 - **A probar:** abrir varias pestañas, cerrar Optimo desde recientes, volver a abrir y mirar la cuadrícula (activa incluida); cerrar una pestaña y reabrir; «Borrar historial» vacía las miniaturas; con «Recordar pestañas» desactivado no queda nada.
+
+## 1.51.0 — Gestor de pestañas: orden y barra completa
+
+Sin compilar ni probar todavía (sobre 1.50.0).
+
+- **Ordenar las pestañas:** nueva fila de chips bajo los filtros: **Apertura** (orden en que se abrieron, el de siempre), **Último uso** (la más reciente primero), **Nombre** (A→Z por título, con acentos) y **Sitio** (por dominio y luego título). Tocar el criterio ya elegido invierte el sentido (flecha ↑/↓). Se recuerda entre sesiones (`orden`, `orden_inverso` en `optimo_pestanas`) y funciona en lista, por sitio y cuadrícula; con «Por sitio», los grupos salen en el orden de su primera pestaña.
+- **Barra de acciones completa:** «＋ Nueva», «🕶 Privada», «↩ Cerradas» y «✕ Cerrar todas» se ven a la vez, repartidas a partes iguales (el texto pasa a dos líneas si no cabe). «⋯» solo aparece si hay algo más que ofrecer (cerrar repetidas, cerrar dormidas). `Hoja.barraAcciones` gana el parámetro `repartir` (los demás usos no cambian).
+- **A probar:** que las cuatro acciones quepan en tu móvil (también en horizontal) y que «Cerrar todas» pida confirmación; cada orden y su inversión en lista, por sitio y cuadrícula; que el orden persista al cerrar y reabrir el gestor.
