@@ -155,7 +155,7 @@ Pestaña «Auditoría» del panel de DevTools; ver README 1.15.0. Pendiente:
 - Flujo de ocultar con un toque: hoja con alcance (siempre en este sitio / solo esta vez / todos los sitios), «Ver y editar el selector» y bloquear el origen desde la propia hoja.
 - Quedan unos 30 usos de `nuevoDialogo()` por pasar a hojas; Reglas de usuario, Dominios propios, Ajustes de medios y Lectura y voz con diseño propio.
 - `BarraConfig` y las estadísticas de bloqueo aún no entran en la copia de seguridad.
-- Gestor de pestañas: arrastrar para reordenar, fijar pestañas, grupos con nombre y color.
+- ~~Gestor de pestañas: arrastrar para reordenar, fijar pestañas, grupos con nombre y color.~~ — hecho en 1.52.0.
 
 ## Apuntado en 1.30.0
 - **Miniaturas de pestañas** (ya apuntado): ahora que los menús y confirmaciones son propios, es el siguiente paso.
@@ -177,7 +177,7 @@ Pestaña «Auditoría» del panel de DevTools; ver README 1.15.0. Pendiente:
 
 - **Probar en el móvil:** lectura en una web sin `viewport` y en modo escritorio (letra legible, cerrar y recuperar el zoom); artículo con `<span>`; foro con texto en `div`; escritorio en una web responsive (debe pasar a diseño de escritorio) y alternar el interruptor con una regla de sitio.
 - **Idea (necesita probar en el móvil):** que el WebView también anuncie «no móvil» en las pistas de cliente (`Sec-CH-UA-Mobile`, `navigator.userAgentData.mobile`) con `WebSettingsCompat.setUserAgentMetadata` (androidx.webkit ≥ 1.9). Hoy solo cambia el agente de usuario.
-- **Idea:** guardar la elección de escritorio de cada pestaña en la sesión (hoy se pierde al reiniciar; la regla por sitio sí persiste).
+- ~~Guardar la elección de escritorio de cada pestaña en la sesión.~~ — hecho en 1.52.0.
 - **Idea:** ajuste del ancho de escritorio (980 / 1024 / 1280) y lectura sin extraer a partir de `og:` cuando falla la heurística.
 
 ## Apuntado en 1.33.0
@@ -228,3 +228,7 @@ Pestaña «Auditoría» del panel de DevTools; ver README 1.15.0. Pendiente:
 - Después: perfiles de filtro, reanudar un rastreo, tamaño por HEAD, paginación inteligente, segundo hilo y duplicados.
 - «Otros archivos» no mira el tipo MIME: una dirección sin extensión que sirve un archivo no se detecta.
 
+
+## Apuntado en 1.52.0
+- Gestor de pestañas: el arrastre solo funciona en «Sin agrupar», orden «Apertura» sin invertir, sin filtro ni búsqueda y fuera de la cuadrícula; no hay desplazamiento automático al arrastrar cerca del borde (en listas largas, «Mover al principio/al final» del menú). Pendiente si hace falta: arrastre en cuadrícula, arrastrar entre grupos, y color del grupo visible en la cuadrícula (hoy solo en el texto).
+- Las pestañas privadas no se pueden agrupar (no se guardan en la sesión).
