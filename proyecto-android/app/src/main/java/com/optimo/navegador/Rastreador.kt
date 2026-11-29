@@ -26,7 +26,11 @@ class ConfigRastreo(
     /** Si no está vacío, en el sitio de partida solo se siguen páginas cuya ruta empiece así («esta sección»). */
     val prefijoRuta: String = "",
     /** Solo se lee la página de partida; no se sigue ningún enlace. */
-    val soloPagina: Boolean = false
+    val soloPagina: Boolean = false,
+    /** Leer `sitemap.xml` (y los de `robots.txt`) para encontrar páginas que no se enlazan entre sí. */
+    val sitemaps: Boolean = false,
+    /** Buscar también en imágenes (`srcset`), `video`, `audio`, `source`, feeds y metadatos. */
+    val medios: Boolean = false
 )
 
 class ProgresoRastreo(
@@ -41,7 +45,9 @@ class ProgresoRastreo(
     val repetidos: Int = 0,
     /** Los últimos enlaces nuevos, del más antiguo al más reciente. */
     val recientes: List<EnlaceEncontrado> = emptyList(),
-    val transcurridoMs: Long = 0L
+    val transcurridoMs: Long = 0L,
+    /** Páginas que se añadieron a la cola leyendo los sitemaps. */
+    val delSitemap: Int = 0
 )
 
 class ResultadoRastreo(val enlaces: List<EnlaceEncontrado>, val paginas: Int, val motivo: String, val inicio: String, val titulo: String)
@@ -108,6 +114,10 @@ class Rastreador(
 ) {
     companion object {
         private const val MAX_BYTES_PAGINA = 2 * 1024 * 1024
+        private const val MAX_BYTES_SITEMAP = 4 * 1024 * 1024
+        private const val MAX_SITEMAP_TEXTO = 8 * 1024 * 1024
+        private const val MAX_SITEMAPS = 30
+        private const val MAX_URLS_SITEMAP = 20000
         private const val MAX_COLA = 20000
         private const val MAX_REDIRECCIONES = 5
         private const val MAX_VARIANTES_RUTA = 40
@@ -310,6 +320,94 @@ class Rastreador(
         return null
     }
 
+    /** Descarga un archivo binario (un sitemap, quizá comprimido) siguiendo hasta 3 redirecciones. Null si no hay. */
+    private fun descargarBytes(inicio: String, limite: Int): ByteArray? {
+        var url = inicio
+        for (salto in 0..3) {
+            val host = hostDe(url)
+            if (host.isEmpty() || bloqueado(host)) return null
+            val c = try { abrir(url) } catch (e: Exception) { return null }
+            try {
+                val codigo = c.responseCode
+                if (codigo in 301..308 && codigo != 304) {
+                    val destino = c.getHeaderField("Location") ?: return null
+                    url = try { normalizar(URI(url).resolve(destino.trim()).toString()) } catch (e: Exception) { return null }
+                    continue
+                }
+                if (codigo != 200) return null
+                return leerCuerpo(c, limite)
+            } catch (e: Exception) {
+                return null
+            } finally {
+                c.disconnect()
+            }
+        }
+        return null
+    }
+
+    /** Texto de un sitemap: lo descomprime si empieza con la marca de gzip (`.xml.gz`), con tope de tamaño. */
+    private fun textoDeSitemap(bytes: ByteArray): String {
+        val datos = if (bytes.size > 2 && bytes[0] == 0x1f.toByte() && bytes[1] == 0x8b.toByte()) {
+            try {
+                java.util.zip.GZIPInputStream(java.io.ByteArrayInputStream(bytes)).use { entrada ->
+                    val salida = ByteArrayOutputStream()
+                    val buf = ByteArray(16 * 1024)
+                    var total = 0
+                    while (total < MAX_SITEMAP_TEXTO) {
+                        val n = entrada.read(buf, 0, minOf(buf.size, MAX_SITEMAP_TEXTO - total))
+                        if (n < 0) break
+                        salida.write(buf, 0, n)
+                        total += n
+                    }
+                    salida.toByteArray()
+                }
+            } catch (e: Exception) {
+                return ""
+            }
+        } else {
+            bytes
+        }
+        return String(datos, Charsets.UTF_8)
+    }
+
+    /**
+     * Lee los sitemaps del sitio de partida (los de `robots.txt` o, si no hay, `/sitemap.xml`) y mete sus páginas en la cola como si
+     * fueran hojas (no se siguen sus enlaces: el sitemap ya las enumera). Los archivos que listan se clasifican como resultados.
+     * Devuelve cuántas páginas entraron en la cola.
+     */
+    private fun cargarSitemaps(
+        hostInicio: String, resultados: MutableMap<String, EnlaceEncontrado>, vistas: MutableSet<String>, cola: ArrayDeque<Pair<String, Int>>
+    ): Int {
+        val u = try { URI(cfg.inicio) } catch (e: Exception) { return 0 }
+        val host = (u.host ?: return 0).lowercase()
+        val raiz = u.scheme + "://" + host + (if (u.port > 0) ":" + u.port else "")
+        val pendientes = ArrayDeque<String>()
+        val leidos = HashSet<String>()
+        val declarados = descargarTexto("$raiz/robots.txt", 200 * 1024)?.let { Sitemaps.enlacesDeRobots(it) } ?: emptyList()
+        for (d in declarados) pendientes.addLast(d)
+        if (pendientes.isEmpty()) pendientes.addLast("$raiz/sitemap.xml")
+        var archivos = 0
+        val antes = cola.size
+        while (pendientes.isNotEmpty() && archivos < MAX_SITEMAPS && motivoParada == null) {
+            val mapa = pendientes.removeFirst()
+            if (!leidos.add(mapa) || !dentroDelAlcance(hostDe(mapa), hostInicio)) continue
+            val bytes = descargarBytes(mapa, MAX_BYTES_SITEMAP) ?: continue
+            archivos++
+            val c = Sitemaps.interpretar(textoDeSitemap(bytes), MAX_URLS_SITEMAP)
+            for (s in c.submapas) if (pendientes.size < 60) pendientes.addLast(s)
+            for (m in c.medios) {
+                val e = Enlaces.clasificar(EnlaceCrudo(m, "", "", "", ""), hostInicio, "", cfg.propio) ?: continue
+                anadirResultado(e, mapa, resultados)
+            }
+            for (pg in c.paginas) {
+                val e = Enlaces.clasificar(EnlaceCrudo(pg, "", "", "", ""), hostInicio, "", cfg.propio)
+                if (e != null) anadirResultado(e, mapa, resultados) else seguir(pg, Int.MAX_VALUE, hostInicio, vistas, cola)
+            }
+            if (cfg.pausaMs > 0) Thread.sleep(cfg.pausaMs)
+        }
+        return cola.size - antes
+    }
+
     private fun esPaginaSeguible(url: String): Boolean {
         if (url.length > 400) return false
         val minus = url.lowercase()
@@ -345,11 +443,13 @@ class Rastreador(
         vistas.add(inicio)
         var paginas = 0
         var intentos = 0
+        var delSitemap = 0
         var tituloInicio = ""
         var motivo = "completo"
         var t0 = SystemClock.elapsedRealtime()
         val limiteProf = if (cfg.soloPagina) 0 else if (cfg.profMax <= 0) Int.MAX_VALUE else cfg.profMax
         try {
+            if (cfg.sitemaps && !cfg.soloPagina) delSitemap = cargarSitemaps(hostInicio, resultados, vistas, cola)
             while (cola.isNotEmpty()) {
                 while (pausado && motivoParada == null) {
                     val ini = SystemClock.elapsedRealtime()
@@ -372,8 +472,8 @@ class Rastreador(
                 if (pagina.url != url) vistas.add(normalizar(pagina.url))
                 procesarPagina(pagina, titulo, prof, limiteProf, hostInicio, resultados, vistas, cola)
                 val p = ProgresoRastreo(
-                    paginas, resultados.size, prof, cola.size, pagina.url,
-                    contTipo.copyOf(), repetidos, recientes.toList(), SystemClock.elapsedRealtime() - t0
+                    paginas, resultados.size, minOf(prof, 999), cola.size, pagina.url,
+                    contTipo.copyOf(), repetidos, recientes.toList(), SystemClock.elapsedRealtime() - t0, delSitemap
                 )
                 principal.post { alProgreso(p) }
                 if (cola.isNotEmpty() && cfg.pausaMs > 0) Thread.sleep(cfg.pausaMs)
@@ -446,6 +546,20 @@ class Rastreador(
             if (u.length > 4000) continue
             val e = Enlaces.clasificar(EnlaceCrudo(u, "", "", "", ""), hostInicio, titulo, cfg.propio) ?: continue
             anadirResultado(e, pagina.url, resultados)
+        }
+        if (cfg.medios) {
+            val f = FuentesEnlaces.extraer(html)
+            for (m in f.medios) {
+                val abs = resolver(base, decodificar(m.first)) ?: continue
+                val e = Enlaces.clasificar(EnlaceCrudo(abs, "", m.second, "", ""), hostInicio, titulo, cfg.propio) ?: continue
+                anadirResultado(e, pagina.url, resultados)
+            }
+            for (pg in f.paginas) {
+                val abs = resolver(base, decodificar(pg)) ?: continue
+                val e = Enlaces.clasificar(EnlaceCrudo(abs, "", "", "", ""), hostInicio, titulo, cfg.propio)
+                if (e != null) anadirResultado(e, pagina.url, resultados)
+                else if (prof < limiteProf) seguir(abs, prof + 1, hostInicio, vistas, cola)
+            }
         }
     }
 
