@@ -138,12 +138,20 @@ class RastreadorUI(
                 }
             )
             h.rotulo("Qué buscar")
-            val marcados = BooleanArray(tipos.size) { (ajustes.enlacesTipos shr tipos[it].ordinal) and 1 != 0 }
-            h.chipsMultiples(tipos.map { it.etiqueta }, marcados) { i, v ->
-                val bit = 1 shl tipos[i].ordinal
+            val todosMascara = tipos.fold(0) { a, t -> a or (1 shl t.ordinal) }
+            val etiquetas = ArrayList<String>()
+            etiquetas.add("Todos")
+            for (t in tipos) etiquetas.add(t.etiqueta)
+            val marcados = BooleanArray(tipos.size + 1) { i ->
+                if (i == 0) (ajustes.enlacesTipos and todosMascara) == todosMascara
+                else (ajustes.enlacesTipos shr tipos[i - 1].ordinal) and 1 != 0
+            }
+            h.chipsMultiples(etiquetas, marcados) { i, v ->
+                val bit = if (i == 0) todosMascara else 1 shl tipos[i - 1].ordinal
                 ajustes.enlacesTipos = if (v) ajustes.enlacesTipos or bit else ajustes.enlacesTipos and bit.inv()
                 pintar()
             }
+            h.nota("«Otros archivos»: cualquier archivo con extensión que no encaje en los demás tipos (sin CSS, JS ni fuentes). «Página»: las páginas enlazadas. Con «Todos» salen muchos enlaces: se agrupan por tipo.")
             h.fila("Filtro propio", "Extensiones, texto o /regex/, separados por comas", ajustes.enlacesPropio.ifBlank { "ninguno" }.take(18)) {
                 g.pedirTexto("Filtro propio (extensiones, texto o /regex/, separados por comas)", ajustes.enlacesPropio) { t ->
                     ajustes.enlacesPropio = t
@@ -425,8 +433,12 @@ class RastreadorUI(
         var seleccion = false
         var consulta = ""
         var tipoSel: TipoEnlace? = null
-        var agrupar = 0
+        // Con muchos enlaces se agrupa por tipo, con los grupos plegados: así no se pinta una lista enorme de golpe.
+        var agrupar = if (todos.size > 60) 1 else 0
         var limite = LOTE
+        val abiertos = HashSet<String>()
+        val limitesGrupo = HashMap<String, Int>()
+        var iniciado = false
         var hojaAcc: Hoja? = null
         var refrescarTodo: () -> Unit = {}
         val modos = if (deRastreo) listOf(0, 1, 2, 3) else listOf(0, 1, 3)
@@ -460,6 +472,22 @@ class RastreadorUI(
                     Pair<String, () -> Unit>("Copiar con nombres", { g.copiar(Enlaces.textoConNombres(items)) })
                 )
             )
+        }
+
+        fun menuGrupo(nombre: String, items: List<EnlaceEncontrado>) {
+            val acc = ArrayList<Pair<String, () -> Unit>>()
+            acc.add(Pair<String, () -> Unit>("Marcar los " + items.size + " enlaces", {
+                seleccion = true
+                marcados.addAll(items.map { it.url })
+                refrescarTodo()
+            }))
+            acc.add(Pair<String, () -> Unit>("Copiar los " + items.size + " enlaces", {
+                g.copiar(Enlaces.texto(items))
+                g.avisar(items.size.toString() + " enlaces copiados")
+            }))
+            acc.add(Pair<String, () -> Unit>("Exportar o copiar con nombres…", { exportarMenu(items) }))
+            if (nueva && !privada) acc.add(Pair<String, () -> Unit>("Guardar este grupo como lista…", { guardar(items) }))
+            g.opciones(nombre.take(80), acc)
         }
 
         fun menuEnlace(e: EnlaceEncontrado) {
@@ -578,12 +606,18 @@ class RastreadorUI(
                 if (lista.isEmpty()) {
                     h.nota(if (consulta.isBlank()) "No hay enlaces con estos filtros." else "Nada coincide con la búsqueda.")
                 } else {
-                    var pintados = 0
                     if (agrupar == 0) {
+                        var pintados = 0
                         for (e in lista) {
                             if (pintados >= limite) break
                             fila(e)
                             pintados++
+                        }
+                        if (lista.size > pintados) {
+                            h.fila("Mostrar más", null, (lista.size - pintados).toString()) {
+                                limite += LOTE
+                                refrescarTodo()
+                            }
                         }
                     } else {
                         val grupos = lista.groupBy {
@@ -593,20 +627,40 @@ class RastreadorUI(
                                 else -> hostCorto(it)
                             }
                         }.entries.sortedByDescending { it.value.size }
-                        for (gr in grupos) {
-                            if (pintados >= limite) break
-                            h.seccion(gr.key.take(48) + " · " + gr.value.size)
-                            for (e in gr.value) {
-                                if (pintados >= limite) break
-                                fila(e)
-                                pintados++
-                            }
+                        // La primera vez, abiertos solo si son pocos; al buscar, todos abiertos para ver las coincidencias.
+                        if (!iniciado) {
+                            iniciado = true
+                            if (lista.size <= 60) for (gr in grupos) abiertos.add(gr.key)
                         }
-                    }
-                    if (lista.size > pintados) {
-                        h.fila("Mostrar más", null, (lista.size - pintados).toString()) {
-                            limite += LOTE
-                            refrescarTodo()
+                        val buscando = consulta.isNotBlank()
+                        for (gr in grupos) {
+                            val abierto = buscando || abiertos.contains(gr.key)
+                            val marcadosAqui = if (seleccion) gr.value.count { marcados.contains(it.url) } else 0
+                            h.filaLista(
+                                if (abierto) "▾" else "▸", tonoDe(gr.key), gr.key.take(48),
+                                gr.value.size.toString() + " enlaces" + (if (marcadosAqui > 0) " · " + marcadosAqui + " marcados" else ""), null,
+                                {
+                                    if (!abiertos.remove(gr.key)) abiertos.add(gr.key)
+                                    refrescarTodo()
+                                },
+                                { menuGrupo(gr.key, gr.value) },
+                                { menuGrupo(gr.key, gr.value) }
+                            )
+                            if (abierto) {
+                                val lim = limitesGrupo[gr.key] ?: LOTE
+                                var n = 0
+                                for (e in gr.value) {
+                                    if (n >= lim) break
+                                    fila(e)
+                                    n++
+                                }
+                                if (gr.value.size > n) {
+                                    h.fila("Mostrar más", null, (gr.value.size - n).toString()) {
+                                        limitesGrupo[gr.key] = lim + LOTE
+                                        refrescarTodo()
+                                    }
+                                }
+                            }
                         }
                     }
                 }
