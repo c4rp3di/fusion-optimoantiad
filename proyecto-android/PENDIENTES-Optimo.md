@@ -232,3 +232,7 @@ Pestaña «Auditoría» del panel de DevTools; ver README 1.15.0. Pendiente:
 ## Apuntado en 1.52.0
 - Gestor de pestañas: el arrastre solo funciona en «Sin agrupar», orden «Apertura» sin invertir, sin filtro ni búsqueda y fuera de la cuadrícula; no hay desplazamiento automático al arrastrar cerca del borde (en listas largas, «Mover al principio/al final» del menú). Pendiente si hace falta: arrastre en cuadrícula, arrastrar entre grupos, y color del grupo visible en la cuadrícula (hoy solo en el texto).
 - Las pestañas privadas no se pueden agrupar (no se guardan en la sesión).
+
+## Apuntado en 1.53.0
+- Miniaturas: se cargan por lotes de 30 del grupo abierto, no solo las filas visibles; no se envían cookies (webs que exigen sesión mostrarán el marcador).
+- Siguiente, en este orden: perfiles de filtro, reanudar un rastreo, tamaño por HEAD, paginación inteligente, segundo hilo y duplicados.
