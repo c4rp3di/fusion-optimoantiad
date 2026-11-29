@@ -1502,7 +1502,7 @@ class MainActivity : Activity() {
             }
             if (ReproductorExterno.esMedio(url, mime)) {
                 // Vídeo, audio o torrent: según Ajustes › «Enlaces multimedia y magnets», se descarga, se pregunta o va a otra app.
-                gestionarMedio(url, mime, p, ua, URLUtil.guessFileName(url, disposicion, mime), "Descargar") {
+                controlMedios.gestionar(url, mime, p, ua, URLUtil.guessFileName(url, disposicion, mime), "Descargar") {
                     controlDescargas.descargar(url, ua, disposicion, mime, p.privada)
                 }
             } else {
@@ -1957,7 +1957,7 @@ class MainActivity : Activity() {
             is Omnibox.Resolucion.Vacio -> return
             is Omnibox.Resolucion.Navegar -> cargarEnActual(r.url)
             is Omnibox.Resolucion.Buscar -> cargarEnActual(r.url)
-            is Omnibox.Resolucion.Externo -> abrirExterno(r.url)
+            is Omnibox.Resolucion.Externo -> controlMedios.abrirExterno(r.url)
             is Omnibox.Resolucion.NoSoportado -> toast("Esquema no soportado: " + r.esquema)
         }
         omnibox.clearFocus()
@@ -2366,9 +2366,9 @@ class MainActivity : Activity() {
             AccionMenu.HERRAMIENTAS -> herramientas.alternar()
             AccionMenu.REPRODUCIR_MEDIO -> {
                 val medio = p?.medioDetectado
-                if (p != null && medio != null) elegirAppMedio(medio, null, p, p.web?.settings?.userAgentString, p.titulo)
+                if (p != null && medio != null) controlMedios.elegirApp(medio, null, p, p.web?.settings?.userAgentString, p.titulo)
             }
-            AccionMenu.ABRIR_MEGA -> if (p != null) elegirAppMedio(p.url, null, p, null, p.titulo)
+            AccionMenu.ABRIR_MEGA -> if (p != null) controlMedios.elegirApp(p.url, null, p, null, p.titulo)
             AccionMenu.PAGINAS_GUARDADAS -> abrirGuardados(PantallaGuardados.PAGINAS)
             AccionMenu.APPS_LOCALES -> abrirGuardados(PantallaGuardados.APPS)
             AccionMenu.LISTAS_ENLACES -> abrirGuardados(PantallaGuardados.LISTAS)
@@ -2543,9 +2543,21 @@ class MainActivity : Activity() {
     private fun mostrarSegundoPlano() = abrirMultimedia(PanelMultimedia.SEGUNDO_PLANO)
     private fun mostrarAjustesLectura() = abrirMultimedia(PanelMultimedia.LECTURA)
 
+    private val anfitrionControlMedios = object : AnfitrionControlMedios {
+        override fun pestanaActual(): Pestana? = actual
+        override fun avisar(texto: String) = toast(texto)
+        override fun copiar(texto: String) = this@MainActivity.copiar(texto)
+        override fun cargarEnActual(url: String) = this@MainActivity.cargarEnActual(url)
+        override fun opciones(titulo: String?, items: List<Pair<String, () -> Unit>>) = this@MainActivity.opciones(titulo, items)
+        override fun nuevoDialogo(): DialogoHoja = this@MainActivity.nuevoDialogo()
+        override fun volverAAjustesMedia() = mostrarAjustesMedia()
+    }
+
+    private val controlMedios by lazy { ControlMedios(this, paleta, ajustes, anfitrionControlMedios) }
+
     private val anfitrionMultimedia = object : AnfitrionMultimedia {
-        override fun descripcionMedia(magnet: Boolean): String = descripcionModoMedia(magnet)
-        override fun elegirModoMedia(magnet: Boolean) = this@MainActivity.elegirModoMedia(magnet)
+        override fun descripcionMedia(magnet: Boolean): String = controlMedios.descripcionModo(magnet)
+        override fun elegirModoMedia(magnet: Boolean) = controlMedios.elegirModo(magnet)
         override fun nombresAudioPestanas(): List<String> = NOMBRES_AUDIO_PESTANAS
         override fun nombreSuspension(min: Int): String = this@MainActivity.nombreSuspension(min)
 
@@ -2683,7 +2695,7 @@ class MainActivity : Activity() {
         override fun hayAppPara(e: EnlaceEncontrado): Boolean = AppsMedia.apps(this@MainActivity, e.url, null).isNotEmpty()
         override fun abrirConApp(e: EnlaceEncontrado, privada: Boolean) {
             val p = actual ?: return
-            elegirAppMedio(e.url, null, p, null, e.nombre)
+            controlMedios.elegirApp(e.url, null, p, null, e.nombre)
         }
         override fun enPantalla(): Boolean = this@MainActivity.enPantalla
     }
@@ -3255,36 +3267,8 @@ class MainActivity : Activity() {
         }
     }
 
-    /** Pantalla de Descargas de Optimo (las hechas desde aquí, con progreso, filtros y acciones). */
-    private fun abrirDescargas() {
-        PanelDescargas(this, paleta, ajustes, anfitrionDescargas, actual?.privada == true).mostrar()
-    }
-
-    private val anfitrionDescargas = object : AnfitrionDescargas {
-        override fun abrirCarpeta() = abrirCarpetaDescargas()
-
-        override fun reintentar(r: RegistroDescarga) {
-            controlDescargas.descargar(r.url, null, null, r.mime.ifEmpty { null }, false, r.nombre)
-        }
-
-        override fun abrirEnPestana(url: String) {
-            nuevaPestana(url)
-        }
-
-        override fun copiar(texto: String) = this@MainActivity.copiar(texto)
-        override fun avisar(texto: String) = toast(texto)
-        override fun volverAlMenu() = abrirMenuLateral()
-    }
-
-    private fun abrirCarpetaDescargas() {
-        // Tu gestor de archivos, en la carpeta Descargas; si no está instalado, el gestor de descargas del sistema.
-        if (GestorExterno.abrirDescargas(this)) return
-        try {
-            startActivity(Intent(DownloadManager.ACTION_VIEW_DOWNLOADS))
-        } catch (e: Exception) {
-            toast("No se pudo abrir las descargas")
-        }
-    }
+    /** Pantalla de Descargas de Optimo (el código está en ControlDescargas.kt). */
+    private fun abrirDescargas() = controlDescargas.abrirPanel(actual?.privada == true)
 
     private fun compartir(url: String) {
         val i = Intent(Intent.ACTION_SEND)
@@ -3425,7 +3409,7 @@ class MainActivity : Activity() {
                         ReproductorExterno.enviar(this, enlace, null, p.url, web.settings.userAgentString)
                     }
                 }
-                add("Abrir con otra app…") { elegirAppMedio(enlace, null, p, web.settings.userAgentString, null) }
+                add("Abrir con otra app…") { controlMedios.elegirApp(enlace, null, p, web.settings.userAgentString, null) }
             }
         }
         if (imagen != null) {
@@ -3777,250 +3761,6 @@ class MainActivity : Activity() {
     // ---------------------------------------------------------------- enlaces multimedia y magnets: ¿navegador u otra app?
 
     /** Una opción del diálogo de apps; [accion] recibe si se marcó «Recordar mi elección». */
-    private class FilaApp(val etiqueta: String, val icono: Drawable?, val accion: (Boolean) -> Unit)
-
-    /**
-     * Decide qué hacer con un vídeo, audio, torrent o magnet según Ajustes › «Enlaces multimedia y magnets»:
-     * preguntar, hacerlo en el navegador (como antes) o enviarlo siempre a la app elegida (Optimo Play u otra).
-     * [enNavegador] es lo que ocurre «aquí» (null en magnets, que un navegador no puede abrir); [etiquetaNavegador] su texto.
-     */
-    private fun gestionarMedio(
-        url: String, mime: String?, p: Pestana, ua: String?, titulo: String?,
-        etiquetaNavegador: String?, enNavegador: (() -> Unit)?
-    ) {
-        val magnet = ReproductorExterno.esMagnet(url)
-        val modo = if (magnet) ajustes.modoMagnet else ajustes.modoMedio
-        val paqueteFijo = if (magnet) ajustes.appMagnet else ajustes.appMedio
-        val apps = AppsMedia.apps(this, url, mime)
-        val lanzar = { app: AppDestino ->
-            if (!AppsMedia.abrir(this, app, url, mime, null, p.url.ifEmpty { null }, ua)) toast("No se pudo abrir con " + app.etiqueta)
-        }
-
-        if (modo == 1) {
-            // Navegador / automático: el comportamiento de siempre.
-            if (!magnet) {
-                enNavegador?.invoke()
-            } else {
-                val play = apps.firstOrNull { it.paquete == ReproductorExterno.PAQUETE }
-                if (play != null) lanzar(play) else abrirExternoSistema(url)
-            }
-            return
-        }
-        if (modo == 2) {
-            val app = apps.firstOrNull { it.paquete == paqueteFijo }
-            if (app != null) {
-                lanzar(app)
-                return
-            }
-            // La app elegida ya no está instalada: se pregunta.
-        }
-        if (apps.isEmpty()) {
-            // Nada que ofrecer: no se pregunta.
-            if (enNavegador != null) enNavegador() else abrirExternoSistema(url)
-            return
-        }
-        val filas = ArrayList<FilaApp>()
-        if (enNavegador != null) {
-            filas.add(FilaApp(etiquetaNavegador ?: "Abrir en el navegador", null) { recordar ->
-                if (recordar) ajustes.modoMedio = 1
-                enNavegador()
-            })
-        }
-        for (a in apps) {
-            filas.add(FilaApp(a.etiqueta, a.icono) { recordar ->
-                if (recordar) {
-                    if (magnet) {
-                        ajustes.modoMagnet = 2
-                        ajustes.appMagnet = a.paquete
-                    } else {
-                        ajustes.modoMedio = 2
-                        ajustes.appMedio = a.paquete
-                    }
-                }
-                lanzar(a)
-            })
-        }
-        filas.add(FilaApp("Copiar enlace", null) { copiar(url) })
-        val cabecera = if (magnet) "Abrir enlace magnet con…"
-        else (titulo ?: URLUtil.guessFileName(url, null, mime)).ifBlank { "Abrir con…" }
-        dialogoApps(cabecera, filas, true)
-    }
-
-    /** Elección manual de app para un enlace o vídeo detectado (menú ⋮ y pulsación larga): sin «recordar» ni opción de navegador. */
-    private fun elegirAppMedio(url: String, mime: String?, p: Pestana, ua: String?, titulo: String?) {
-        val apps = AppsMedia.apps(this, url, mime)
-        if (apps.isEmpty()) {
-            toast("No hay ninguna aplicación para abrir esto")
-            return
-        }
-        val abrir = { a: AppDestino ->
-            if (!AppsMedia.abrir(this, a, url, mime, titulo, p.url.ifEmpty { null }, ua)) toast("No se pudo abrir con " + a.etiqueta)
-        }
-        if (apps.size == 1) {
-            abrir(apps[0])
-            return
-        }
-        val filas = ArrayList<FilaApp>()
-        for (a in apps) filas.add(FilaApp(a.etiqueta, a.icono) { abrir(a) })
-        filas.add(FilaApp("Copiar enlace", null) { copiar(url) })
-        dialogoApps("Abrir con…", filas, false)
-    }
-
-    /** Diálogo con una fila por app (icono y nombre) y, opcionalmente, la casilla «Recordar mi elección». */
-    private fun dialogoApps(titulo: String, filas: List<FilaApp>, conRecordar: Boolean) {
-        var dialogo: DialogoHoja? = null
-        val casilla = CheckBox(this)
-        casilla.text = "Recordar mi elección (se cambia en Ajustes)"
-        casilla.textSize = 13f
-        casilla.setTextColor(paleta.tenue)
-        val lista = LinearLayout(this)
-        lista.setOrientation(LinearLayout.VERTICAL)
-        for (f in filas) {
-            val fila = LinearLayout(this)
-            fila.setOrientation(LinearLayout.HORIZONTAL)
-            fila.setGravity(Gravity.CENTER_VERTICAL)
-            fila.setPadding(20.dp(), 10.dp(), 20.dp(), 10.dp())
-            if (f.icono != null) {
-                val ic = ImageView(this)
-                ic.setImageDrawable(f.icono)
-                fila.addView(ic, LinearLayout.LayoutParams(36.dp(), 36.dp()))
-            }
-            val t = TextView(this)
-            t.text = f.etiqueta
-            t.textSize = 16f
-            t.setTextColor(paleta.texto)
-            t.setPadding(if (f.icono != null) 14.dp() else 0, 0, 0, 0)
-            fila.addView(t, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-            fila.isClickable = true
-            ripple(fila)
-            fila.setOnClickListener {
-                dialogo?.dismiss()
-                f.accion(conRecordar && casilla.isChecked)
-            }
-            lista.addView(fila, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
-        }
-        val desplazable = android.widget.ScrollView(this)
-        desplazable.addView(lista)
-        val caja = LinearLayout(this)
-        caja.setOrientation(LinearLayout.VERTICAL)
-        caja.addView(desplazable, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
-        if (conRecordar) {
-            casilla.setPadding(0, 0, 0, 0)
-            val marco = FrameLayout(this)
-            marco.setPadding(20.dp(), 6.dp(), 20.dp(), 6.dp())
-            marco.addView(casilla)
-            caja.addView(marco, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
-        }
-        val d = nuevoDialogo()
-            .setTitle(titulo)
-            .setView(caja)
-            .setNegativeButton("Cancelar", null)
-            .create()
-        dialogo = d
-        d.show()
-    }
-
-    // ---------------------------------------------------------------- ajustes de enlaces multimedia y magnets
-
-    private fun descripcionModoMedia(magnet: Boolean): String {
-        val modo = if (magnet) ajustes.modoMagnet else ajustes.modoMedio
-        val paquete = if (magnet) ajustes.appMagnet else ajustes.appMedio
-        return when (modo) {
-            0 -> "preguntar cada vez"
-            1 -> if (magnet) "automático (Optimo Play si está instalada)" else "en el navegador"
-            else -> "siempre en " + (AppsMedia.etiquetaDe(this, paquete) ?: "una app (no instalada: se preguntará)")
-        }
-    }
-
-    private fun elegirModoMedia(magnet: Boolean) {
-        val items = ArrayList<Pair<String, () -> Unit>>()
-        val modo = if (magnet) ajustes.modoMagnet else ajustes.modoMedio
-        fun fijar(m: Int) {
-            if (magnet) ajustes.modoMagnet = m else ajustes.modoMedio = m
-            mostrarAjustesMedia()
-        }
-        items.add(Pair((if (modo == 0) "● " else "") + "Preguntar cada vez") { fijar(0) })
-        items.add(Pair(
-            (if (modo == 1) "● " else "") +
-                (if (magnet) "Automático (Optimo Play si está instalada; si no, el selector del sistema)"
-                else "En el navegador (abrir o descargar aquí, como antes)")
-        ) { fijar(1) })
-        items.add(Pair((if (modo == 2) "● " else "") + "Siempre en una app…") { elegirAppFija(magnet) })
-        opciones(if (magnet) "Enlaces magnet" else "Vídeo, audio y torrents", items)
-    }
-
-    private fun elegirAppFija(magnet: Boolean) {
-        val apps = AppsMedia.appsGenericas(this, magnet)
-        if (apps.isEmpty()) {
-            toast("No hay aplicaciones compatibles instaladas")
-            mostrarAjustesMedia()
-            return
-        }
-        val items = ArrayList<Pair<String, () -> Unit>>()
-        for (a in apps) {
-            items.add(Pair(a.etiqueta) {
-                if (magnet) {
-                    ajustes.modoMagnet = 2
-                    ajustes.appMagnet = a.paquete
-                } else {
-                    ajustes.modoMedio = 2
-                    ajustes.appMedio = a.paquete
-                }
-                mostrarAjustesMedia()
-            })
-        }
-        opciones("Siempre abrir con…", items)
-    }
-
-    /** Enlaces que salen del navegador. Los magnet pasan por la decisión de Ajustes (preguntar / app fija / automático). */
-    private fun abrirExterno(url: String) {
-        if (ReproductorExterno.esMagnet(url)) {
-            val p = actual
-            if (p != null) {
-                gestionarMedio(url, null, p, null, null, null, null)
-                return
-            }
-        }
-        abrirExternoSistema(url)
-    }
-
-    private fun abrirExternoSistema(url: String) {
-        try {
-            val intent = if (url.startsWith("intent:")) {
-                Intent.parseUri(url, Intent.URI_INTENT_SCHEME)
-            } else {
-                Intent(Intent.ACTION_VIEW, Uri.parse(url))
-            }
-            val respaldo = intent.getStringExtra("browser_fallback_url")
-            // Un enlace de una web no puede concedir acceso a archivos ni apuntar a archivos locales (como hace Chrome).
-            val esquemaDatos = intent.data?.scheme?.lowercase()
-            if (esquemaDatos == "file" || esquemaDatos == "content") {
-                toast("Enlace bloqueado por seguridad")
-                return
-            }
-            intent.flags = intent.flags and (
-                Intent.FLAG_GRANT_READ_URI_PERMISSION or
-                    Intent.FLAG_GRANT_WRITE_URI_PERMISSION or
-                    Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION or
-                    Intent.FLAG_GRANT_PREFIX_URI_PERMISSION
-                ).inv()
-            intent.addCategory(Intent.CATEGORY_BROWSABLE)
-            intent.component = null
-            intent.selector = null
-            try {
-                startActivity(intent)
-            } catch (e: ActivityNotFoundException) {
-                if (respaldo != null && (respaldo.startsWith("https://") || respaldo.startsWith("http://"))) {
-                    cargarEnActual(respaldo)
-                } else {
-                    toast("No hay ninguna aplicación para abrir este enlace")
-                }
-            }
-        } catch (e: Exception) {
-            toast("No se pudo abrir el enlace")
-        }
-    }
-
     private fun procesarIntent(i: Intent?) {
         if (i == null) return
         if (i.action == Intent.ACTION_VIEW) {
@@ -4308,6 +4048,12 @@ class MainActivity : Activity() {
         override fun paginaActual(): String = actual?.url ?: ""
         override fun appActual(): Pestana? = actual
         override fun avisar(texto: String) = toast(texto)
+        override fun abrirEnPestana(url: String) {
+            nuevaPestana(url)
+        }
+
+        override fun copiar(texto: String) = this@MainActivity.copiar(texto)
+        override fun volverAlMenu() = abrirMenuLateral()
     }
 
     private val controlDescargas by lazy { ControlDescargas(this, paleta, ajustes, anfitrionControlDescargas) }
@@ -4670,7 +4416,7 @@ class MainActivity : Activity() {
                     // Mega: se pregunta salvo que ya estés navegando por Mega (ahí los enlaces son de su propia web).
                     if (ReproductorExterno.esMedio(u, null) || (ReproductorExterno.esMega(u) && !ReproductorExterno.esHostMega(p.url))) {
                         // loadUrl no vuelve a pasar por aquí, así que «abrir en el navegador» no pregunta dos veces.
-                        gestionarMedio(u, null, p, view.settings.userAgentString, null, "Abrir en el navegador") {
+                        controlMedios.gestionar(u, null, p, view.settings.userAgentString, null, "Abrir en el navegador") {
                             view.post { cargarUrl(p, view, u, true) }
                         }
                         return true
@@ -4702,10 +4448,10 @@ class MainActivity : Activity() {
             if (esquema == "about" || esquema == "blob" || esquema == "data" || esquema == "javascript") return false
             if (esquema == "file" || esquema == "content") return true
             if (esquema == "magnet") {
-                if (request.hasGesture()) gestionarMedio(uri.toString(), null, p, null, null, null, null)
+                if (request.hasGesture()) controlMedios.gestionar(uri.toString(), null, p, null, null, null, null)
                 return true
             }
-            if (request.hasGesture()) abrirExterno(uri.toString())
+            if (request.hasGesture()) controlMedios.abrirExterno(uri.toString())
             return true
         }
 
