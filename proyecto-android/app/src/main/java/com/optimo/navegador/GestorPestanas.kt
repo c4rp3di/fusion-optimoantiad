@@ -51,6 +51,8 @@ class GestorPestanas(
 ) {
     companion object {
         private val FILTROS = listOf("Todas", "Sonando", "Dormidas", "Privadas", "Duplicadas")
+        private val ORDENES = listOf("Apertura", "Último uso", "Nombre", "Sitio")
+        private const val ORDEN_USO = 1
     }
 
     private val hoja = Hoja(act, paleta, privada, true)
@@ -72,6 +74,20 @@ class GestorPestanas(
         get() = prefs.getBoolean("cuadricula", false)
         set(v) {
             prefs.edit().putBoolean("cuadricula", v).apply()
+        }
+
+    /** Orden de la lista: 0 apertura, 1 último uso, 2 nombre, 3 sitio. Se recuerda entre sesiones. */
+    private var orden: Int
+        get() = prefs.getInt("orden", 0).coerceIn(0, ORDENES.size - 1)
+        set(v) {
+            prefs.edit().putInt("orden", v).apply()
+        }
+
+    /** Sentido invertido: por defecto de menor a mayor (más antigua primero, A→Z) y, en «Último uso», la más reciente primero. */
+    private var ordenInverso: Boolean
+        get() = prefs.getBoolean("orden_inverso", false)
+        set(v) {
+            prefs.edit().putBoolean("orden_inverso", v).apply()
         }
 
     fun mostrar() {
@@ -143,9 +159,30 @@ class GestorPestanas(
 
     private fun filtradas(): List<Pestana> {
         val q = consulta.trim().lowercase()
-        return g.pestanas().filter { p ->
+        val r = g.pestanas().filter { p ->
             cumpleFiltro(p) && (q.isEmpty() || g.titulo(p).lowercase().contains(q) || p.url.lowercase().contains(q))
         }
+        return ordenar(r)
+    }
+
+    /** Ordena según el criterio elegido. La lista de pestañas viene en orden de apertura. */
+    private fun ordenar(l: List<Pestana>): List<Pestana> {
+        val letras = java.text.Collator.getInstance(java.util.Locale("es"))
+        val porDefecto: Comparator<Pestana> = when (orden) {
+            1 -> compareByDescending<Pestana> { it.ultimoUsoMs }
+            2 -> Comparator { a, b -> letras.compare(g.titulo(a), g.titulo(b)) }
+            3 -> Comparator { a, b ->
+                val c = letras.compare(host(a), host(b))
+                if (c != 0) c else letras.compare(g.titulo(a), g.titulo(b))
+            }
+            else -> return if (ordenInverso) l.reversed() else l
+        }
+        val c = if (ordenInverso) porDefecto.reversed() else porDefecto
+        return l.sortedWith(c)
+    }
+
+    private fun etiquetasOrden(): List<String> = ORDENES.mapIndexed { i, e ->
+        if (i != orden) e else e + (if (i == ORDEN_USO) (if (ordenInverso) " ↑" else " ↓") else (if (ordenInverso) " ↓" else " ↑"))
     }
 
     private fun hace(ms: Long): String {
@@ -193,15 +230,16 @@ class GestorPestanas(
         cabecera.addView(hoja.botonIcono("✕") { hoja.cerrar() }, LinearLayout.LayoutParams(dpi(44), dpi(44)))
         hoja.agregar(cabecera)
 
-        hoja.barraAcciones(
-            "",
-            listOf(
-                Triple("＋ Nueva", false, { cerrarYHacer { g.nueva(false) } }),
-                Triple("🕶 Privada", false, { cerrarYHacer { g.nueva(true) } }),
-                Triple("↩ Cerradas " + g.cerradas(), false, { cerrarYHacer { g.reabrir() } }),
-                Triple("⋯", false, { menuGeneral() })
-            )
+        val acciones = arrayListOf(
+            Triple("＋ Nueva", false, { cerrarYHacer { g.nueva(false) } }),
+            Triple("🕶 Privada", false, { cerrarYHacer { g.nueva(true) } }),
+            Triple("↩ Cerradas " + g.cerradas(), false, { cerrarYHacer { g.reabrir() } }),
+            Triple("✕ Cerrar todas", true, { cerrarTodas() })
         )
+        // Todas las acciones caben a la vista, repartidas a partes iguales; «⋯» solo aparece si hay más (repetidas, dormidas).
+        val hayMas = sobrantes().isNotEmpty() || todas.any { it.suspendida }
+        if (hayMas) acciones.add(Triple("⋯", false, { menuGeneral() }))
+        hoja.barraAcciones("", acciones, true)
         hoja.campo("Buscar por título o dirección", consulta) { t ->
             consulta = t
             pintarLista()
@@ -237,9 +275,25 @@ class GestorPestanas(
             }
             pintarTodo()
         }
+        hoja.chips(etiquetasOrden(), orden) { i ->
+            if (i == orden) {
+                ordenInverso = !ordenInverso
+            } else {
+                orden = i
+                ordenInverso = false
+            }
+            pintarTodo()
+        }
         zonaSel = hoja.zona()
         zonaLista = hoja.zona()
         pintarLista()
+    }
+
+    private fun cerrarTodas() {
+        confirmar("Cerrar todas", "Se cerrarán las " + g.pestanas().size + " pestañas y se abrirá una nueva.", "Cerrar todas") {
+            hoja.cerrar()
+            g.cerrarTodas()
+        }
     }
 
     private fun dpi(v: Int): Int = (v * act.resources.displayMetrics.density + 0.5f).toInt()
@@ -452,12 +506,6 @@ class GestorPestanas(
                 }
             }))
         }
-        l.add(Triple("Cerrar todas las pestañas", true, {
-            confirmar("Cerrar todas", "Se cerrarán las " + g.pestanas().size + " pestañas y se abrirá una nueva.", "Cerrar todas") {
-                hoja.cerrar()
-                g.cerrarTodas()
-            }
-        }))
         Dialogos.acciones(act, paleta, privada, "Pestañas", l)
     }
 
