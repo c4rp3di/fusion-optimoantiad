@@ -2,6 +2,9 @@ package com.optimo.navegador
 
 import android.app.Activity
 import android.net.Uri
+import android.os.Handler
+import android.os.Looper
+import android.widget.TextView
 import android.view.View
 import android.view.ViewGroup
 import android.webkit.WebSettings
@@ -49,6 +52,21 @@ class RastreadorUI(
     private var ultimoProgreso: ProgresoRastreo? = null
     private var hojaProgreso: Hoja? = null
     private var zonaProgreso: LinearLayout? = null
+    private var tituloProgreso: TextView? = null
+    private val reloj = Handler(Looper.getMainLooper())
+    private val tic = object : Runnable {
+        override fun run() {
+            val r = rastreador
+            if (r == null || hojaProgreso == null) return
+            tituloProgreso?.text = textoTitulo(r)
+            reloj.postDelayed(this, 1000)
+        }
+    }
+
+    private fun textoTitulo(r: Rastreador): String {
+        val base = (if (r.enPausa) "Rastreo en pausa" else "Rastreando") + " · " + mmss(r.transcurrido())
+        return base
+    }
 
     /** Último rastreo terminado (para «Ver el último rastreo» del menú). */
     var ultimo: ResultadoRastreo? = null
@@ -264,6 +282,25 @@ class RastreadorUI(
         h.alCerrar { if (hojaProgreso === h) hojaProgreso = null }
         h.mostrar()
         pintarProgreso()
+        reloj.removeCallbacks(tic)
+        reloj.postDelayed(tic, 1000)
+    }
+
+    /** Muestra lo encontrado hasta ahora sin parar el rastreo (llega en cuanto acaba la página en curso). */
+    private fun verEncontrado(r: Rastreador) {
+        g.avisar("Preparando lo encontrado hasta ahora…")
+        r.pedirInstantanea { lista ->
+            if (act.isDestroyed || !g.enPantalla()) return@pedirInstantanea
+            if (lista.isEmpty()) {
+                g.avisar("Aún no hay enlaces de los tipos elegidos")
+            } else {
+                val inicio = cfgActual?.inicio ?: ""
+                mostrarEnlaces(
+                    privadaRastreo, Omnibox.hostDe(inicio) + " (en curso)", inicio, lista,
+                    nueva = false, deRastreo = true, previos = previosRastreo
+                )
+            }
+        }
     }
 
     private fun alProgreso(pr: ProgresoRastreo) {
@@ -296,18 +333,22 @@ class RastreadorUI(
         val pr = ultimoProgreso
         val pausado = r.enPausa
         h.llenar(z) {
-            h.encabezado((if (pausado) "Rastreo en pausa" else "Rastreando") + " · " + mmss(pr?.transcurridoMs ?: 0L))
+            h.encabezado(textoTitulo(r))
+            tituloProgreso = z.getChildAt(0) as? TextView
             if (pr == null) {
-                h.nota("Empezando…")
+                h.nota(if (r.haciendo.isNotEmpty()) r.haciendo else "Empezando…")
                 h.agregar(barra(0f), LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
             } else {
-                h.nota(pr.actual.removePrefix("https://").removePrefix("http://").take(70))
+                val queHace = if (r.haciendo.isNotEmpty() && pr.actual.isEmpty()) r.haciendo else pr.actual.removePrefix("https://").removePrefix("http://").take(70)
+                h.nota(queHace)
                 val cfg = cfgActual
                 val total = if (cfg == null) pr.paginas + pr.enCola else minOf(cfg.maxPaginas, pr.paginas + pr.enCola)
                 val lp = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
                 lp.topMargin = dp(4)
                 lp.bottomMargin = dp(4)
-                h.agregar(barra(pr.paginas.toFloat() / total.coerceAtLeast(1)), lp)
+                val porPaginas = pr.paginas.toFloat() / total.coerceAtLeast(1)
+                val porTiempo = if (cfg == null) 0f else r.transcurrido().toFloat() / cfg.maxMs.coerceAtLeast(1L)
+                h.agregar(barra(maxOf(porPaginas, porTiempo)), lp)
                 h.cifras(listOf(pr.enlaces.toString() to "Enlaces", pr.paginas.toString() to "Páginas", pr.enCola.toString() to "En cola"))
                 val porTipo = TipoEnlace.values()
                     .filter { pr.porTipo.getOrElse(it.ordinal) { 0 } > 0 }
@@ -329,7 +370,8 @@ class RastreadorUI(
                         pintarProgreso()
                     }),
                     Triple("Descartar", true, { r.parar("descartado") }),
-                    Triple("Ver resultados", false, { r.parar("detenido") })
+                    Triple("Ver ahora", false, { verEncontrado(r) }),
+                    Triple("Terminar", false, { r.parar("detenido") })
                 )
             )
         }
