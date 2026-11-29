@@ -34,6 +34,12 @@ class Pestana(val id: Int, val privada: Boolean) {
     /** Versión de escritorio elegida a mano en esta pestaña; null = según los ajustes del sitio. */
     var escritorio: Boolean? = null
 
+    /** Pestaña fijada: va siempre al principio y los cierres en bloque no la tocan (ver [GruposPestanas]). */
+    var fijada: Boolean = false
+
+    /** Identificador del grupo con nombre y color al que pertenece (0 = ninguno). */
+    var grupo: Int = 0
+
     /** Muestra la pagina de inicio propia (nueva pestaña). */
     var inicio: Boolean = false
 
