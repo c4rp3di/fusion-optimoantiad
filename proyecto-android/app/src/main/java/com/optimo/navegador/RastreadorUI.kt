@@ -332,7 +332,7 @@ class RastreadorUI(
             { ajustes.rastroMaxKb = mas(TAMANOS_KB, ajustes.rastroMaxKb, -1); repintar() },
             { ajustes.rastroMaxKb = mas(TAMANOS_KB, ajustes.rastroMaxKb, 1); repintar() }
         )
-        h.nota("El tamaño solo filtra los enlaces cuyo tamaño se conoce (magnets y poco más); el resto se conserva.")
+        h.nota("El tamaño solo filtra los enlaces cuyo tamaño se conoce (magnets y poco más); el resto se conserva. En los resultados, «Más › Consultar el tamaño…» lo averigua sin descargar y entonces se aplica.")
         h.fila("Quitar todos los filtros", null, null) {
             ajustes.rastroIncluir = ""
             ajustes.rastroExcluir = ""
@@ -658,7 +658,21 @@ class RastreadorUI(
         val modos = if (deRastreo) listOf(0, 1, 2, 3) else listOf(0, 1, 3)
         val nombresModo = mapOf(0 to "Sin agrupar", 1 to "Tipo", 2 to "Página", 3 to "Sitio")
 
-        fun base(): List<EnlaceEncontrado> = todos.filter { enlaceVisible(it) && !quitados.contains(it.url) }
+        var datos: List<EnlaceEncontrado> = todos
+        var minKbVista = ajustes.rastroMinKb
+        var maxKbVista = ajustes.rastroMaxKb
+        var medidor: MedidorTamanos? = null
+        var medidos = 0
+        var aMedir = 0
+
+        fun pasaTamano(e: EnlaceEncontrado): Boolean {
+            if (e.tamano < 0) return true
+            if (minKbVista > 0 && e.tamano < minKbVista * 1024L) return false
+            if (maxKbVista > 0 && e.tamano > maxKbVista * 1024L) return false
+            return true
+        }
+
+        fun base(): List<EnlaceEncontrado> = datos.filter { enlaceVisible(it) && !quitados.contains(it.url) && pasaTamano(it) }
 
         fun filtrados(): List<EnlaceEncontrado> {
             val q = consulta.trim().lowercase()
@@ -686,6 +700,74 @@ class RastreadorUI(
                     Pair<String, () -> Unit>("Copiar con nombres", { g.copiar(Enlaces.textoConNombres(items)) })
                 )
             )
+        }
+
+        // Tamaños: se consultan con HEAD (sin descargar) los enlaces que no lo traen, y se puede filtrar por tamaño.
+        fun medirTamanos() {
+            val m = medidor ?: MedidorTamanos(WebSettings.getDefaultUserAgent(act), ajustes.bloquearAnuncios).also { medidor = it }
+            val hallados = HashMap<String, Long>()
+            fun aplicar() {
+                if (hallados.isEmpty()) return
+                datos = datos.map { e -> hallados[e.url]?.let { e.conTamano(it) } ?: e }
+                hallados.clear()
+            }
+            medidos = 0
+            aMedir = datos.count { MedidorTamanos.medible(it) }
+            if (aMedir == 0) {
+                g.avisar("No hay enlaces cuyo tamaño falte")
+                return
+            }
+            g.avisar("Consultando el tamaño de " + aMedir + " archivos…")
+            m.medir(
+                datos,
+                { url, t -> hallados[url] = t },
+                { hechos, _ ->
+                    medidos = hechos
+                    if (hechos % 25 == 0) {
+                        aplicar()
+                        refrescarTodo()
+                    }
+                },
+                {
+                    aplicar()
+                    g.avisar("Tamaños consultados")
+                    refrescarTodo()
+                }
+            )
+        }
+
+        fun filtroTamano() {
+            fun poner(min: Int, max: Int) {
+                minKbVista = min
+                maxKbVista = max
+                refrescarTodo()
+            }
+            g.opciones(
+                "Filtrar por tamaño",
+                listOf(
+                    Pair<String, () -> Unit>("Sin filtro", { poner(0, 0) }),
+                    Pair<String, () -> Unit>("Al menos 1 MB", { poner(1024, 0) }),
+                    Pair<String, () -> Unit>("Al menos 10 MB", { poner(10240, 0) }),
+                    Pair<String, () -> Unit>("Al menos 100 MB", { poner(102400, 0) }),
+                    Pair<String, () -> Unit>("Menos de 1 MB", { poner(0, 1024) }),
+                    Pair<String, () -> Unit>("Menos de 10 MB", { poner(0, 10240) })
+                )
+            )
+        }
+
+        fun extraMas(): List<Pair<String, () -> Unit>> {
+            val l = ArrayList<Pair<String, () -> Unit>>()
+            if (medidor?.enMarcha == true) {
+                l.add(Pair<String, () -> Unit>("Parar la consulta de tamaños (" + medidos + "/" + aMedir + ")", {
+                    medidor?.cancelar()
+                    refrescarTodo()
+                }))
+            } else {
+                val faltan = datos.count { MedidorTamanos.medible(it) }
+                if (faltan > 0) l.add(Pair<String, () -> Unit>("Consultar el tamaño de " + faltan + " archivos", { medirTamanos() }))
+            }
+            l.add(Pair<String, () -> Unit>("Filtrar por tamaño…", { filtroTamano() }))
+            return l
         }
 
         fun menuGrupo(nombre: String, items: List<EnlaceEncontrado>) {
@@ -737,11 +819,16 @@ class RastreadorUI(
             h.llenar(zTitulo) {
                 val n = filtrados().size
                 h.barraTitulo(n.toString() + " enlaces", null) { h.cerrar() }
-                val ocultos = todos.size - todos.count { enlaceVisible(it) }
+                val ocultos = datos.size - datos.count { enlaceVisible(it) }
                 val nuevos = if (previos == null) 0 else base().count { !previos.contains(it.url) }
                 val sb = StringBuilder(fuenteTitulo.ifBlank { "Enlaces" }.take(40))
                 if (nuevos > 0) sb.append(" · +").append(nuevos).append(" nuevos")
                 if (ocultos > 0) sb.append(" · ").append(ocultos).append(" de otros sitios ocultos")
+                if (minKbVista > 0 || maxKbVista > 0) {
+                    sb.append(" · tamaño ").append(if (minKbVista > 0) "≥ " + textoKb(minKbVista) else "").append(if (minKbVista > 0 && maxKbVista > 0) " y " else "")
+                        .append(if (maxKbVista > 0) "≤ " + textoKb(maxKbVista) else "")
+                }
+                if (medidor?.enMarcha == true) sb.append(" · midiendo tamaños ").append(medidos).append("/").append(aMedir)
                 h.nota(sb.toString())
                 if (seleccion) {
                     h.barraAcciones(
@@ -768,7 +855,7 @@ class RastreadorUI(
                                 seleccion = true
                                 refrescarTodo()
                             }),
-                            Triple("Más", false, { menuMas(h, base(), filtrados(), nueva, deRastreo, fuenteTitulo, fuenteUrl, alCambiarTipos, alRepetirBusqueda, ::guardar, ::exportarMenu) { refrescarTodo() } })
+                            Triple("Más", false, { menuMas(h, base(), filtrados(), nueva, deRastreo, fuenteTitulo, fuenteUrl, alCambiarTipos, alRepetirBusqueda, ::guardar, ::exportarMenu, extraMas()) { refrescarTodo() } })
                         )
                     )
                 }
@@ -987,6 +1074,7 @@ class RastreadorUI(
         h.alCerrar {
             hojaAcc?.cerrar()
             hojaAcc = null
+            medidor?.cancelar()
             miniaturas?.cerrar()
             miniaturas = null
         }
@@ -997,11 +1085,13 @@ class RastreadorUI(
     private fun menuMas(
         h: Hoja, visiblesTodos: List<EnlaceEncontrado>, visibles: List<EnlaceEncontrado>, nueva: Boolean, deRastreo: Boolean,
         ft: String, fu: String, alCambiarTipos: (() -> Unit)?, alRepetirBusqueda: (() -> Unit)?,
-        guardar: (List<EnlaceEncontrado>) -> Unit, exportar: (List<EnlaceEncontrado>) -> Unit, alCambiar: () -> Unit
+        guardar: (List<EnlaceEncontrado>) -> Unit, exportar: (List<EnlaceEncontrado>) -> Unit,
+        extra: List<Pair<String, () -> Unit>>, alCambiar: () -> Unit
     ) {
         val items = ArrayList<Pair<String, () -> Unit>>()
         items.add(Pair<String, () -> Unit>("Copiar los " + visibles.size + " enlaces", { g.copiar(Enlaces.texto(visibles)) }))
         items.add(Pair<String, () -> Unit>("Exportar o copiar con nombres…", { exportar(visibles) }))
+        items.addAll(extra)
         if (visiblesTodos.any { it.tipo == TipoEnlace.IMAGEN }) {
             items.add(Pair<String, () -> Unit>("Miniaturas de imágenes: " + (if (ajustes.rastroMiniaturas) "sí" else "no"), {
                 ajustes.rastroMiniaturas = !ajustes.rastroMiniaturas
