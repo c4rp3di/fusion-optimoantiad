@@ -981,3 +981,7 @@ Sin compilar ni probar todavía (sobre 1.51.0). Cierra los pendientes de pestañ
 - **Técnicas por sitio**: Centro de privacidad › el sitio › **Técnicas de bloqueo en este sitio**: cada una de las siete puede quedar como en Ajustes, activada solo ahí o quitada solo ahí (se hereda a los subdominios; manda el ajuste más específico). Afecta a las peticiones (rutas, VAST, juguete, sustitutos) y a los scripts de página (YouTube, saltar anuncios, CSS). Se recarga la página para aplicarlo.
 - `ProteccionSitio.kt` reúne ahora el temporizador, los diálogos de duración y la lista; `Ajustes` guarda los datos (`bloqueo_pausado` admite «sitio|caducidad», compatible con lo guardado; `tecnicas_sitio` es nuevo). El motor de anuncios mira `tecnicaEn(id, sitio)`.
 - «Restablecer ajustes del sitio» también quita sus técnicas propias.
+
+## 1.59.1 — Gestor de pestañas: vuelve a verse el altavoz
+- El 🔊 / 🔇 va ahora **al principio** de la línea de detalle de cada pestaña. Desde 1.52.0 llevaba delante «📌 fijada» y el grupo, y al recortarse la línea por el final el altavoz desaparecía.
+- Al abrir el gestor se pregunta si suenan **todas** las pestañas con página viva (antes solo la actual, así que las de fondo nunca mostraban el altavoz). Las silenciadas muestran siempre «🔇 silenciada».
