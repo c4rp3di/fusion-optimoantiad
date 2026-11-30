@@ -239,3 +239,8 @@ Pestaña «Auditoría» del panel de DevTools; ver README 1.15.0. Pendiente:
 
 ## Apuntado en 1.53.1
 - «Ver ahora» no se actualiza solo: es una copia del momento; para ver más hay que volver a pedirla.
+
+## Apuntado en 1.54.0
+- Los filtros de ruta se comparan con la dirección completa (incluido el dominio); no hay comodines `*`, solo texto o /regex/.
+- Los perfiles no entran en la copia de ajustes (van cifrados con la clave del dispositivo).
+- Siguiente: reanudar un rastreo interrumpido; luego HEAD, paginación inteligente, segundo hilo y duplicados.
