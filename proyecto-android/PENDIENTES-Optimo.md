@@ -200,7 +200,7 @@ Pestaña «Auditoría» del panel de DevTools; ver README 1.15.0. Pendiente:
 - Descargas: incluir las descargas de archivos blob/data (aplicaciones web locales) en la lista; hoy solo entran las del gestor de descargas del sistema.
 - Descargas: pausar y reanudar exigiría un descargador propio (hoy solo cancelar y reintentar).
 - Descargas: cambiar el nombre de un archivo ya descargado y mostrar la carpeta exacta del archivo.
-- Confirmar antes de descargar: mostrar también el tamaño (haría falta una petición HEAD previa).
+- (Hecho en 1.60.0) Confirmar antes de descargar muestra el tamaño cuando el servidor lo da.
 
 ## Apuntado en 1.39.0
 - Descargas de aplicaciones web: el tamaño que se muestra es el de bytes escritos; mostrar progreso de las descargas blob grandes en la lista (hoy solo el aviso al terminar).
