@@ -267,3 +267,8 @@ Pestaña «Auditoría» del panel de DevTools; ver README 1.15.0. Pendiente:
 
 ## Apuntado en 1.58.0
 - Siguiente (1.59.0): pausa con caducidad (15 min, 1 h, 24 h, hasta reanudar) y técnicas de bloqueo por sitio; mover entonces el almacenamiento de `Ajustes` a `ProteccionSitio.kt` y que el motor, el Centro de privacidad y «personalizar sitio» pregunten allí.
+
+## Apuntado en 1.59.0
+- El almacenamiento de pausas y técnicas sigue en `Ajustes` (lo leen el motor y varias pantallas); `ProteccionSitio.kt` lleva la lógica y el temporizador. Moverlo del todo exigiría pasar `ProteccionSitio` a esas pantallas.
+- Las pausas con caducidad no se reanudan con la app cerrada (no hay servicio): se comprueban al volver a abrirla. Mientras tanto no hay bloqueo en ese sitio si se visita; el bloqueo se aplica por la hora, no por el reloj de la app abierta.
+- Las técnicas por sitio no se ven en el panel de bloqueo global ni en «Reglas de este sitio»; solo en el Centro de privacidad.
