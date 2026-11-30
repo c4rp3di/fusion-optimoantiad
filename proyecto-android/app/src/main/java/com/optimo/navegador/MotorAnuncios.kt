@@ -129,7 +129,7 @@ class MotorAnuncios(contexto: Context, private val ajustes: Ajustes) {
 
         // 1) Anuncio de juguete: .mp4 de dominios de la lista, o URL que encaja con un patrón de «juguete».
         val patronJuguete = r.juguete.firstOrNull { url.contains(it) }
-        if (ajustes.tecnica("juguete") && ((ruta.endsWith(".mp4") && listaNegra) || patronJuguete != null)) {
+        if (ajustes.tecnicaEn("juguete", paginaHost) && ((ruta.endsWith(".mp4") && listaNegra) || patronJuguete != null)) {
             val resp = respuestaJuguete(request)
             if (resp != null) {
                 motivo?.invoke(EstadisticasBloqueo.SUSTITUIDO)
@@ -137,7 +137,7 @@ class MotorAnuncios(contexto: Context, private val ajustes: Ajustes) {
             }
         }
         // 2) Scripts sustitutos.
-        if (ajustes.tecnica("stubs")) {
+        if (ajustes.tecnicaEn("stubs", paginaHost)) {
             for ((patron, stub) in r.stubs) {
                 if (!url.contains(patron)) continue
                 val js = when (stub) {
@@ -152,7 +152,7 @@ class MotorAnuncios(contexto: Context, private val ajustes: Ajustes) {
             }
         }
         // 3) VAST / VMAP vacíos.
-        if (ajustes.tecnica("vast") && r.vast.any { url.contains(it) }) {
+        if (ajustes.tecnicaEn("vast", paginaHost) && r.vast.any { url.contains(it) }) {
             val vmap = url.contains("vmap")
             motivo?.invoke(EstadisticasBloqueo.SUSTITUIDO)
             return conCors(request, "application/xml", (if (vmap) VMAP_VACIO else VAST_VACIO).toByteArray(Charsets.UTF_8))
@@ -160,7 +160,7 @@ class MotorAnuncios(contexto: Context, private val ajustes: Ajustes) {
         // 4) Lista «permitir»: se deja pasar (p. ej. el script que detecta bloqueadores y rompería la web).
         if (r.permitir.any { url.contains(it) }) return null
         // 5) Bloqueo clásico por dominio y, opcionalmente, por rutas típicas de anuncios; respuesta vacía con CORS.
-        if (listaNegra || (ajustes.tecnica("rutas") && RUTAS.any { ruta.contains(it) })) {
+        if (listaNegra || (ajustes.tecnicaEn("rutas", paginaHost) && RUTAS.any { ruta.contains(it) })) {
             val mime = if (ruta.endsWith(".js")) "application/javascript" else "text/plain"
             motivo?.invoke(EstadisticasBloqueo.ANUNCIO)
             return conCors(request, mime, ByteArray(0))
@@ -240,13 +240,13 @@ class MotorAnuncios(contexto: Context, private val ajustes: Ajustes) {
     /** Script combinado de las técnicas de página [tecnicas] para el sitio [sitio] («*» o un dominio); null si no hay. */
     private fun guion(tecnicas: Set<String>, sitio: String): String? {
         val sb = StringBuilder()
-        if (tecnicas.contains("yt") && ajustes.tecnica("yt")) sb.append(envolver(leerTexto("yt_prune.js")))
-        if (tecnicas.contains("skip") && ajustes.tecnica("skip")) {
-            sb.append(envolver(leerTexto(if (esYoutube(sitio)) "skip_yt.js" else "skip_generico.js")))
+        if (tecnicas.contains("yt") && ajustes.tecnicaPuedeAplicar("yt")) sb.append(envolverTec("yt", leerTexto("yt_prune.js")))
+        if (tecnicas.contains("skip") && ajustes.tecnicaPuedeAplicar("skip")) {
+            sb.append(envolverTec("skip", leerTexto(if (esYoutube(sitio)) "skip_yt.js" else "skip_generico.js")))
         }
-        if (tecnicas.contains("css") && ajustes.tecnica("css")) {
+        if (tecnicas.contains("css") && ajustes.tecnicaPuedeAplicar("css")) {
             val css = CSS_GENERICO + (if (tecnicas.contains("yt")) "\n" + leerTexto("yt.css").trim() else "")
-            sb.append(envolver(CSS_JS.replace("__CSS__", JSONObject.quote(css))))
+            sb.append(envolverTec("css", CSS_JS.replace("__CSS__", JSONObject.quote(css))))
         }
         if (sb.isEmpty()) return null
         // El indicador evita ejecutar dos veces lo mismo cuando coinciden el script de «*» y el del sitio.
@@ -255,7 +255,11 @@ class MotorAnuncios(contexto: Context, private val ajustes: Ajustes) {
         for (h in ajustes.sitiosPausados()) pausa.put(h)
         val guardia = if (pausa.length() == 0) "" else
             "var P=$pausa,h0=location.hostname;for(var i0=0;i0<P.length;i0++){if(h0===P[i0]||h0.endsWith('.'+P[i0]))return;}\n"
-        return "(function(){ if(window.__optimoAds) return; $guardia window.__optimoAds=1;\n$sb})();"
+        // Técnicas activadas o quitadas solo en algunos sitios: cada trozo mira el ajuste del sitio donde se ejecuta.
+        val prelude = "var __oT=" + ajustes.tecnicasSitioJson() + ",__oH=location.hostname;" +
+            "function __ok(id,d){var l=__oT[id];if(!l)return d;var b=-1,r=d;for(var i=0;i<l.length;i++){var s=l[i][0];" +
+            "if((__oH===s||__oH.endsWith('.'+s))&&s.length>b){b=s.length;r=!!l[i][1];}}return r;}\n"
+        return "(function(){ if(window.__optimoAds) return; $guardia window.__optimoAds=1;\n$prelude$sb})();"
     }
 
     /** Script con las reglas del usuario para [host]: oculta lo marcado y aplica sus estilos (una hoja por regla: una inválida no estropea el resto). */
@@ -290,6 +294,10 @@ class MotorAnuncios(contexto: Context, private val ajustes: Ajustes) {
         "(" + leerTexto("elegir.js").trim() + ")(" + x + "," + y + ")"
 
     private fun envolver(js: String): String = if (js.isBlank()) "" else "try{\n$js\n}catch(e){}\n"
+
+    /** Como [envolver], pero solo se ejecuta donde la técnica [id] esté activa (ajuste general o del sitio). */
+    private fun envolverTec(id: String, js: String): String =
+        if (js.isBlank()) "" else "if(__ok('$id',${ajustes.tecnica(id)})){\n" + envolver(js) + "}\n"
 
     private fun reglasDeOrigen(sitio: String): Set<String> =
         if (sitio == "*") setOf("*")
