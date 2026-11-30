@@ -928,3 +928,6 @@ Sin compilar ni probar todavía (sobre 1.51.0). Cierra los pendientes de pestañ
 - Se avisa del progreso al empezar a leer los sitemaps («Leyendo sitemaps…») y antes de bajar cada página (muestra la dirección en curso).
 - La barra toma el mayor avance entre páginas y tiempo respecto a los topes.
 - Nuevo botón **Ver ahora**: abre la lista de lo encontrado hasta el momento sin parar el rastreo (llega al acabar la página en curso). «Ver resultados» pasa a llamarse **Terminar** (para y muestra los resultados).
+
+## 1.53.2 — «Ver ahora» abre al instante
+- Antes la lista llegaba cuando el hilo de rastreo acababa la página en curso (podía tardar segundos). Ahora los resultados se guardan en un mapa sincronizado y «Ver ahora» hace la copia en el momento, sin esperar.
