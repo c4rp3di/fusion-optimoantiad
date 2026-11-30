@@ -31,7 +31,11 @@ import java.util.concurrent.Executors
  * bloquean las imágenes enlazadas desde fuera) y sin saltarse el bloqueador. Quedan solo en memoria (unos pocos MB); no se escribe nada
  * en disco. [cerrar] las suelta al cerrar el panel de resultados.
  */
-class MiniaturasEnlaces(private val act: Activity, private val paleta: Paleta, private val bloquear: Boolean, private val ua: String) {
+class MiniaturasEnlaces(
+    private val act: Activity, private val paleta: Paleta, private val bloquear: Boolean, private val ua: String,
+    /** Sitio de donde salen los enlaces: decide si se permiten direcciones de la red local (ver [RedSegura]). */
+    private val hostOrigen: String = ""
+) {
     companion object {
         const val COLUMNAS = 3
         private const val MAX_BYTES = 1_500_000
@@ -194,7 +198,7 @@ class MiniaturasEnlaces(private val act: Activity, private val paleta: Paleta, p
         var url = inicio
         for (salto in 0..3) {
             val host = hostDe(url)
-            if (host.isEmpty() || (bloquear && AdBlock.bloquea(host))) return null
+            if (host.isEmpty() || (bloquear && AdBlock.bloquea(host)) || !RedSegura.permitido(host, hostOrigen)) return null
             val c = try { URL(url).openConnection() as HttpURLConnection } catch (e: Exception) { return null }
             try {
                 c.connectTimeout = 8000
