@@ -71,7 +71,7 @@ class PanelProteccion(
                         g.recargarConAjustes(p, host)
                     }
                 } else if ((estado == EstadoEscudo.ACTIVO) != v) {
-                    g.alternarPausa(p)
+                    g.alternarPausa(p) { repintar() }
                 }
                 repintar()
             }
@@ -259,7 +259,7 @@ class CentroProteccion(
             hoja.seccion("En esta página · " + host)
             if (!p.privada && activo) {
                 hoja.interruptor("Bloqueo en este sitio", "Quítalo si el sitio no funciona bien", g.estado(p) != EstadoEscudo.PAUSADO) {
-                    g.alternarPausa(p)
+                    g.alternarPausa(p) { repintar() }
                     repintar()
                 }
             }
