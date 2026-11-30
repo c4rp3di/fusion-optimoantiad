@@ -47,7 +47,10 @@ class ControlDescargas(
 ) {
     // ---------------------------------------------------------------- descargas normales
 
-    fun descargar(url: String, ua: String?, disposicion: String?, mime: String?, privada: Boolean = false, nombreElegido: String? = null) {
+    fun descargar(
+        url: String, ua: String?, disposicion: String?, mime: String?, privada: Boolean = false, nombreElegido: String? = null,
+        tamano: Long = -1L
+    ) {
         if (!(url.startsWith("http://") || url.startsWith("https://"))) {
             g.avisar("Este tipo de descarga no es compatible")
             return
@@ -61,12 +64,12 @@ class ControlDescargas(
         }
         // «Confirmar antes de descargar»: se muestra el sitio y se deja cambiar el nombre.
         if (nombreElegido == null && ajustes.descargaConfirmar) {
-            confirmarDescarga(act, paleta, privada, URLUtil.guessFileName(url, disposicion, mime), Omnibox.hostDe(url), mime ?: "") { n ->
-                descargar(url, ua, disposicion, mime, privada, n)
+            confirmarDescarga(act, paleta, privada, URLUtil.guessFileName(url, disposicion, mime), Omnibox.hostDe(url), mime ?: "", tamano) { n ->
+                descargar(url, ua, disposicion, mime, privada, n, tamano)
             }
             return
         }
-        if (!g.permisoAlmacenamiento { descargar(url, ua, disposicion, mime, privada, nombreElegido) }) return
+        if (!g.permisoAlmacenamiento { descargar(url, ua, disposicion, mime, privada, nombreElegido, tamano) }) return
         try {
             val nombre = nombreElegido ?: URLUtil.guessFileName(url, disposicion, mime)
             val pet = DownloadManager.Request(Uri.parse(url))
