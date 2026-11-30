@@ -256,11 +256,14 @@ class GestorDescargas(private val ctx: Context) {
 fun limpiarNombreArchivo(n: String): String = n.replace(Regex("[\\\\/:*?\"<>|]"), "_").trim().take(120)
 
 /** Antes de descargar: muestra de dónde viene el archivo y deja cambiarle el nombre. */
-fun confirmarDescarga(act: Activity, paleta: Paleta, privada: Boolean, nombre: String, host: String, mime: String, alAceptar: (String) -> Unit) {
+fun confirmarDescarga(
+    act: Activity, paleta: Paleta, privada: Boolean, nombre: String, host: String, mime: String, tamano: Long = -1L,
+    alAceptar: (String) -> Unit
+) {
     val h = Hoja(act, paleta, privada)
     h.teclado(true)
     h.encabezado("Descargar archivo")
-    h.parrafo("De " + host + (if (mime.isNotEmpty()) " · " + mime else ""))
+    h.parrafo("De " + host + (if (mime.isNotEmpty()) " · " + mime else "") + (if (tamano > 0L) " · " + formatoTamano(tamano) else ""))
     h.etiqueta("Nombre")
     val campo = h.campo("", nombre)
     campo.setSelectAllOnFocus(true)
