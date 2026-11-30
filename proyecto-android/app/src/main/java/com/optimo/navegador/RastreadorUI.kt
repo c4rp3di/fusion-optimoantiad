@@ -41,6 +41,7 @@ class RastreadorUI(
         val PAGINAS = intArrayOf(10, 25, 50, 100, 200, 300, 500, 1000, 2000)
         val MINUTOS = intArrayOf(1, 2, 5, 10, 20, 30, 60, 120)
         val PAUSAS = intArrayOf(0, 100, 300, 600, 1000, 2000, 5000, 10000)
+        val ETIQUETAS_ORDEN = listOf("orden de hallazgo", "tamaño (mayor primero)", "tamaño (menor primero)", "nombre A-Z", "tipo")
         val TAMANOS_KB = intArrayOf(0, 50, 100, 500, 1024, 5120, 10240, 51200, 102400, 512000, 1048576, 4194304)
         const val LOTE = 150
         const val LOTE_IMAGENES = 30
@@ -662,6 +663,7 @@ class RastreadorUI(
         var minKbVista = ajustes.rastroMinKb
         var maxKbVista = ajustes.rastroMaxKb
         var medidor: MedidorTamanos? = null
+        var orden = 0
         var medidos = 0
         var aMedir = 0
 
@@ -676,10 +678,17 @@ class RastreadorUI(
 
         fun filtrados(): List<EnlaceEncontrado> {
             val q = consulta.trim().lowercase()
-            return base().filter { e ->
+            val lista = base().filter { e ->
                 (tipoSel == null || e.tipo == tipoSel) &&
                     (q.isEmpty() || e.nombre.lowercase().contains(q) || e.url.lowercase().contains(q) ||
                         e.host.lowercase().contains(q) || e.tipo.etiqueta.lowercase().contains(q))
+            }
+            return when (orden) {
+                1 -> lista.sortedWith(compareBy<EnlaceEncontrado> { it.tamano < 0 }.thenByDescending { it.tamano })
+                2 -> lista.sortedWith(compareBy<EnlaceEncontrado> { it.tamano < 0 }.thenBy { it.tamano })
+                3 -> lista.sortedBy { it.nombre.lowercase() }
+                4 -> lista.sortedWith(compareBy<EnlaceEncontrado> { it.tipo.ordinal }.thenBy { it.nombre.lowercase() })
+                else -> lista
             }
         }
 
@@ -703,7 +712,8 @@ class RastreadorUI(
         }
 
         // Tamaños: se consultan con HEAD (sin descargar) los enlaces que no lo traen, y se puede filtrar por tamaño.
-        fun medirTamanos() {
+        fun medirTamanos(sub: List<EnlaceEncontrado>? = null) {
+            val objetivo = sub ?: datos
             val m = medidor ?: MedidorTamanos(WebSettings.getDefaultUserAgent(act), ajustes.bloquearAnuncios).also { medidor = it }
             val hallados = HashMap<String, Long>()
             fun aplicar() {
@@ -712,14 +722,14 @@ class RastreadorUI(
                 hallados.clear()
             }
             medidos = 0
-            aMedir = datos.count { MedidorTamanos.medible(it) }
+            aMedir = objetivo.count { MedidorTamanos.medible(it) }
             if (aMedir == 0) {
                 g.avisar("No hay enlaces cuyo tamaño falte")
                 return
             }
             g.avisar("Consultando el tamaño de " + aMedir + " archivos…")
             m.medir(
-                datos,
+                objetivo,
                 { url, t -> hallados[url] = t },
                 { hechos, _ ->
                     medidos = hechos
@@ -755,6 +765,21 @@ class RastreadorUI(
             )
         }
 
+        fun menuOrden() {
+            g.opciones(
+                "Ordenar por",
+                ETIQUETAS_ORDEN.mapIndexed { i, t ->
+                    Pair<String, () -> Unit>((if (i == orden) "✓ " else "") + t, {
+                        orden = i
+                        limite = LOTE
+                        limiteImagenes = LOTE_IMAGENES
+                        limitesGrupo.clear()
+                        refrescarTodo()
+                    })
+                }
+            )
+        }
+
         fun extraMas(): List<Pair<String, () -> Unit>> {
             val l = ArrayList<Pair<String, () -> Unit>>()
             if (medidor?.enMarcha == true) {
@@ -767,6 +792,7 @@ class RastreadorUI(
                 if (faltan > 0) l.add(Pair<String, () -> Unit>("Consultar el tamaño de " + faltan + " archivos", { medirTamanos() }))
             }
             l.add(Pair<String, () -> Unit>("Filtrar por tamaño…", { filtroTamano() }))
+            l.add(Pair<String, () -> Unit>("Ordenar por: " + ETIQUETAS_ORDEN[orden] + "…", { menuOrden() }))
             return l
         }
 
@@ -782,6 +808,10 @@ class RastreadorUI(
                 g.avisar(items.size.toString() + " enlaces copiados")
             }))
             acc.add(Pair<String, () -> Unit>("Exportar o copiar con nombres…", { exportarMenu(items) }))
+            val faltanGrupo = items.count { MedidorTamanos.medible(it) }
+            if (faltanGrupo > 0 && medidor?.enMarcha != true) {
+                acc.add(Pair<String, () -> Unit>("Consultar el tamaño de " + faltanGrupo + " archivos de este grupo", { medirTamanos(items) }))
+            }
             if (nueva && !privada) acc.add(Pair<String, () -> Unit>("Guardar este grupo como lista…", { guardar(items) }))
             if (nombre == TipoEnlace.IMAGEN.etiqueta) {
                 acc.add(Pair<String, () -> Unit>("Miniaturas: " + (if (ajustes.rastroMiniaturas) "sí (quitar)" else "no (mostrar)"), {
@@ -827,6 +857,13 @@ class RastreadorUI(
                 if (minKbVista > 0 || maxKbVista > 0) {
                     sb.append(" · tamaño ").append(if (minKbVista > 0) "≥ " + textoKb(minKbVista) else "").append(if (minKbVista > 0 && maxKbVista > 0) " y " else "")
                         .append(if (maxKbVista > 0) "≤ " + textoKb(maxKbVista) else "")
+                }
+                val visibles = filtrados()
+                val sel = if (seleccion && marcados.isNotEmpty()) visibles.filter { marcados.contains(it.url) } else visibles
+                val conocidos = sel.filter { it.tamano >= 0 }
+                if (conocidos.isNotEmpty()) {
+                    sb.append(" · ").append(formatoTamano(conocidos.sumOf { it.tamano })).append(" (").append(conocidos.size).append(" de ")
+                        .append(sel.size).append(if (seleccion && marcados.isNotEmpty()) " marcados" else "").append(" con tamaño)")
                 }
                 if (medidor?.enMarcha == true) sb.append(" · midiendo tamaños ").append(medidos).append("/").append(aMedir)
                 h.nota(sb.toString())
