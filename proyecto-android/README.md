@@ -937,3 +937,10 @@ Sin compilar ni probar todavía (sobre 1.51.0). Cierra los pendientes de pestañ
 - El tamaño solo filtra los enlaces con tamaño conocido (hoy, magnets y poco más); los demás se conservan. Más adelante, con el tamaño real por HEAD, filtrará de verdad.
 - **Perfiles**: guardan tipos, filtro propio, rutas y tamaño con un nombre (cifrados, hasta 30). Tocar uno lo aplica; ⋮ permite aplicar, sustituir por los filtros actuales o borrar.
 - El motor aplica «seguir/evitar» en `seguir` (también a las páginas de los sitemaps) y «evitar»/tamaño en `anadirResultado`.
+
+## 1.55.0 — Rastreador: continuar un rastreo interrumpido
+- Nuevo `EstadoRastreo.kt`: el rastreo guarda cada ~15 s (y al pararse sin terminar) su cola, las direcciones vistas y los enlaces encontrados, **cifrado** en el dispositivo (`rastreo_estado.dat`) más un resumen pequeño. No se guarda en pestañas privadas.
+- Si el rastreo termina del todo, se descarta o se agota la cola, el estado se borra. Si se para (Terminar, tope de páginas o de tiempo, cierre de la app), queda guardado.
+- En la configuración del rastreo aparece **Rastreo sin terminar** (sitio, páginas, cola, enlaces, hace cuánto) con **Continuar** y **Descartar**. Continuar usa los mismos ajustes con que empezó y topes nuevos (páginas y tiempo desde cero), sin volver a leer los sitemaps.
+- Empezar un rastreo nuevo sustituye al pendiente. «Borrar historial» (y el borrado al salir) también lo borra.
+- La página que se estaba bajando al interrumpir se pierde (ya no está en la cola).
