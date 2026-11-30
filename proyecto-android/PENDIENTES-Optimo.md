@@ -264,3 +264,6 @@ Pestaña «Auditoría» del panel de DevTools; ver README 1.15.0. Pendiente:
 
 ## Apuntado en 1.57.2
 - El Centro de privacidad no distingue el origen concreto de cada permiso (solo el sitio); si hace falta revocar uno solo, habría que listarlos por origen.
+
+## Apuntado en 1.58.0
+- Siguiente (1.59.0): pausa con caducidad (15 min, 1 h, 24 h, hasta reanudar) y técnicas de bloqueo por sitio; mover entonces el almacenamiento de `Ajustes` a `ProteccionSitio.kt` y que el motor, el Centro de privacidad y «personalizar sitio» pregunten allí.
