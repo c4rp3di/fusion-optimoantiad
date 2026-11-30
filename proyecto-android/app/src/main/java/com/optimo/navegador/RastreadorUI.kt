@@ -288,18 +288,15 @@ class RastreadorUI(
 
     /** Muestra lo encontrado hasta ahora sin parar el rastreo (llega en cuanto acaba la página en curso). */
     private fun verEncontrado(r: Rastreador) {
-        g.avisar("Preparando lo encontrado hasta ahora…")
-        r.pedirInstantanea { lista ->
-            if (act.isDestroyed || !g.enPantalla()) return@pedirInstantanea
-            if (lista.isEmpty()) {
-                g.avisar("Aún no hay enlaces de los tipos elegidos")
-            } else {
-                val inicio = cfgActual?.inicio ?: ""
-                mostrarEnlaces(
-                    privadaRastreo, Omnibox.hostDe(inicio) + " (en curso)", inicio, lista,
-                    nueva = false, deRastreo = true, previos = previosRastreo
-                )
-            }
+        val lista = r.instantanea()
+        if (lista.isEmpty()) {
+            g.avisar("Aún no hay enlaces de los tipos elegidos")
+        } else {
+            val inicio = cfgActual?.inicio ?: ""
+            mostrarEnlaces(
+                privadaRastreo, Omnibox.hostDe(inicio) + " (en curso)", inicio, lista,
+                nueva = false, deRastreo = true, previos = previosRastreo
+            )
         }
     }
 
