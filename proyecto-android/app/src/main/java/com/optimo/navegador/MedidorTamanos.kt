@@ -14,7 +14,7 @@ import java.util.concurrent.atomic.AtomicInteger
  * sin descargarlos. Dos peticiones a la vez, con una pausa corta; respeta el bloqueador y nunca envía cookies. Los avisos llegan al
  * hilo principal.
  */
-class MedidorTamanos(private val ua: String, private val bloquear: Boolean) {
+class MedidorTamanos(private val ua: String, private val bloquear: Boolean, private val hostOrigen: String = "") {
     companion object {
         private val TIPOS = setOf(
             TipoEnlace.VIDEO, TipoEnlace.AUDIO, TipoEnlace.COMPRIMIDO, TipoEnlace.DOCUMENTO, TipoEnlace.IMAGEN,
@@ -106,7 +106,7 @@ class MedidorTamanos(private val ua: String, private val bloquear: Boolean) {
         var url = inicio
         for (salto in 0..3) {
             val host = hostDe(url)
-            if (host.isEmpty() || (bloquear && AdBlock.bloquea(host))) return -2L
+            if (host.isEmpty() || (bloquear && AdBlock.bloquea(host)) || !RedSegura.permitido(host, hostOrigen)) return -2L
             val c = try { URL(url).openConnection() as HttpURLConnection } catch (e: Exception) { return -2L }
             try {
                 c.connectTimeout = 6000
