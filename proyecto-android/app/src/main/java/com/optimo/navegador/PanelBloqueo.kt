@@ -152,7 +152,7 @@ class PanelBloqueo(
 
     private fun pintarTecnicas() {
         titulo("Técnicas contra anuncios")
-        hoja.nota("Se aplican al recargar la página. Si un sitio funciona mal, prueba a desactivar alguna.")
+        hoja.nota("Se aplican al recargar la página. Si un sitio funciona mal, prueba a desactivar alguna. También puedes activarlas o quitarlas solo en un sitio (Centro de privacidad › el sitio › Técnicas de bloqueo).")
         for (t in MotorAnuncios.TECNICAS) {
             hoja.interruptor(t.nombre, null, ajustes.tecnica(t.id)) { v ->
                 ajustes.ponerTecnica(t.id, v)
