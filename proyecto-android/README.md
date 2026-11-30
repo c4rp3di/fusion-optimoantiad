@@ -967,3 +967,8 @@ Sin compilar ni probar todavía (sobre 1.51.0). Cierra los pendientes de pestañ
 - El diálogo muestra el origen completo cuando no es el estándar.
 - El Centro de privacidad sigue agrupando por sitio: ve y revoca los permisos de todos sus orígenes (revocar quita también los de otros puertos o protocolos). «Olvidar este sitio» también.
 - `www.` sigue unido al dominio sin él (decisión de comodidad).
+
+## 1.58.0 — La pausa del bloqueo por sitio sale de MainActivity (`ProteccionSitio.kt`)
+- Sin cambios de comportamiento. Nuevo `ProteccionSitio.kt` (clase + interfaz `AnfitrionProteccion`): comprobar si el bloqueo está pausado en una página, pausar o reanudar con recarga de pestañas, y la lista «Bloqueo pausado en estos sitios». `MainActivity` solo conserva el anfitrión (reinstalar scripts, recargar pestañas, avisar, opciones, abrir el centro) y las llamadas.
+- El almacenamiento (`bloqueo_pausado`) sigue en `Ajustes`, con las pausas actuales intactas. Lo leen aún el motor de anuncios, el Centro de privacidad y «personalizar sitio».
+- Prepara la 1.59.0: pausa con caducidad y técnicas por sitio, que irán dentro de `ProteccionSitio.kt`.
