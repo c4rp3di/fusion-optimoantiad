@@ -162,6 +162,7 @@ class LimpiezaDatos(
 
     fun vaciarHistorial() {
         Miniaturas.vaciar()
+        AlmacenRastreo.borrar(ctx, ajustes) // el rastreo sin terminar también dice qué sitios se visitaron
         if (!ajustes.hayConservados(Conservar.HISTORIAL)) historial.vaciar() else quitarHistorialSi { true }
         alVaciarHistorial()
     }
