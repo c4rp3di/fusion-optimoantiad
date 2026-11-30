@@ -258,3 +258,6 @@ Pestaña «Auditoría» del panel de DevTools; ver README 1.15.0. Pendiente:
 ## Apuntado en 1.57.0
 - Con orden por tamaño los grupos salen en el orden en que aparece su primer elemento, no por el tamaño total del grupo.
 - Rastreador cerrado de momento (acordado): quedan opcionales paginación inteligente, segundo hilo (descartado) y duplicados por nombre y tamaño.
+
+## Apuntado en 1.57.1
+- DNS rebinding en el rastreador: habría que conectar a la IP ya resuelta (complica HTTPS/SNI). Sin hacer: el riesgo son peticiones a ciegas.
