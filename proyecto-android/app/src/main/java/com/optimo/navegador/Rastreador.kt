@@ -57,7 +57,11 @@ class ProgresoRastreo(
     val delSitemap: Int = 0
 )
 
-class ResultadoRastreo(val enlaces: List<EnlaceEncontrado>, val paginas: Int, val motivo: String, val inicio: String, val titulo: String)
+class ResultadoRastreo(
+    val enlaces: List<EnlaceEncontrado>, val paginas: Int, val motivo: String, val inicio: String, val titulo: String,
+    /** Quedó estado guardado para continuar este rastreo más tarde. */
+    val continuable: Boolean = false
+)
 
 /** Reglas de un `robots.txt` para el grupo `*`: la regla más larga que encaje gana; a igual longitud, permitir. */
 class ReglasRobots(texto: String) {
@@ -117,7 +121,11 @@ class ReglasRobots(texto: String) {
 class Rastreador(
     private val cfg: ConfigRastreo,
     private val alProgreso: (ProgresoRastreo) -> Unit,
-    private val alTerminar: (ResultadoRastreo) -> Unit
+    private val alTerminar: (ResultadoRastreo) -> Unit,
+    /** Si no es nulo, el rastreo sigue donde lo dejó este estado (con topes nuevos). */
+    private val estado: EstadoRastreo? = null,
+    /** Recibe el estado para guardarlo (en el hilo del rastreo) o null para borrarlo. */
+    private val alGuardar: ((EstadoRastreo?) -> Unit)? = null
 ) {
     companion object {
         private const val MAX_BYTES_PAGINA = 2 * 1024 * 1024
@@ -474,18 +482,36 @@ class Rastreador(
         val cola = ArrayDeque<Pair<String, Int>>()
         val hostInicio = hostDe(cfg.inicio)
         val inicio = normalizar(cfg.inicio)
-        cola.addLast(Pair(inicio, 0))
-        vistas.add(inicio)
         var paginas = 0
         var intentos = 0
         var delSitemap = 0
         var tituloInicio = ""
+        var paginasAntes = 0
+        if (estado != null) {
+            cola.addAll(estado.cola)
+            vistas.addAll(estado.vistas)
+            for (e in estado.enlaces) resultados[Enlaces.clave(e)] = e
+            for (i in contTipo.indices) contTipo[i] = if (i < estado.porTipo.size) estado.porTipo[i] else 0
+            repetidos = estado.repetidos
+            delSitemap = estado.delSitemap
+            tituloInicio = estado.titulo
+            paginasAntes = estado.paginasLeidas
+            variantesPorRuta.putAll(estado.variantes)
+        } else {
+            cola.addLast(Pair(inicio, 0))
+            vistas.add(inicio)
+        }
+        var ultimoGuardado = SystemClock.elapsedRealtime()
+        fun capturar() = EstadoRastreo(
+            cfg.inicio, ArrayList(cola), ArrayList(vistas), ArrayList(resultados.values), contTipo.copyOf(), repetidos, delSitemap,
+            tituloInicio, HashMap(variantesPorRuta), paginasAntes + paginas
+        )
         var motivo = "completo"
         var t0 = SystemClock.elapsedRealtime()
         inicioMs = t0
         val limiteProf = if (cfg.soloPagina) 0 else if (cfg.profMax <= 0) Int.MAX_VALUE else cfg.profMax
         try {
-            if (cfg.sitemaps && !cfg.soloPagina) {
+            if (cfg.sitemaps && !cfg.soloPagina && estado == null) {
                 accionActual = "Leyendo sitemaps…"
                 val p0 = ProgresoRastreo(0, resultados.size, 0, cola.size, "", contTipo.copyOf(), repetidos, emptyList(), transcurrido(), 0)
                 principal.post { alProgreso(p0) }
@@ -506,6 +532,10 @@ class Rastreador(
                 if (intentos >= cfg.maxPaginas * 3) { motivo = "demasiados fallos"; break }
                 if (SystemClock.elapsedRealtime() - t0 > cfg.maxMs) { motivo = "tiempo agotado"; break }
                 if (resultados.size >= Enlaces.MAX_ENLACES) { motivo = "tope de enlaces"; break }
+                if (alGuardar != null && SystemClock.elapsedRealtime() - ultimoGuardado > 15000) {
+                    alGuardar.invoke(capturar())
+                    ultimoGuardado = SystemClock.elapsedRealtime()
+                }
                 val (url, prof) = cola.removeFirst()
                 intentos++
                 if (!robotsPermite(url)) continue
@@ -532,7 +562,16 @@ class Rastreador(
         } catch (e: Exception) {
             motivo = "error"
         }
-        val res = ResultadoRastreo(instantanea(), paginas, motivo, cfg.inicio, tituloInicio)
+        var continuable = false
+        if (alGuardar != null) {
+            if (motivo == "completo" || motivo == "descartado" || cola.isEmpty()) {
+                alGuardar.invoke(null)
+            } else {
+                alGuardar.invoke(capturar())
+                continuable = true
+            }
+        }
+        val res = ResultadoRastreo(instantanea(), paginas, motivo, cfg.inicio, tituloInicio, continuable)
         principal.post { alTerminar(res) }
     }
 
