@@ -254,3 +254,7 @@ Pestaña «Auditoría» del panel de DevTools; ver README 1.15.0. Pendiente:
 - Los tamaños se consultan a mano desde los resultados, no durante el rastreo (sería una petición más por archivo). Las miniaturas no esperan al tamaño.
 - No se ordena todavía por tamaño. Sitios que piden cookies o referer para HEAD pueden quedar sin tamaño.
 - Siguiente: paginación inteligente, segundo hilo y detección de duplicados.
+
+## Apuntado en 1.57.0
+- Con orden por tamaño los grupos salen en el orden en que aparece su primer elemento, no por el tamaño total del grupo.
+- Rastreador cerrado de momento (acordado): quedan opcionales paginación inteligente, segundo hilo (descartado) y duplicados por nombre y tamaño.
