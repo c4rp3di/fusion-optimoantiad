@@ -41,6 +41,7 @@ class RastreadorUI(
         val PAGINAS = intArrayOf(10, 25, 50, 100, 200, 300, 500, 1000, 2000)
         val MINUTOS = intArrayOf(1, 2, 5, 10, 20, 30, 60, 120)
         val PAUSAS = intArrayOf(0, 100, 300, 600, 1000, 2000, 5000, 10000)
+        val TAMANOS_KB = intArrayOf(0, 50, 100, 500, 1024, 5120, 10240, 51200, 102400, 512000, 1048576, 4194304)
         const val LOTE = 150
         const val LOTE_IMAGENES = 30
     }
@@ -110,12 +111,17 @@ class RastreadorUI(
         }
         val h = Hoja(act, paleta, privada, true)
         var avanzado = false
+        var filtros = false
         val tipos = TipoEnlace.values().filter { it != TipoEnlace.PROPIO }
         val pref = prefijoRuta(inicio)
         val sitio = inicio.removePrefix("https://").removePrefix("http://").take(60)
 
         fun pintar() {
             h.limpiar()
+            if (filtros) {
+                pintarFiltrosRastreo(h, { pintar() }) { filtros = false; pintar() }
+                return
+            }
             if (avanzado) {
                 h.barraTitulo("Ajustes avanzados", { avanzado = false; pintar() }) { h.cerrar() }
                 h.nota("Topes del rastreo. Frena en cuanto se alcanza el primero.")
@@ -206,6 +212,7 @@ class RastreadorUI(
                     ajustes.rastroCookies = it
                 }
             }
+            h.fila("Filtros y perfiles", "Rutas a seguir o evitar, tamaño, perfiles guardados", resumenFiltros()) { filtros = true; pintar() }
             h.fila("Ajustes avanzados", "Profundidad, páginas, minutos y pausa") { avanzado = true; pintar() }
             h.boton("▶ Empezar a rastrear") {
                 val sinTipos = tipos.none { (ajustes.enlacesTipos shr it.ordinal) and 1 != 0 }
@@ -219,7 +226,11 @@ class RastreadorUI(
             h.nota("Lee el HTML de las páginas (sin JavaScript). Solo con la app abierta. No visita dominios bloqueados por el bloqueador.")
         }
         h.interceptarAtras {
-            if (avanzado) {
+            if (filtros) {
+                filtros = false
+                pintar()
+                true
+            } else if (avanzado) {
                 avanzado = false
                 pintar()
                 true
@@ -229,6 +240,94 @@ class RastreadorUI(
         }
         pintar()
         h.mostrar()
+    }
+
+    // ---------------------------------------------------------------- filtros y perfiles
+
+    private fun resumenFiltros(): String {
+        var n = 0
+        if (ajustes.rastroIncluir.isNotBlank()) n++
+        if (ajustes.rastroExcluir.isNotBlank()) n++
+        if (ajustes.rastroMinKb > 0 || ajustes.rastroMaxKb > 0) n++
+        return if (n == 0) "ninguno" else n.toString() + " activos"
+    }
+
+    private fun textoKb(kb: Int): String = if (kb <= 0) "sin límite" else formatoTamano(kb * 1024L)
+
+    private fun pintarFiltrosRastreo(h: Hoja, repintar: () -> Unit, volver: () -> Unit) {
+        h.barraTitulo("Filtros y perfiles", volver) { h.cerrar() }
+        h.nota("Texto que debe aparecer en la dirección (/blog/, cdn.) o /regex/, separados por comas.")
+        h.fila("Seguir solo estas rutas", "Páginas que se recorren; la de partida siempre se lee", ajustes.rastroIncluir.ifBlank { "todas" }.take(18)) {
+            g.pedirTexto("Seguir solo las páginas cuya dirección contenga (coma entre varias)", ajustes.rastroIncluir) { t ->
+                ajustes.rastroIncluir = t.trim()
+                repintar()
+            }
+        }
+        h.fila("Evitar estas rutas", "No se siguen ni se listan", ajustes.rastroExcluir.ifBlank { "ninguna" }.take(18)) {
+            g.pedirTexto("Evitar las direcciones que contengan (coma entre varias)", ajustes.rastroExcluir) { t ->
+                ajustes.rastroExcluir = t.trim()
+                repintar()
+            }
+        }
+        h.paso(
+            "Tamaño mínimo", textoKb(ajustes.rastroMinKb),
+            ajustes.rastroMinKb > TAMANOS_KB[0], ajustes.rastroMinKb < TAMANOS_KB[TAMANOS_KB.size - 1],
+            { ajustes.rastroMinKb = mas(TAMANOS_KB, ajustes.rastroMinKb, -1); repintar() },
+            { ajustes.rastroMinKb = mas(TAMANOS_KB, ajustes.rastroMinKb, 1); repintar() }
+        )
+        h.paso(
+            "Tamaño máximo", textoKb(ajustes.rastroMaxKb),
+            ajustes.rastroMaxKb > TAMANOS_KB[0], ajustes.rastroMaxKb < TAMANOS_KB[TAMANOS_KB.size - 1],
+            { ajustes.rastroMaxKb = mas(TAMANOS_KB, ajustes.rastroMaxKb, -1); repintar() },
+            { ajustes.rastroMaxKb = mas(TAMANOS_KB, ajustes.rastroMaxKb, 1); repintar() }
+        )
+        h.nota("El tamaño solo filtra los enlaces cuyo tamaño se conoce (magnets y poco más); el resto se conserva.")
+        h.fila("Quitar todos los filtros", null, null) {
+            ajustes.rastroIncluir = ""
+            ajustes.rastroExcluir = ""
+            ajustes.rastroMinKb = 0
+            ajustes.rastroMaxKb = 0
+            repintar()
+        }
+        h.rotulo("Perfiles")
+        h.fila("Guardar los filtros actuales como perfil…", "Con tipos, filtro propio, rutas y tamaño", null) {
+            g.pedirTexto("Nombre del perfil", "") { t ->
+                val n = t.trim().take(40)
+                if (n.isNotEmpty()) {
+                    PerfilesRastreo.guardar(ajustes, PerfilesRastreo.actual(ajustes, n))
+                    g.avisar("Perfil «" + n + "» guardado")
+                    repintar()
+                }
+            }
+        }
+        val perfiles = PerfilesRastreo.leer(ajustes)
+        if (perfiles.isEmpty()) {
+            h.nota("Aún no hay perfiles. Toca uno para aplicarlo; ⋮ para borrarlo.")
+        }
+        for (p in perfiles) {
+            h.filaLista(
+                p.nombre.take(1).uppercase(), tonoDe(p.nombre), p.nombre, p.resumen(), null,
+                {
+                    PerfilesRastreo.aplicar(ajustes, p)
+                    g.avisar("Perfil «" + p.nombre + "» aplicado")
+                    repintar()
+                },
+                null,
+                {
+                    g.opciones(
+                        p.nombre.take(80),
+                        listOf(
+                            Pair<String, () -> Unit>("Aplicar", { PerfilesRastreo.aplicar(ajustes, p); repintar() }),
+                            Pair<String, () -> Unit>("Sustituir por los filtros actuales", {
+                                PerfilesRastreo.guardar(ajustes, PerfilesRastreo.actual(ajustes, p.nombre))
+                                repintar()
+                            }),
+                            Pair<String, () -> Unit>("Borrar", { PerfilesRastreo.borrar(ajustes, p.nombre); repintar() })
+                        )
+                    )
+                }
+            )
+        }
     }
 
     // ---------------------------------------------------------------- en marcha
@@ -245,7 +344,9 @@ class RastreadorUI(
             ajustes.rastroPausa.toLong(), ajustes.rastroOtros && alcance != 0, ajustes.rastroCookies && !privada, ajustes.rastroRobots,
             WebSettings.getDefaultUserAgent(act), ajustes.bloquearAnuncios, ajustes.enlacesTipos, propio,
             if (alcance == 1) prefijoRuta(inicio).let { if (it == "/") "" else it } else "",
-            alcance == 0, ajustes.rastroSitemap, ajustes.rastroMedios
+            alcance == 0, ajustes.rastroSitemap, ajustes.rastroMedios,
+            ReglasRuta.deTexto(ajustes.rastroIncluir), ReglasRuta.deTexto(ajustes.rastroExcluir),
+            ajustes.rastroMinKb * 1024L, ajustes.rastroMaxKb * 1024L
         )
         cfgActual = cfg
         privadaRastreo = privada
