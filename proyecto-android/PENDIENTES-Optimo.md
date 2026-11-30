@@ -261,3 +261,6 @@ Pestaña «Auditoría» del panel de DevTools; ver README 1.15.0. Pendiente:
 
 ## Apuntado en 1.57.1
 - DNS rebinding en el rastreador: habría que conectar a la IP ya resuelta (complica HTTPS/SNI). Sin hacer: el riesgo son peticiones a ciegas.
+
+## Apuntado en 1.57.2
+- El Centro de privacidad no distingue el origen concreto de cada permiso (solo el sitio); si hace falta revocar uno solo, habría que listarlos por origen.
