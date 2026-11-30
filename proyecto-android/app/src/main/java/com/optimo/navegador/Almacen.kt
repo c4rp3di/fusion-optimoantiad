@@ -587,7 +587,8 @@ class Ajustes(contexto: Context) {
     fun sitiosConAjustes(): List<String> {
         val r = HashSet<String>()
         for (k in CLAVES_SITIO) r.addAll(conjunto(k))
-        r.addAll(pausados())
+        r.addAll(pausados().keys)
+        r.addAll(sitiosConTecnicas())
         r.addAll(sitiosConTextoZoom())
         return r.sorted()
     }
@@ -607,7 +608,8 @@ class Ajustes(contexto: Context) {
         if (en("imagenes_si")) l.add("Imágenes: cargar siempre")
         if (en("imagenes_no")) l.add("Imágenes: sin imágenes")
         if (en("no_suspender")) l.add("No se suspende por inactividad")
-        if (pausados().contains(h)) l.add("Bloqueo de anuncios pausado")
+        if (pausados()[h].let { it != null && (it == 0L || it > System.currentTimeMillis()) }) l.add("Bloqueo de anuncios pausado")
+        if (tecnicasPersonalizadas(h) > 0) l.add("Técnicas de bloqueo propias: " + tecnicasPersonalizadas(h))
         if (sitiosConTextoZoom().contains(h)) l.add("Tamaño del texto: " + textoZoomEn(h) + " %")
         return l
     }
@@ -622,6 +624,7 @@ class Ajustes(contexto: Context) {
         ed.apply()
         fijarTextoZoomEn(h, 0)
         pausarBloqueoEn(h, false)
+        quitarTecnicasDe(h)
     }
 
     /** Qué borrar al cerrar Optimo (suma de bits): 1 cookies y datos de sitios, 2 historial, 4 caché. */
@@ -653,7 +656,7 @@ class Ajustes(contexto: Context) {
         "inicio_c_acento" to "s", "inicio_c_fondo" to "s", "inicio_c_sup" to "s", "inicio_c_texto" to "s", "inicio_propios" to "s",
         "inicio_subtitulo" to "s", "inicio_tema" to "s", "inicio_titulo" to "s", "lectura_fuente" to "s", "lectura_tema" to "s",
         "enlaces_propio" to "s", "listas_propias" to "s", "motor" to "s",
-        "bloqueo_pausado" to "ss", "emergentes_ok" to "ss", "listas_activas" to "ss",
+        "bloqueo_pausado" to "ss", "tecnicas_sitio" to "ss", "emergentes_ok" to "ss", "listas_activas" to "ss",
         "escritorio_sitios" to "ss", "oscuro_si" to "ss", "oscuro_no" to "ss",
         "emergentes_est" to "ss", "emergentes_rec" to "ss", "cookies3_si" to "ss", "cookies3_no" to "ss",
         "imagenes_si" to "ss", "imagenes_no" to "ss", "no_suspender" to "ss",
@@ -1013,43 +1016,190 @@ class Ajustes(contexto: Context) {
 
     // ---------------------------------------------------------------- bloqueo de anuncios pausado por sitio
 
+    /** Sitio → cuándo caduca la pausa (ms; 0 = hasta que se reanude a mano). */
     @Volatile
-    private var pausadosCache: Set<String>? = null
+    private var pausadosCache: Map<String, Long>? = null
 
     private fun normalizarSitio(host: String): String = host.trim().lowercase().removePrefix("www.")
 
-    private fun pausados(): Set<String> {
+    private fun pausados(): Map<String, Long> {
         var c = pausadosCache
         if (c == null) {
-            c = HashSet(sp.getStringSet("bloqueo_pausado", emptySet()) ?: emptySet())
-            pausadosCache = c
+            val m = HashMap<String, Long>()
+            for (e in sp.getStringSet("bloqueo_pausado", emptySet()) ?: emptySet()) {
+                val h = e.substringBefore('|')
+                if (h.isEmpty()) continue
+                val cad = if (e.contains('|')) (e.substringAfter('|').toLongOrNull() ?: 0L) else 0L
+                val previo = m[h]
+                if (previo == null || cad == 0L) m[h] = cad else if (previo != 0L) m[h] = maxOf(previo, cad)
+            }
+            c = m
+            pausadosCache = m
         }
         return c
     }
 
-    /** ¿Está pausado el bloqueo de anuncios en [host]? Vale también para sus subdominios. */
+    private fun guardarPausados(m: Map<String, Long>) {
+        val s = HashSet<String>()
+        for ((h, cad) in m) s.add(if (cad == 0L) h else h + "|" + cad)
+        sp.edit().putStringSet("bloqueo_pausado", s).apply()
+        pausadosCache = HashMap(m)
+    }
+
+    /** ¿Está pausado el bloqueo de anuncios en [host]? Vale también para sus subdominios; las pausas caducadas no cuentan. */
     fun bloqueoPausadoEn(host: String): Boolean {
         val h = normalizarSitio(host)
         if (h.isEmpty()) return false
         val p = pausados()
         if (p.isEmpty()) return false
-        return p.any { h == it || h.endsWith("." + it) }
+        val ahora = System.currentTimeMillis()
+        for ((k, cad) in p) {
+            if ((cad == 0L || cad > ahora) && (h == k || h.endsWith("." + k))) return true
+        }
+        return false
     }
 
+    /** Pausa el bloqueo hasta que se reanude a mano ([pausar] = true) o lo reanuda. */
     fun pausarBloqueoEn(host: String, pausar: Boolean) {
         val h = normalizarSitio(host)
         if (h.isEmpty()) return
-        val s = HashSet(pausados())
-        if (pausar) s.add(h) else s.remove(h)
-        sp.edit().putStringSet("bloqueo_pausado", s).apply()
-        pausadosCache = s
+        val m = HashMap(pausados())
+        if (pausar) m[h] = 0L else m.remove(h)
+        guardarPausados(m)
     }
 
-    fun sitiosPausados(): List<String> = pausados().sorted()
+    /** Pausa el bloqueo en [host] hasta la hora [caducaMs] (ms desde 1970). */
+    fun pausarBloqueoHasta(host: String, caducaMs: Long) {
+        val h = normalizarSitio(host)
+        if (h.isEmpty()) return
+        val m = HashMap(pausados())
+        m[h] = caducaMs
+        guardarPausados(m)
+    }
+
+    /** Sitios con el bloqueo pausado ahora (sin las pausas caducadas). */
+    fun sitiosPausados(): List<String> {
+        val ahora = System.currentTimeMillis()
+        return pausados().filter { it.value == 0L || it.value > ahora }.keys.sorted()
+    }
+
+    /** Milisegundos que le quedan a la pausa de [host]; 0 si es hasta reanudar a mano o no hay pausa. */
+    fun restantePausa(host: String): Long {
+        val h = normalizarSitio(host)
+        val ahora = System.currentTimeMillis()
+        for ((k, cad) in pausados()) {
+            if (cad > ahora && (h == k || h.endsWith("." + k))) return cad - ahora
+        }
+        return 0L
+    }
+
+    /** Quita las pausas caducadas y devuelve los sitios afectados. */
+    fun purgarPausasCaducadas(): List<String> {
+        val ahora = System.currentTimeMillis()
+        val m = HashMap(pausados())
+        val caducados = m.filter { it.value != 0L && it.value <= ahora }.keys.sorted()
+        if (caducados.isEmpty()) return caducados
+        for (h in caducados) m.remove(h)
+        guardarPausados(m)
+        return caducados
+    }
+
+    /** Hora (ms desde 1970) de la próxima pausa que caduca; 0 si no hay ninguna con caducidad. */
+    fun proximaCaducidadPausa(): Long {
+        val ahora = System.currentTimeMillis()
+        var min = 0L
+        for (cad in pausados().values) {
+            if (cad > ahora && (min == 0L || cad < min)) min = cad
+        }
+        return min
+    }
 
     fun reanudarTodosLosSitios() {
         sp.edit().remove("bloqueo_pausado").apply()
-        pausadosCache = emptySet()
+        pausadosCache = emptyMap()
+    }
+
+    // ---------------------------------------------------------------- técnicas de bloqueo por sitio
+
+    /** Entradas «sitio|técnica|1 o 0»: 1 = activada en ese sitio, 0 = desactivada (aunque esté al revés en Ajustes). */
+    @Volatile
+    private var tecnicasSitioCache: Map<String, List<Pair<String, Boolean>>>? = null
+
+    private fun tecnicasSitio(): Map<String, List<Pair<String, Boolean>>> {
+        var c = tecnicasSitioCache
+        if (c == null) {
+            val m = HashMap<String, ArrayList<Pair<String, Boolean>>>()
+            for (e in sp.getStringSet("tecnicas_sitio", emptySet()) ?: emptySet()) {
+                val p = e.split('|')
+                if (p.size != 3 || p[0].isEmpty() || p[1].isEmpty()) continue
+                m.getOrPut(p[1]) { ArrayList() }.add(Pair(p[0], p[2] == "1"))
+            }
+            c = m
+            tecnicasSitioCache = m
+        }
+        return c
+    }
+
+    private fun guardarTecnicasSitio(entradas: Set<String>) {
+        sp.edit().putStringSet("tecnicas_sitio", entradas).apply()
+        tecnicasSitioCache = null
+    }
+
+    private fun entradasTecnicas(): MutableSet<String> = HashSet(sp.getStringSet("tecnicas_sitio", emptySet()) ?: emptySet())
+
+    /** ¿Está activa la técnica [id] en las páginas de [host]? Manda el ajuste del sitio (el más específico) y, si no hay, el general. */
+    fun tecnicaEn(id: String, host: String): Boolean {
+        val l = tecnicasSitio()[id] ?: return tecnica(id)
+        val h = normalizarSitio(host)
+        var mejor: Pair<String, Boolean>? = null
+        for (p in l) {
+            if ((h == p.first || h.endsWith("." + p.first)) && (mejor == null || p.first.length > mejor.first.length)) mejor = p
+        }
+        return mejor?.second ?: tecnica(id)
+    }
+
+    /** ¿Puede aplicarse la técnica en algún sitio? Sí si está activa en general o hay algún sitio que la activa. */
+    fun tecnicaPuedeAplicar(id: String): Boolean = tecnica(id) || (tecnicasSitio()[id]?.any { it.second } == true)
+
+    /** Ajuste propio de este sitio exacto para la técnica: -1 = el general, 0 = desactivada, 1 = activada. */
+    fun tecnicaSitio(id: String, host: String): Int {
+        val h = normalizarSitio(host)
+        val p = tecnicasSitio()[id]?.firstOrNull { it.first == h } ?: return -1
+        return if (p.second) 1 else 0
+    }
+
+    fun fijarTecnicaSitio(id: String, host: String, valor: Int) {
+        val h = normalizarSitio(host)
+        if (h.isEmpty()) return
+        val s = entradasTecnicas()
+        s.removeAll { it.startsWith("$h|$id|") }
+        if (valor == 0 || valor == 1) s.add("$h|$id|$valor")
+        guardarTecnicasSitio(s)
+    }
+
+    /** Cuántas técnicas tiene este sitio con ajuste propio. */
+    fun tecnicasPersonalizadas(host: String): Int {
+        val h = normalizarSitio(host)
+        return tecnicasSitio().values.sumOf { l -> l.count { it.first == h } }
+    }
+
+    fun quitarTecnicasDe(host: String) {
+        val h = normalizarSitio(host)
+        val s = entradasTecnicas()
+        if (s.removeAll { it.startsWith("$h|") }) guardarTecnicasSitio(s)
+    }
+
+    fun sitiosConTecnicas(): List<String> = tecnicasSitio().values.flatMap { l -> l.map { it.first } }.distinct().sorted()
+
+    /** Los ajustes por sitio de la técnica [id] como [[sitio, 1|0], …], para los scripts de página. */
+    fun tecnicasSitioJson(): org.json.JSONObject {
+        val o = org.json.JSONObject()
+        for ((id, l) in tecnicasSitio()) {
+            val a = org.json.JSONArray()
+            for (p in l) a.put(org.json.JSONArray().put(p.first).put(if (p.second) 1 else 0))
+            o.put(id, a)
+        }
+        return o
     }
 
     // ---------------------------------------------------------------- modo lectura
