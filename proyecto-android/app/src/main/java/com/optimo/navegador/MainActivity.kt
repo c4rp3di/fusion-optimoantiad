@@ -1280,6 +1280,21 @@ class MainActivity : Activity() {
         if (!p.silenciada) comprobarSuena()
     }
 
+    /** Pregunta a todas las pestañas con página viva si suenan (para el altavoz del gestor de pestañas; no solo la actual). */
+    private fun comprobarSuenanTodas() {
+        for (p in pestanas.toList()) {
+            val w = p.web ?: continue
+            if (p.silenciada || p.suspendida) continue
+            w.evaluateJavascript(JS_SUENA) { r ->
+                val s = r == "1"
+                if (p.suena != s) {
+                    p.suena = s
+                    if (p === actual) actualizarUi()
+                }
+            }
+        }
+    }
+
     /** Comprueba si la pestaña actual suena (por JavaScript) para mostrar u ocultar el altavoz de la barra. */
     private fun comprobarSuena() {
         val p = actual ?: return
@@ -2267,7 +2282,7 @@ class MainActivity : Activity() {
         }
 
         override fun comprobarSonido(alCambiar: () -> Unit) {
-            comprobarSuena()
+            comprobarSuenanTodas()
             manejadorPrincipal.postDelayed({ alCambiar() }, 700L)
         }
 
