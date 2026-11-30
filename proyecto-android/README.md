@@ -975,3 +975,9 @@ Sin compilar ni probar todavía (sobre 1.51.0). Cierra los pendientes de pestañ
 
 ## 1.58.1 — Corrige la compilación de 1.58.0
 - La interfaz nueva de `ProteccionSitio.kt` se llamaba `AnfitrionProteccion`, igual que la del panel de protección (`Proteccion.kt`). Pasa a `AnfitrionProteccionSitio`. Sin más cambios.
+
+## 1.59.0 — Pausa del bloqueo con caducidad y técnicas de bloqueo por sitio
+- **Pausar durante un tiempo**: al pausar el bloqueo en un sitio (menú ⋮, panel de protección, Centro de privacidad o «personalizar sitio») se pregunta: 15 minutos, 1 hora, 24 horas o hasta que lo reanudes. Al caducar, el bloqueo se reanuda solo y las pestañas del sitio se recargan (aviso «Bloqueo reanudado en…»). Si la app estaba en segundo plano, se comprueba al volver a ella. La lista «Sitios con el bloqueo pausado» y los interruptores muestran el tiempo que queda.
+- **Técnicas por sitio**: Centro de privacidad › el sitio › **Técnicas de bloqueo en este sitio**: cada una de las siete puede quedar como en Ajustes, activada solo ahí o quitada solo ahí (se hereda a los subdominios; manda el ajuste más específico). Afecta a las peticiones (rutas, VAST, juguete, sustitutos) y a los scripts de página (YouTube, saltar anuncios, CSS). Se recarga la página para aplicarlo.
+- `ProteccionSitio.kt` reúne ahora el temporizador, los diálogos de duración y la lista; `Ajustes` guarda los datos (`bloqueo_pausado` admite «sitio|caducidad», compatible con lo guardado; `tecnicas_sitio` es nuevo). El motor de anuncios mira `tecnicaEn(id, sitio)`.
+- «Restablecer ajustes del sitio» también quita sus técnicas propias.
