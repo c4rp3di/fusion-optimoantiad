@@ -1,12 +1,15 @@
 package com.optimo.navegador
 
+import android.app.Activity
 import android.net.Uri
+import android.os.Handler
+import android.os.Looper
 
 /** Lo que la protección por sitio necesita de la actividad: volver a instalar los scripts, recargar pestañas, avisar y mostrar listas. */
 interface AnfitrionProteccionSitio {
     fun reinstalarAnuncios()
 
-    /** Recarga las pestañas (no privadas o privadas, todas las que tengan página) cuya dirección cumpla [condicion]. */
+    /** Recarga las pestañas con página cuya dirección cumpla [condicion]. */
     fun recargarPestanas(condicion: (String) -> Boolean)
     fun avisar(texto: String)
     fun opciones(titulo: String, items: List<Pair<String, () -> Unit>>)
@@ -14,11 +17,46 @@ interface AnfitrionProteccionSitio {
 }
 
 /**
- * Protección de cada sitio: pausar o reanudar el bloqueo de anuncios en un dominio (y sus subdominios). Aquí vive la lógica que antes
- * estaba en MainActivity; el almacenamiento sigue en [Ajustes] (`bloqueo_pausado`) y lo leen también el motor de anuncios y las
- * pantallas de privacidad y de personalizar sitio.
+ * Protección de cada sitio: pausar el bloqueo de anuncios en un dominio (y sus subdominios) hasta que se reanude o durante un tiempo,
+ * y activar o quitar técnicas de bloqueo solo en un sitio. El almacenamiento está en [Ajustes]; aquí vive la lógica, el temporizador
+ * que reanuda solo y los diálogos.
  */
 class ProteccionSitio(private val ajustes: Ajustes, private val g: AnfitrionProteccionSitio) {
+
+    companion object {
+        /** Opciones al pausar: texto y duración en ms (0 = hasta que se reanude a mano). */
+        val DURACIONES = listOf(
+            "15 minutos" to 15L * 60_000L,
+            "1 hora" to 60L * 60_000L,
+            "24 horas" to 24L * 60L * 60_000L,
+            "Hasta que lo reanude" to 0L
+        )
+
+        @Volatile
+        private var instancia: ProteccionSitio? = null
+
+        fun textoRestante(ms: Long): String {
+            val min = (ms + 59_999L) / 60_000L
+            return if (min < 60) "quedan $min min" else if (min < 60 * 24) "quedan " + (min / 60) + " h " + (min % 60) + " min" else "quedan " + (min / (60 * 24)) + " d"
+        }
+
+        /** Para las pantallas que cambian la pausa por su cuenta: pregunta cuánto tiempo y la aplica; [alTerminar] al elegir. */
+        fun elegirDuracion(act: Activity, paleta: Paleta, ajustes: Ajustes, host: String, alTerminar: () -> Unit) {
+            Dialogos.elegir(act, paleta, false, "Pausar el bloqueo en $host", DURACIONES.map { it.first }, -1) { i ->
+                val ms = DURACIONES[i].second
+                if (ms == 0L) ajustes.pausarBloqueoEn(host, true) else ajustes.pausarBloqueoHasta(host, System.currentTimeMillis() + ms)
+                instancia?.programar()
+                alTerminar()
+            }
+        }
+    }
+
+    private val reloj = Handler(Looper.getMainLooper())
+    private val alCaducar = Runnable { revisar() }
+
+    init {
+        instancia = this
+    }
 
     private fun hostDeUrl(url: String): String =
         (try { Uri.parse(url).host } catch (e: Exception) { null } ?: "").lowercase().removePrefix("www.")
@@ -30,15 +68,53 @@ class ProteccionSitio(private val ajustes: Ajustes, private val g: AnfitrionProt
         return ajustes.bloqueoPausadoEn(host)
     }
 
-    /** Menú ⋮ › «Bloqueo de anuncios en este sitio»: pausa o reanuda el bloqueo solo en ese dominio y recarga. */
-    fun alternar(urlPagina: String) {
+    /** Programa el aviso de la próxima pausa que caduca. */
+    fun programar() {
+        reloj.removeCallbacks(alCaducar)
+        val cuando = ajustes.proximaCaducidadPausa()
+        if (cuando > 0L) reloj.postDelayed(alCaducar, (cuando - System.currentTimeMillis()).coerceAtLeast(500L) + 300L)
+    }
+
+    /** Reanuda el bloqueo en los sitios cuya pausa caducó (recargándolos) y programa la siguiente. Llamar también al volver a la app. */
+    fun revisar() {
+        val caducados = ajustes.purgarPausasCaducadas()
+        if (caducados.isNotEmpty()) {
+            g.reinstalarAnuncios()
+            g.recargarPestanas { u -> val h = hostDeUrl(u); h.isNotEmpty() && caducados.any { h == it || h.endsWith(".$it") } }
+            g.avisar("Bloqueo reanudado en " + caducados.joinToString(", "))
+        }
+        programar()
+    }
+
+    private fun aplicar(host: String, texto: String, alTerminar: () -> Unit) {
+        g.reinstalarAnuncios()
+        g.recargarPestanas { u -> u.isNotEmpty() && hostDeUrl(u).let { it == host || it.endsWith(".$host") } }
+        programar()
+        g.avisar(texto)
+        alTerminar()
+    }
+
+    /**
+     * Menú ⋮ › «Bloqueo de anuncios en este sitio»: si está activo, pregunta cuánto tiempo pausarlo; si está pausado, lo reanuda.
+     * Recarga las pestañas del sitio. [alTerminar] se llama cuando se aplicó el cambio (no si se cancela la pregunta).
+     */
+    fun alternar(urlPagina: String, alTerminar: () -> Unit = {}) {
         val host = hostDeUrl(urlPagina)
         if (host.isEmpty()) return
-        val pausar = !ajustes.bloqueoPausadoEn(host)
-        ajustes.pausarBloqueoEn(host, pausar)
-        g.reinstalarAnuncios()
-        g.recargarPestanas { u -> u.isNotEmpty() && pausadoEn(u) == pausar }
-        g.avisar(if (pausar) "Bloqueo pausado en $host. Recargando…" else "Bloqueo reanudado en $host. Recargando…")
+        if (ajustes.bloqueoPausadoEn(host)) {
+            ajustes.pausarBloqueoEn(host, false)
+            aplicar(host, "Bloqueo reanudado en $host. Recargando…", alTerminar)
+            return
+        }
+        g.opciones(
+            "Pausar el bloqueo en $host",
+            DURACIONES.map { d ->
+                Pair<String, () -> Unit>(d.first, {
+                    if (d.second == 0L) ajustes.pausarBloqueoEn(host, true) else ajustes.pausarBloqueoHasta(host, System.currentTimeMillis() + d.second)
+                    aplicar(host, "Bloqueo pausado en $host (" + d.first.replaceFirstChar { c -> c.lowercase() } + "). Recargando…", alTerminar)
+                })
+            }
+        )
     }
 
     /** Lista de sitios con el bloqueo pausado, para reanudar uno a uno. */
@@ -51,8 +127,10 @@ class ProteccionSitio(private val ajustes: Ajustes, private val g: AnfitrionProt
         }
         val items = ArrayList<Pair<String, () -> Unit>>()
         for (sitio in sitios) {
-            items.add(Pair<String, () -> Unit>("Reanudar el bloqueo en $sitio", {
+            val resto = ajustes.restantePausa(sitio)
+            items.add(Pair<String, () -> Unit>("Reanudar el bloqueo en $sitio" + (if (resto > 0L) " (" + textoRestante(resto) + ")" else ""), {
                 ajustes.pausarBloqueoEn(sitio, false)
+                programar()
                 g.reinstalarAnuncios()
                 g.avisar("Bloqueo reanudado en $sitio. Recarga sus pestañas")
                 mostrarPausados()
