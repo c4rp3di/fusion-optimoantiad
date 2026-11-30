@@ -3,7 +3,7 @@ package com.optimo.navegador
 import android.net.Uri
 
 /** Lo que la protección por sitio necesita de la actividad: volver a instalar los scripts, recargar pestañas, avisar y mostrar listas. */
-interface AnfitrionProteccion {
+interface AnfitrionProteccionSitio {
     fun reinstalarAnuncios()
 
     /** Recarga las pestañas (no privadas o privadas, todas las que tengan página) cuya dirección cumpla [condicion]. */
@@ -18,7 +18,7 @@ interface AnfitrionProteccion {
  * estaba en MainActivity; el almacenamiento sigue en [Ajustes] (`bloqueo_pausado`) y lo leen también el motor de anuncios y las
  * pantallas de privacidad y de personalizar sitio.
  */
-class ProteccionSitio(private val ajustes: Ajustes, private val g: AnfitrionProteccion) {
+class ProteccionSitio(private val ajustes: Ajustes, private val g: AnfitrionProteccionSitio) {
 
     private fun hostDeUrl(url: String): String =
         (try { Uri.parse(url).host } catch (e: Exception) { null } ?: "").lowercase().removePrefix("www.")
