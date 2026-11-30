@@ -448,6 +448,36 @@ class CentroPrivacidad(
         }
     }
 
+    /** Lista de técnicas de bloqueo con su estado en [host]; tocar una permite dejarla como en Ajustes, activarla o quitarla solo aquí. */
+    private fun elegirTecnicasSitio(host: String) {
+        val tecnicas = MotorAnuncios.TECNICAS
+        val lineas = tecnicas.map { t ->
+            val general = if (ajustes.tecnica(t.id)) "sí" else "no"
+            val estado = when (ajustes.tecnicaSitio(t.id, host)) {
+                1 -> "activada aquí"
+                0 -> "quitada aquí"
+                else -> "como en Ajustes ($general)"
+            }
+            t.nombre + " — " + estado
+        }
+        Dialogos.elegir(act, paleta, false, "Técnicas en $host", lineas, -1) { i ->
+            val t = tecnicas[i]
+            val actual = ajustes.tecnicaSitio(t.id, host)
+            Dialogos.elegir(
+                act, paleta, false, t.nombre,
+                listOf("Como en Ajustes (" + (if (ajustes.tecnica(t.id)) "activada" else "quitada") + ")", "Activada en este sitio", "Quitada en este sitio"),
+                if (actual == -1) 0 else if (actual == 1) 1 else 2
+            ) { j ->
+                ajustes.fijarTecnicaSitio(t.id, host, if (j == 0) -1 else if (j == 1) 1 else 0)
+                g.reinstalarAnuncios()
+                g.avisar("Recarga la página para aplicarlo")
+                invalidar()
+                repintar()
+                elegirTecnicasSitio(host)
+            }
+        }
+    }
+
     // ---------------------------------------------------------------- un sitio
 
     private fun pintarSitio() {
@@ -506,11 +536,29 @@ class CentroPrivacidad(
 
         hoja.seccion("Protección en este sitio")
         if (ajustes.bloquearAnuncios) {
-            hoja.interruptor("Bloqueo de anuncios", "Quítalo si el sitio no funciona bien", !ajustes.bloqueoPausadoEn(host)) { v ->
-                ajustes.pausarBloqueoEn(host, !v)
-                g.reinstalarAnuncios()
-                invalidar()
-                repintar()
+            val restoPausa = ajustes.restantePausa(host)
+            hoja.interruptor(
+                "Bloqueo de anuncios", if (restoPausa > 0L) "Pausado: " + ProteccionSitio.textoRestante(restoPausa) else "Quítalo si el sitio no funciona bien",
+                !ajustes.bloqueoPausadoEn(host)
+            ) { v ->
+                if (v) {
+                    ajustes.pausarBloqueoEn(host, false)
+                    g.reinstalarAnuncios()
+                    invalidar()
+                    repintar()
+                } else {
+                    // Al pausar se pregunta cuánto tiempo; el interruptor vuelve a su sitio hasta que se elija.
+                    ProteccionSitio.elegirDuracion(act, paleta, ajustes, host) {
+                        g.reinstalarAnuncios()
+                        invalidar()
+                        repintar()
+                    }
+                    repintar()
+                }
+            }
+            val nTec = ajustes.tecnicasPersonalizadas(host)
+            hoja.fila("Técnicas de bloqueo en este sitio", "Activar o quitar técnicas solo aquí", if (nTec == 0) "las de Ajustes" else "$nTec propias") {
+                elegirTecnicasSitio(host)
             }
         } else {
             hoja.nota("El bloqueo de anuncios está desactivado para todos los sitios.")
