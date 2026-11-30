@@ -244,3 +244,8 @@ Pestaña «Auditoría» del panel de DevTools; ver README 1.15.0. Pendiente:
 - Los filtros de ruta se comparan con la dirección completa (incluido el dominio); no hay comodines `*`, solo texto o /regex/.
 - Los perfiles no entran en la copia de ajustes (van cifrados con la clave del dispositivo).
 - Siguiente: reanudar un rastreo interrumpido; luego HEAD, paginación inteligente, segundo hilo y duplicados.
+
+## Apuntado en 1.55.0
+- Solo hay un rastreo pendiente a la vez. Las direcciones vistas se limitan a 80.000 al guardar.
+- Al continuar, el contador de páginas y el reloj empiezan de cero (los enlaces y la cola se conservan).
+- Siguiente: tamaño real por HEAD, paginación inteligente, segundo hilo y duplicados.
