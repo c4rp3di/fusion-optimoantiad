@@ -40,7 +40,8 @@ interface AnfitrionProteccion {
     fun estado(p: Pestana): EstadoEscudo
     fun fijarBloqueoGlobal(activo: Boolean)
     fun fijarCookiesTerceros(activas: Boolean)
-    fun alternarPausa(p: Pestana)
+    /** Pausa (preguntando cuánto tiempo) o reanuda el bloqueo en el sitio; [alTerminar] cuando se aplicó el cambio. */
+    fun alternarPausa(p: Pestana, alTerminar: () -> Unit)
     fun recargarConAjustes(p: Pestana, host: String)
     /** Elige el modo de emergentes del sitio; [alTerminar] se llama cuando se elige uno. */
     fun elegirEmergentes(p: Pestana, host: String, alTerminar: () -> Unit)
