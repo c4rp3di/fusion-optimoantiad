@@ -276,7 +276,11 @@ class Rastreador(
         }
     }
 
+    private val hostBase = hostDe(cfg.inicio)
+
     private fun abrir(url: String): HttpURLConnection {
+        // Nunca direcciones de la red local o del propio móvil, salvo que el sitio de partida también lo sea.
+        if (!RedSegura.permitido(hostDe(url), hostBase)) throw java.io.IOException("direccion privada")
         val c = URL(url).openConnection() as HttpURLConnection
         c.connectTimeout = 8000
         c.readTimeout = 10000
@@ -307,7 +311,7 @@ class Rastreador(
     }
 
     private fun descargarTexto(url: String, limite: Int): String? {
-        val c = abrir(url)
+        val c = try { abrir(url) } catch (e: Exception) { return null }
         try {
             if (c.responseCode != 200) return null
             return String(leerCuerpo(c, limite), Charsets.UTF_8)
@@ -359,11 +363,11 @@ class Rastreador(
     }
 
     /** Descarga un archivo binario (un sitemap, quizá comprimido) siguiendo hasta 3 redirecciones. Null si no hay. */
-    private fun descargarBytes(inicio: String, limite: Int): ByteArray? {
+    private fun descargarBytes(inicio: String, limite: Int, hostInicio: String): ByteArray? {
         var url = inicio
         for (salto in 0..3) {
             val host = hostDe(url)
-            if (host.isEmpty() || bloqueado(host)) return null
+            if (host.isEmpty() || bloqueado(host) || !dentroDelAlcance(host, hostInicio)) return null
             val c = try { abrir(url) } catch (e: Exception) { return null }
             try {
                 val codigo = c.responseCode
@@ -429,7 +433,7 @@ class Rastreador(
         while (pendientes.isNotEmpty() && archivos < MAX_SITEMAPS && motivoParada == null) {
             val mapa = pendientes.removeFirst()
             if (!leidos.add(mapa) || !dentroDelAlcance(hostDe(mapa), hostInicio)) continue
-            val bytes = descargarBytes(mapa, MAX_BYTES_SITEMAP) ?: continue
+            val bytes = descargarBytes(mapa, MAX_BYTES_SITEMAP, hostInicio) ?: continue
             archivos++
             val c = Sitemaps.interpretar(textoDeSitemap(bytes), MAX_URLS_SITEMAP)
             for (s in c.submapas) if (pendientes.size < 60) pendientes.addLast(s)
