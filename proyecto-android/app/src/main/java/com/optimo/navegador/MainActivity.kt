@@ -4791,7 +4791,8 @@ class MainActivity : Activity() {
                 request.deny()
                 return
             }
-            val origen = request.origin.host ?: ""
+            val origen = ajustes.claveOrigen(request.origin.toString())
+            val nombreOrigen = origen.ifEmpty { request.origin.host ?: "" }
             val recursos = soportados.toTypedArray()
             val conceder: () -> Unit = {
                 val faltan = ArrayList<String>()
@@ -4812,7 +4813,7 @@ class MainActivity : Activity() {
             }
             val b = nuevoDialogo()
                 .setTitle("Permiso del sitio")
-                .setMessage(origen + " quiere usar " + etiquetas.joinToString(" y ") + ".")
+                .setMessage(nombreOrigen + " quiere usar " + etiquetas.joinToString(" y ") + ".")
                 .setPositiveButton("Permitir") { _, _ -> conceder() }
             if (!p.privada && origen.isNotEmpty()) {
                 b.setNeutralButton("Recordar…") { _, _ ->
@@ -4829,7 +4830,8 @@ class MainActivity : Activity() {
             callback: GeolocationPermissions.Callback?
         ) {
             if (origin == null || callback == null) return
-            val sitio = Omnibox.hostDe(origin)
+            val sitio = ajustes.claveOrigen(origin)
+            val nombreSitio = sitio.ifEmpty { Omnibox.hostDe(origin) }
             val conceder: () -> Unit = {
                 if (checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED) {
                     callback.invoke(origin, true, false)
@@ -4844,7 +4846,7 @@ class MainActivity : Activity() {
             }
             val b = nuevoDialogo()
                 .setTitle("Ubicación")
-                .setMessage(sitio + " quiere conocer tu ubicación.")
+                .setMessage(nombreSitio + " quiere conocer tu ubicación.")
                 .setPositiveButton("Permitir") { _, _ -> conceder() }
             if (!p.privada && sitio.isNotEmpty()) {
                 b.setNeutralButton("Recordar…") { _, _ ->
