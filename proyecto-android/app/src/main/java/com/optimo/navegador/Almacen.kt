@@ -360,6 +360,13 @@ class Ajustes(contexto: Context) {
             sp.edit().putInt("rastro_max_kb", v.coerceIn(0, 4194304)).apply()
         }
 
+    /** Resumen cifrado del rastreo que se puede continuar (ver AlmacenRastreo). */
+    var rastroPendienteCifrado: String?
+        get() = sp.getString("rastro_pendiente_c", null)
+        set(v) {
+            if (v == null) sp.edit().remove("rastro_pendiente_c").apply() else sp.edit().putString("rastro_pendiente_c", v).apply()
+        }
+
     /** Perfiles de filtro del rastreador, cifrados (ver PerfilesRastreo). */
     var rastroPerfilesCifrados: String?
         get() = sp.getString("rastro_perfiles_c", null)
