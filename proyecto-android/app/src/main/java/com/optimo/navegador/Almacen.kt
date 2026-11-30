@@ -1146,6 +1146,32 @@ class Ajustes(contexto: Context) {
 
     private fun claveSitio(host: String): String = host.lowercase().removePrefix("www.")
 
+    /**
+     * Clave de un origen web para recordar permisos. Distingue puerto y protocolo: `https://ejemplo.com` → «ejemplo.com» (igual que antes,
+     * así los permisos ya guardados siguen valiendo), `https://ejemplo.com:8443` → «ejemplo.com:8443», `http://localhost:3000` →
+     * «http://localhost:3000». Vacío si no es http/https.
+     */
+    fun claveOrigen(origen: String): String {
+        return try {
+            val u = java.net.URI(origen.trim())
+            val esquema = (u.scheme ?: return "").lowercase()
+            if (esquema != "http" && esquema != "https") return ""
+            val host = (u.host ?: "").lowercase().removePrefix("www.")
+            if (host.isEmpty()) return ""
+            val sufijo = if (u.port > 0 && u.port != (if (esquema == "http") 80 else 443)) ":" + u.port else ""
+            if (esquema == "https") host + sufijo else "http://" + host + sufijo
+        } catch (e: Exception) {
+            ""
+        }
+    }
+
+    /** El host de una clave de origen (sin «http://» ni puerto). */
+    private fun hostDeClave(k: String): String {
+        val s = k.removePrefix("http://")
+        if (s.startsWith("[")) return s.substringBefore(']') + "]"
+        return s.substringBefore(':')
+    }
+
     /** Permisos web que se dejaron concedidos «siempre» a un sitio: entradas «sitio|tipo» (tipo: camara, microfono, ubicacion). */
     private fun permisosGuardados(): Set<String> = HashSet(sp.getStringSet("permisos_sitio", emptySet()) ?: emptySet())
 
@@ -1188,10 +1214,15 @@ class Ajustes(contexto: Context) {
 
     /** Milisegundos que le quedan a un permiso temporal; 0 si no es temporal (o no existe). */
     fun restantePermiso(host: String, tipo: String): Long {
-        val prefijo = claveSitio(host) + "|" + tipo + "|"
+        val h = claveSitio(host)
         val ahora = System.currentTimeMillis()
+        // Un permiso «siempre» en cualquier origen del sitio manda sobre uno temporal.
+        for (e in permisosGuardados()) {
+            if (hostDeClave(e.substringBefore('|')) == h && e.substringAfter('|') == tipo) return 0L
+        }
         for (e in permisosTemporales()) {
-            if (e.startsWith(prefijo)) return (e.substringAfterLast('|').toLongOrNull() ?: 0L) - ahora
+            val p = e.split('|')
+            if (p.size >= 3 && hostDeClave(p[0]) == h && p[1] == tipo) return (p[2].toLongOrNull() ?: 0L) - ahora
         }
         return 0L
     }
@@ -1204,15 +1235,18 @@ class Ajustes(contexto: Context) {
         sp.edit().putStringSet("permisos_sitio", s).apply()
     }
 
+    /** Revoca el permiso en todos los orígenes del sitio (con otro puerto o protocolo también). */
     fun quitarPermiso(host: String, tipo: String) {
         val h = claveSitio(host)
-        val s = HashSet(permisosGuardados())
-        s.remove(h + "|" + tipo)
+        val s = HashSet<String>()
+        for (e in permisosGuardados()) {
+            if (!(hostDeClave(e.substringBefore('|')) == h && e.substringAfter('|') == tipo)) s.add(e)
+        }
         sp.edit().putStringSet("permisos_sitio", s).apply()
-        val prefijo = h + "|" + tipo + "|"
         val t = HashSet<String>()
         for (e in permisosTemporales()) {
-            if (!e.startsWith(prefijo)) t.add(e)
+            val p = e.split('|')
+            if (!(p.size >= 3 && hostDeClave(p[0]) == h && p[1] == tipo)) t.add(e)
         }
         sp.edit().putStringSet("permisos_temp", t).apply()
     }
@@ -1222,16 +1256,16 @@ class Ajustes(contexto: Context) {
         val h = claveSitio(host)
         val res = java.util.TreeSet<String>()
         for (e in permisosGuardados()) {
-            if (e.substringBefore('|') == h) res.add(e.substringAfter('|'))
+            if (hostDeClave(e.substringBefore('|')) == h) res.add(e.substringAfter('|'))
         }
         for (e in permisosTemporales()) {
-            if (e.substringBefore('|') == h) res.add(e.substringAfter('|').substringBefore('|'))
+            if (hostDeClave(e.substringBefore('|')) == h) res.add(e.substringAfter('|').substringBefore('|'))
         }
         return ArrayList(res)
     }
 
     fun sitiosConPermisos(): List<String> =
-        (permisosGuardados() + permisosTemporales()).map { it.substringBefore('|') }.distinct().sorted()
+        (permisosGuardados() + permisosTemporales()).map { hostDeClave(it.substringBefore('|')) }.distinct().sorted()
 
     fun totalPermisos(): Int = permisosGuardados().size + permisosTemporales().size
 
