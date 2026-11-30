@@ -153,6 +153,22 @@ class RastreadorUI(
             }
             h.barraTitulo("Rastrear este sitio", null) { h.cerrar() }
             h.nota(sitio)
+            val pendiente = if (privada) null else AlmacenRastreo.pendiente(ajustes)
+            if (pendiente != null) {
+                h.rotulo("Rastreo sin terminar")
+                h.fila(
+                    Omnibox.hostDe(pendiente.inicio).ifEmpty { pendiente.inicio.take(40) },
+                    pendiente.paginas.toString() + " páginas · " + pendiente.enCola + " en cola · " + pendiente.enlaces + " enlaces · " + hace(pendiente.guardadoMs),
+                    "Continuar"
+                ) {
+                    h.cerrar()
+                    continuarPendiente()
+                }
+                h.fila("Descartar el rastreo sin terminar", "Empezar uno nuevo también lo sustituye", null) {
+                    AlmacenRastreo.borrar(act, ajustes)
+                    pintar()
+                }
+            }
             h.rotulo("Hasta dónde llegar")
             h.segmentos(listOf("Esta página", "Esta sección", "Todo el sitio"), ajustes.rastroAlcance) { ajustes.rastroAlcance = it; pintar() }
             h.nota(
@@ -240,6 +256,41 @@ class RastreadorUI(
         }
         pintar()
         h.mostrar()
+    }
+
+    // ---------------------------------------------------------------- continuar un rastreo
+
+    private fun hace(ms: Long): String {
+        val m = ((System.currentTimeMillis() - ms) / 60000L).coerceAtLeast(0L)
+        return when {
+            m < 1 -> "ahora mismo"
+            m < 60 -> "hace " + m + " min"
+            m < 60 * 24 -> "hace " + (m / 60) + " h"
+            else -> "hace " + (m / (60 * 24)) + " d"
+        }
+    }
+
+    /** Recupera el estado guardado (en un hilo aparte: puede ser grande) y sigue el rastreo con los mismos ajustes. */
+    private fun continuarPendiente() {
+        if (rastreador != null) {
+            g.avisar("Ya hay un rastreo en marcha")
+            return
+        }
+        g.avisar("Recuperando el rastreo…")
+        val t = Thread {
+            val leido = AlmacenRastreo.leer(act)
+            act.runOnUiThread {
+                if (act.isDestroyed) return@runOnUiThread
+                if (leido == null) {
+                    AlmacenRastreo.borrar(act, ajustes)
+                    g.avisar("No se pudo recuperar el rastreo")
+                } else {
+                    iniciar(leido.first.inicio, false, null, leido.first, leido.second)
+                }
+            }
+        }
+        t.isDaemon = true
+        t.start()
     }
 
     // ---------------------------------------------------------------- filtros y perfiles
@@ -332,27 +383,47 @@ class RastreadorUI(
 
     // ---------------------------------------------------------------- en marcha
 
-    private fun iniciar(inicio: String, privada: Boolean, previos: Set<String>?) {
+    /** Los ajustes de rastreo de ahora, para guardarlos junto al estado y poder continuar con los mismos. */
+    private fun valoresActuales(): org.json.JSONObject = org.json.JSONObject()
+        .put("alcance", ajustes.rastroAlcance).put("prof", ajustes.rastroProf).put("pag", ajustes.rastroPaginas)
+        .put("min", ajustes.rastroMin).put("pausa", ajustes.rastroPausa).put("otros", ajustes.rastroOtros)
+        .put("robots", ajustes.rastroRobots).put("sitemap", ajustes.rastroSitemap).put("medios", ajustes.rastroMedios)
+        .put("tipos", ajustes.enlacesTipos).put("propio", ajustes.enlacesPropio).put("incluir", ajustes.rastroIncluir)
+        .put("excluir", ajustes.rastroExcluir).put("minKb", ajustes.rastroMinKb).put("maxKb", ajustes.rastroMaxKb)
+
+    private fun cfgDe(inicio: String, privada: Boolean, v: org.json.JSONObject): ConfigRastreo {
+        val alcance = v.optInt("alcance", 1)
+        val propio = v.optString("propio").let { if (it.isBlank()) null else FiltroPropio(it) }
+        return ConfigRastreo(
+            inicio, v.optInt("prof", 2), if (alcance == 0) 1 else v.optInt("pag", 100), v.optInt("min", 10) * 60000L,
+            v.optInt("pausa", 300).toLong(), v.optBoolean("otros") && alcance != 0, ajustes.rastroCookies && !privada, v.optBoolean("robots", true),
+            WebSettings.getDefaultUserAgent(act), ajustes.bloquearAnuncios, v.optInt("tipos", 511), propio,
+            if (alcance == 1) prefijoRuta(inicio).let { if (it == "/") "" else it } else "",
+            alcance == 0, v.optBoolean("sitemap"), v.optBoolean("medios", true),
+            ReglasRuta.deTexto(v.optString("incluir")), ReglasRuta.deTexto(v.optString("excluir")),
+            v.optInt("minKb") * 1024L, v.optInt("maxKb") * 1024L
+        )
+    }
+
+    private fun iniciar(
+        inicio: String, privada: Boolean, previos: Set<String>?,
+        estado: EstadoRastreo? = null, valores: org.json.JSONObject? = null
+    ) {
         if (rastreador != null) {
             g.avisar("Ya hay un rastreo en marcha")
             return
         }
-        val alcance = ajustes.rastroAlcance
-        val propio = ajustes.enlacesPropio.let { if (it.isBlank()) null else FiltroPropio(it) }
-        val cfg = ConfigRastreo(
-            inicio, ajustes.rastroProf, if (alcance == 0) 1 else ajustes.rastroPaginas, ajustes.rastroMin * 60000L,
-            ajustes.rastroPausa.toLong(), ajustes.rastroOtros && alcance != 0, ajustes.rastroCookies && !privada, ajustes.rastroRobots,
-            WebSettings.getDefaultUserAgent(act), ajustes.bloquearAnuncios, ajustes.enlacesTipos, propio,
-            if (alcance == 1) prefijoRuta(inicio).let { if (it == "/") "" else it } else "",
-            alcance == 0, ajustes.rastroSitemap, ajustes.rastroMedios,
-            ReglasRuta.deTexto(ajustes.rastroIncluir), ReglasRuta.deTexto(ajustes.rastroExcluir),
-            ajustes.rastroMinKb * 1024L, ajustes.rastroMaxKb * 1024L
-        )
+        val v = valores ?: valoresActuales()
+        val cfg = cfgDe(inicio, privada, v)
         cfgActual = cfg
         privadaRastreo = privada
         previosRastreo = previos
         ultimoProgreso = null
-        val r = Rastreador(cfg, { pr -> alProgreso(pr) }, { res -> terminar(res) })
+        val guardarFun: (EstadoRastreo?) -> Unit = { e: EstadoRastreo? ->
+            if (e == null) AlmacenRastreo.borrar(act, ajustes) else AlmacenRastreo.guardar(act, ajustes, e, v)
+        }
+        val guardar: ((EstadoRastreo?) -> Unit)? = if (privada) null else guardarFun
+        val r = Rastreador(cfg, { pr -> alProgreso(pr) }, { res -> terminar(res) }, estado, guardar)
         rastreador = r
         verProgreso()
         r.iniciar()
@@ -509,7 +580,7 @@ class RastreadorUI(
     }
 
     private fun mostrarResultado(res: ResultadoRastreo) {
-        val resumen = res.paginas.toString() + " páginas leídas (" + res.motivo + ")"
+        val resumen = res.paginas.toString() + " páginas leídas (" + res.motivo + ")" + (if (res.continuable) " · se puede continuar desde el menú de rastreo" else "")
         if (res.enlaces.isEmpty()) {
             g.avisar("Sin enlaces de los tipos elegidos. " + resumen)
             return
