@@ -950,3 +950,9 @@ Sin compilar ni probar todavía (sobre 1.51.0). Cierra los pendientes de pestañ
 - Dos peticiones a la vez con una pausa corta, respetando el bloqueador, sin cookies y siguiendo hasta 3 redirecciones. Se ignoran las respuestas `text/html` (no son archivos). Se puede parar desde el mismo menú; el progreso sale en el subtítulo y los tamaños aparecen en cada fila a medida que llegan.
 - **Más › Filtrar por tamaño…** (al menos 1/10/100 MB, menos de 1/10 MB). Los resultados parten del tamaño mínimo/máximo de «Filtros y perfiles»; los enlaces sin tamaño conocido se conservan siempre.
 - Los tamaños consultados se guardan al guardar la lista y salen en la exportación CSV.
+
+## 1.57.0 — Rastreador: ordenar por tamaño, nombre o tipo; total de tamaño
+- **Más › Ordenar por…**: orden de hallazgo (el de siempre), tamaño (mayor o menor primero, con los de tamaño desconocido al final), nombre A-Z y tipo. Vale también dentro de cada grupo. No se recuerda: cada lista empieza en «orden de hallazgo».
+- El subtítulo suma el tamaño de lo visible (o de lo marcado, si hay selección): «1,2 GB (120 de 340 con tamaño)».
+- El menú de cada grupo ofrece **Consultar el tamaño de N archivos de este grupo** (solo ese grupo, no toda la lista).
+- Solo cambia `RastreadorUI.kt`.
