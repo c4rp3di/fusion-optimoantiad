@@ -1513,7 +1513,7 @@ class MainActivity : Activity() {
         aplicarFondo(w)
         w.setWebViewClient(ClienteWeb(p))
         w.setWebChromeClient(ClienteChrome(p))
-        w.setDownloadListener { url, ua, disposicion, mime, _ ->
+        w.setDownloadListener { url, ua, disposicion, mime, longitud ->
             if (url.startsWith("blob:")) {
                 // Las descargas blob: solo se admiten en una aplicación web local (puente restringido a su origen).
                 if (p.appWeb) controlDescargas.descargarBlob(w, url, disposicion, mime) else toast("Este tipo de descarga no es compatible")
@@ -1522,10 +1522,10 @@ class MainActivity : Activity() {
             if (ReproductorExterno.esMedio(url, mime)) {
                 // Vídeo, audio o torrent: según Ajustes › «Enlaces multimedia y magnets», se descarga, se pregunta o va a otra app.
                 controlMedios.gestionar(url, mime, p, ua, URLUtil.guessFileName(url, disposicion, mime), "Descargar") {
-                    controlDescargas.descargar(url, ua, disposicion, mime, p.privada)
+                    controlDescargas.descargar(url, ua, disposicion, mime, p.privada, null, longitud)
                 }
             } else {
-                controlDescargas.descargar(url, ua, disposicion, mime, p.privada)
+                controlDescargas.descargar(url, ua, disposicion, mime, p.privada, null, longitud)
             }
         }
         w.setFindListener { ordinal, total, _ ->
