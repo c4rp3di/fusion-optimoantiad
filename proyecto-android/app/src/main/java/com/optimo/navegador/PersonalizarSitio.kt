@@ -150,10 +150,22 @@ class PanelSitio(
         // ---- qué se permite
         hoja.seccion("Qué se permite")
         if (ajustes.bloquearAnuncios || ajustes.bloqueoPausadoEn(sitio)) {
-            hoja.interruptor("Bloqueo de anuncios", "Quítalo si el sitio no funciona bien", !ajustes.bloqueoPausadoEn(sitio)) { v ->
-                ajustes.pausarBloqueoEn(sitio, !v)
-                g.reinstalarAnuncios()
-                cambio()
+            val restoPausa = ajustes.restantePausa(sitio)
+            hoja.interruptor(
+                "Bloqueo de anuncios", if (restoPausa > 0L) "Pausado: " + ProteccionSitio.textoRestante(restoPausa) else "Quítalo si el sitio no funciona bien",
+                !ajustes.bloqueoPausadoEn(sitio)
+            ) { v ->
+                if (v) {
+                    ajustes.pausarBloqueoEn(sitio, false)
+                    g.reinstalarAnuncios()
+                    cambio()
+                } else {
+                    ProteccionSitio.elegirDuracion(act, paleta, ajustes, sitio) {
+                        g.reinstalarAnuncios()
+                        cambio()
+                    }
+                    repintar()
+                }
             }
         }
         hoja.rotulo("Ventanas emergentes")
