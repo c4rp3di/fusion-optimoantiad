@@ -284,6 +284,7 @@ class MainActivity : Activity() {
         // De vuelta en primer plano: ya no hace falta el servicio de segundo plano.
         if (ServicioSegundoPlano.corriendo) ServicioSegundoPlano.detener(this)
         actual?.web?.onResume()
+        proteccionSitio.revisar() // reanuda el bloqueo donde caducó una pausa y programa la siguiente
         marcarFondo(false)
         // Al volver de otra app el sistema puede haber mostrado sus barras.
         if (paginaCompleta && vistaCompleta == null) ajustarBarrasSistema(true)
@@ -1193,9 +1194,11 @@ class MainActivity : Activity() {
             }
         }
 
-        override fun alternarPausa(p: Pestana) {
-            proteccionSitio.alternar(p.url)
-            actualizarEscudo(p)
+        override fun alternarPausa(p: Pestana, alTerminar: () -> Unit) {
+            proteccionSitio.alternar(p.url) {
+                actualizarEscudo(p)
+                alTerminar()
+            }
         }
 
         override fun recargarConAjustes(p: Pestana, host: String) {
