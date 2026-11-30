@@ -49,6 +49,8 @@ class EnlaceEncontrado(
     val origen: String = ""
 ) {
     fun conOrigen(o: String): EnlaceEncontrado = EnlaceEncontrado(url, tipo, nombre, origenNombre, tamano, host, externo, o)
+
+    fun conTamano(t: Long): EnlaceEncontrado = EnlaceEncontrado(url, tipo, nombre, origenNombre, t, host, externo, origen)
 }
 
 class ResultadoExtraccion(val titulo: String, val url: String, val crudos: List<EnlaceCrudo>)
