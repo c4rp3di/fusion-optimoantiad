@@ -985,3 +985,6 @@ Sin compilar ni probar todavía (sobre 1.51.0). Cierra los pendientes de pestañ
 ## 1.59.1 — Gestor de pestañas: vuelve a verse el altavoz
 - El 🔊 / 🔇 va ahora **al principio** de la línea de detalle de cada pestaña. Desde 1.52.0 llevaba delante «📌 fijada» y el grupo, y al recortarse la línea por el final el altavoz desaparecía.
 - Al abrir el gestor se pregunta si suenan **todas** las pestañas con página viva (antes solo la actual, así que las de fondo nunca mostraban el altavoz). Las silenciadas muestran siempre «🔇 silenciada».
+
+## 1.60.0 — «Confirmar antes de descargar» muestra el tamaño
+- El diálogo de confirmar descarga añade el tamaño del archivo a la línea «De sitio · tipo · 12,3 MB». Sale gratis: el WebView ya entrega la longitud al empezar la descarga, así que no hace falta ninguna petición HEAD. Si el servidor no la da, no se muestra nada.
