@@ -961,3 +961,9 @@ Sin compilar ni probar todavía (sobre 1.51.0). Cierra los pendientes de pestañ
 - Los sitemaps ahora comprueban el alcance del dominio en cada redirección (antes solo al empezar): un sitemap ya no puede llevar la descarga a otro dominio.
 - Nuevo `RedSegura.kt`: el rastreador (páginas, sitemaps y robots.txt), las miniaturas y la consulta de tamaños no piden direcciones de la red local ni del propio móvil (localhost, 127.x, 10.x, 172.16-31.x, 192.168.x, 169.254.x, 100.64/10, IPv6 local y fc00::/7), ni nombres que resuelvan a ellas. Solo se permiten si el sitio de partida es también privado (rastrear un servidor de tu casa).
 - Limitación conocida: se comprueba al resolver el nombre, antes de conectar; el DNS rebinding no queda cerrado del todo.
+
+## 1.57.2 — Permisos por origen (puerto y protocolo)
+- Los permisos recordados de cámara, micrófono y ubicación ya no se comparten entre `https://ejemplo.com` y `https://ejemplo.com:8443`, ni entre `https://localhost` y `http://localhost:3000`. La clave es el origen: `ejemplo.com` (https, puerto estándar: igual que antes, así que lo ya guardado sigue valiendo), `ejemplo.com:8443`, `http://localhost:3000`.
+- El diálogo muestra el origen completo cuando no es el estándar.
+- El Centro de privacidad sigue agrupando por sitio: ve y revoca los permisos de todos sus orígenes (revocar quita también los de otros puertos o protocolos). «Olvidar este sitio» también.
+- `www.` sigue unido al dominio sin él (decisión de comodidad).
