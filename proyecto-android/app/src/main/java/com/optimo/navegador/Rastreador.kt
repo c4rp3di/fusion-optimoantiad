@@ -193,8 +193,7 @@ class Rastreador(
     @Volatile
     private var msPausa = 0L
 
-    @Volatile
-    private var pedidaInstantanea: ((List<EnlaceEncontrado>) -> Unit)? = null
+    private val resultadosVivos: MutableMap<String, EnlaceEncontrado> = java.util.Collections.synchronizedMap(LinkedHashMap<String, EnlaceEncontrado>())
 
     @Volatile
     private var accionActual = ""
@@ -205,13 +204,8 @@ class Rastreador(
     /** Qué está haciendo ahora (leer sitemaps, bajar una página); vacío si nada especial. */
     val haciendo: String get() = accionActual
 
-    /**
-     * Pide una copia de lo encontrado hasta ahora, sin parar el rastreo. Llega al hilo principal en cuanto el hilo de rastreo
-     * termina la página en curso.
-     */
-    fun pedirInstantanea(alLlegar: (List<EnlaceEncontrado>) -> Unit) {
-        pedidaInstantanea = alLlegar
-    }
+    /** Copia de lo encontrado hasta ahora, al instante y sin parar el rastreo. */
+    fun instantanea(): List<EnlaceEncontrado> = synchronized(resultadosVivos) { ArrayList(resultadosVivos.values) }
 
     /** Detiene el rastreo sin perder lo encontrado; el tiempo en pausa no cuenta para el tope de minutos. */
     fun pausar() {
@@ -468,7 +462,7 @@ class Rastreador(
     private fun atributo(m: MatchResult?): String = m?.let { it.groupValues[1].ifEmpty { it.groupValues[2] } } ?: ""
 
     private fun correr() {
-        val resultados = LinkedHashMap<String, EnlaceEncontrado>()
+        val resultados: MutableMap<String, EnlaceEncontrado> = resultadosVivos
         val vistas = HashSet<String>()
         val cola = ArrayDeque<Pair<String, Int>>()
         val hostInicio = hostDe(cfg.inicio)
@@ -498,9 +492,7 @@ class Rastreador(
                     val d = SystemClock.elapsedRealtime() - ini
                     t0 += d
                     msPausa += d
-                    atenderInstantanea(resultados)
                 }
-                atenderInstantanea(resultados)
                 val parada = motivoParada
                 if (parada != null) { motivo = parada; break }
                 if (paginas >= cfg.maxPaginas) { motivo = "tope de páginas"; break }
@@ -533,15 +525,8 @@ class Rastreador(
         } catch (e: Exception) {
             motivo = "error"
         }
-        val res = ResultadoRastreo(ArrayList(resultados.values), paginas, motivo, cfg.inicio, tituloInicio)
+        val res = ResultadoRastreo(instantanea(), paginas, motivo, cfg.inicio, tituloInicio)
         principal.post { alTerminar(res) }
-    }
-
-    private fun atenderInstantanea(resultados: Map<String, EnlaceEncontrado>) {
-        val f = pedidaInstantanea ?: return
-        pedidaInstantanea = null
-        val copia = ArrayList(resultados.values)
-        principal.post { f(copia) }
     }
 
     private fun anadirResultado(e: EnlaceEncontrado, origen: String, resultados: MutableMap<String, EnlaceEncontrado>) {
