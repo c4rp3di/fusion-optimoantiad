@@ -30,7 +30,14 @@ class ConfigRastreo(
     /** Leer `sitemap.xml` (y los de `robots.txt`) para encontrar páginas que no se enlazan entre sí. */
     val sitemaps: Boolean = false,
     /** Buscar también en imágenes (`srcset`), `video`, `audio`, `source`, feeds y metadatos. */
-    val medios: Boolean = false
+    val medios: Boolean = false,
+    /** Si no es nulo, solo se siguen las páginas cuya dirección encaje (la de partida no cuenta). */
+    val incluir: ReglasRuta? = null,
+    /** Direcciones que se evitan: no se siguen y no se listan. */
+    val excluir: ReglasRuta? = null,
+    /** Tamaño mínimo y máximo en bytes de los archivos con tamaño conocido (0 = sin límite). */
+    val minBytes: Long = 0L,
+    val maxBytes: Long = 0L
 )
 
 class ProgresoRastreo(
@@ -532,6 +539,8 @@ class Rastreador(
     private fun anadirResultado(e: EnlaceEncontrado, origen: String, resultados: MutableMap<String, EnlaceEncontrado>) {
         if (e.tipo != TipoEnlace.PROPIO && (cfg.tiposMascara shr e.tipo.ordinal) and 1 == 0) return
         if (e.tipo != TipoEnlace.MAGNET && bloqueado(e.host)) return
+        if (cfg.excluir?.coincide(e.url) == true) return
+        if (e.tamano >= 0 && ((cfg.minBytes > 0 && e.tamano < cfg.minBytes) || (cfg.maxBytes > 0 && e.tamano > cfg.maxBytes))) return
         val k = Enlaces.clave(e)
         val previo = resultados[k]
         if (previo == null) {
@@ -627,6 +636,8 @@ class Rastreador(
         val url = normalizar(url0)
         val host = hostDe(url)
         if (host.isEmpty() || bloqueado(host) || !dentroDelAlcance(host, hostInicio)) return
+        if (cfg.excluir?.coincide(url) == true) return
+        if (cfg.incluir != null && !cfg.incluir.coincide(url)) return
         if (cfg.prefijoRuta.isNotEmpty() && host == hostInicio) {
             val ruta0 = try { URI(url).path ?: "" } catch (e: Exception) { "" }
             if (!ruta0.startsWith(cfg.prefijoRuta)) return
