@@ -249,3 +249,8 @@ Pestaña «Auditoría» del panel de DevTools; ver README 1.15.0. Pendiente:
 - Solo hay un rastreo pendiente a la vez. Las direcciones vistas se limitan a 80.000 al guardar.
 - Al continuar, el contador de páginas y el reloj empiezan de cero (los enlaces y la cola se conservan).
 - Siguiente: tamaño real por HEAD, paginación inteligente, segundo hilo y duplicados.
+
+## Apuntado en 1.56.0
+- Los tamaños se consultan a mano desde los resultados, no durante el rastreo (sería una petición más por archivo). Las miniaturas no esperan al tamaño.
+- No se ordena todavía por tamaño. Sitios que piden cookies o referer para HEAD pueden quedar sin tamaño.
+- Siguiente: paginación inteligente, segundo hilo y detección de duplicados.
