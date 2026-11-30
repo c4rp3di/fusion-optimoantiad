@@ -956,3 +956,8 @@ Sin compilar ni probar todavía (sobre 1.51.0). Cierra los pendientes de pestañ
 - El subtítulo suma el tamaño de lo visible (o de lo marcado, si hay selección): «1,2 GB (120 de 340 con tamaño)».
 - El menú de cada grupo ofrece **Consultar el tamaño de N archivos de este grupo** (solo ese grupo, no toda la lista).
 - Solo cambia `RastreadorUI.kt`.
+
+## 1.57.1 — Seguridad del rastreador: alcance en los sitemaps y red local
+- Los sitemaps ahora comprueban el alcance del dominio en cada redirección (antes solo al empezar): un sitemap ya no puede llevar la descarga a otro dominio.
+- Nuevo `RedSegura.kt`: el rastreador (páginas, sitemaps y robots.txt), las miniaturas y la consulta de tamaños no piden direcciones de la red local ni del propio móvil (localhost, 127.x, 10.x, 172.16-31.x, 192.168.x, 169.254.x, 100.64/10, IPv6 local y fc00::/7), ni nombres que resuelvan a ellas. Solo se permiten si el sitio de partida es también privado (rastrear un servidor de tu casa).
+- Limitación conocida: se comprueba al resolver el nombre, antes de conectar; el DNS rebinding no queda cerrado del todo.
