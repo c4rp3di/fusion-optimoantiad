@@ -206,11 +206,12 @@ class GestorPestanas(
     private fun detalle(p: Pestana): String {
         val partes = ArrayList<String>()
         val h = host(p)
+        // El altavoz va primero: la línea se recorta por el final y con «fijada» o el grupo delante se perdía.
+        if (p.silenciada) partes.add("🔇 silenciada") else if (p === g.sonando() || p.suena) partes.add("🔊 suena")
         partes.add(if (p.privada) "privada" + (if (h.isNotEmpty()) " · " + h else "") else if (h.isNotEmpty()) h else "sin dirección")
         partes.add(if (p === g.actual()) "activa" else hace(g.usoHace(p)))
         if (p.fijada) partes.add("📌 fijada")
         GruposPestanas.porId(p.grupo)?.let { partes.add(GruposPestanas.marca(it)) }
-        if (p === g.sonando() || p.suena) partes.add(if (p.silenciada) "🔇 silenciada" else "🔊 suena")
         if (p.suspendida) partes.add("💤 dormida")
         return partes.joinToString(" · ")
     }
