@@ -3637,7 +3637,7 @@ class MainActivity : Activity() {
 
     private val proteccionSitio by lazy { ProteccionSitio(ajustes, anfitrionProteccion) }
 
-    private val anfitrionProteccion = object : AnfitrionProteccion {
+    private val anfitrionProteccion = object : AnfitrionProteccionSitio {
         override fun reinstalarAnuncios() = this@MainActivity.reinstalarAnuncios()
         override fun recargarPestanas(condicion: (String) -> Boolean) {
             for (q in pestanas) {
