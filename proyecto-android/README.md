@@ -931,3 +931,9 @@ Sin compilar ni probar todavía (sobre 1.51.0). Cierra los pendientes de pestañ
 
 ## 1.53.2 — «Ver ahora» abre al instante
 - Antes la lista llegaba cuando el hilo de rastreo acababa la página en curso (podía tardar segundos). Ahora los resultados se guardan en un mapa sincronizado y «Ver ahora» hace la copia en el momento, sin esperar.
+
+## 1.54.0 — Rastreador: filtros de ruta y tamaño, y perfiles
+- Nueva pantalla **Filtros y perfiles** (en la configuración del rastreo, `FiltrosRastreo.kt`): **Seguir solo estas rutas** (la página de partida siempre se lee), **Evitar estas rutas** (ni se siguen ni se listan), **tamaño mínimo y máximo**. Las reglas son texto que debe aparecer en la dirección o `/regex/`, separadas por comas.
+- El tamaño solo filtra los enlaces con tamaño conocido (hoy, magnets y poco más); los demás se conservan. Más adelante, con el tamaño real por HEAD, filtrará de verdad.
+- **Perfiles**: guardan tipos, filtro propio, rutas y tamaño con un nombre (cifrados, hasta 30). Tocar uno lo aplica; ⋮ permite aplicar, sustituir por los filtros actuales o borrar.
+- El motor aplica «seguir/evitar» en `seguir` (también a las páginas de los sitemaps) y «evitar»/tamaño en `anadirResultado`.
