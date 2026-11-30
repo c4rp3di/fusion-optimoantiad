@@ -714,7 +714,7 @@ class RastreadorUI(
         // Tamaños: se consultan con HEAD (sin descargar) los enlaces que no lo traen, y se puede filtrar por tamaño.
         fun medirTamanos(sub: List<EnlaceEncontrado>? = null) {
             val objetivo = sub ?: datos
-            val m = medidor ?: MedidorTamanos(WebSettings.getDefaultUserAgent(act), ajustes.bloquearAnuncios).also { medidor = it }
+            val m = medidor ?: MedidorTamanos(WebSettings.getDefaultUserAgent(act), ajustes.bloquearAnuncios, RedSegura.hostDe(fuenteUrl)).also { medidor = it }
             val hallados = HashMap<String, Long>()
             fun aplicar() {
                 if (hallados.isEmpty()) return
@@ -946,7 +946,7 @@ class RastreadorUI(
 
         // Rejilla de miniaturas (solo imágenes): se descargan al pintarla, de 30 en 30.
         fun rejilla(items: List<EnlaceEncontrado>, lim: Int, mas: () -> Unit) {
-            val mi = miniaturas ?: MiniaturasEnlaces(act, paleta, ajustes.bloquearAnuncios, WebSettings.getDefaultUserAgent(act)).also { miniaturas = it }
+            val mi = miniaturas ?: MiniaturasEnlaces(act, paleta, ajustes.bloquearAnuncios, WebSettings.getDefaultUserAgent(act), RedSegura.hostDe(fuenteUrl)).also { miniaturas = it }
             val mostradas = items.take(lim)
             var i = 0
             while (i < mostradas.size) {
