@@ -905,8 +905,8 @@ class MainActivity : Activity() {
             { t -> toast(t) }, { t -> copiar(t) }, { reinstalarDev() },
             { modo, a, b -> reglaDevTools(modo, a, b) },
             { actual?.let { abrirModoLectura(it) } },
-            { actual?.let { if (!it.privada) alternarPausaBloqueo(it) } },
-            { val q = actual; q != null && !q.privada && ajustes.bloquearAnuncios && !bloqueoPausadoEnPagina(q.url) },
+            { actual?.let { if (!it.privada) proteccionSitio.alternar(it.url) } },
+            { val q = actual; q != null && !q.privada && ajustes.bloquearAnuncios && !proteccionSitio.pausadoEn(q.url) },
             { dominio, todos -> permitirDominioDevTools(dominio, todos) }
         )
         principal.addView(herramientas.vista, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 5f))
@@ -1120,7 +1120,7 @@ class MainActivity : Activity() {
     private fun estadoEscudo(p: Pestana): EstadoEscudo {
         if (p.inicio || p.appWeb || p.sinConexion || p.archivoLocal || !p.url.startsWith("http")) return EstadoEscudo.NO_APLICA
         if (!ajustes.bloquearAnuncios) return EstadoEscudo.APAGADO
-        if (bloqueoPausadoEnPagina(p.url)) return EstadoEscudo.PAUSADO
+        if (proteccionSitio.pausadoEn(p.url)) return EstadoEscudo.PAUSADO
         return EstadoEscudo.ACTIVO
     }
 
@@ -1194,7 +1194,7 @@ class MainActivity : Activity() {
         }
 
         override fun alternarPausa(p: Pestana) {
-            alternarPausaBloqueo(p)
+            proteccionSitio.alternar(p.url)
             actualizarEscudo(p)
         }
 
@@ -1241,7 +1241,7 @@ class MainActivity : Activity() {
                 Destino.TECNICAS -> elegirTecnicasAnuncios()
                 Destino.REGLAS -> mostrarReglasUsuario()
                 Destino.DOMINIOS -> mostrarDominiosPropios()
-                Destino.PAUSADOS -> mostrarSitiosPausados()
+                Destino.PAUSADOS -> proteccionSitio.mostrarPausados()
                 Destino.POR_SITIO -> abrirPrivacidad(CentroPrivacidad.SITIOS, "", CentroPrivacidad.F_AJUSTES)
                 Destino.EMERGENTES_MODO -> elegirModoEmergentes()
                 Destino.EMERGENTES_SITIOS -> editarSitiosEmergentes()
@@ -3633,46 +3633,21 @@ class MainActivity : Activity() {
         return "Guardado en $sitio. Se aplicará en tus visitas (Reglas de este sitio)"
     }
 
-    // ---------------------------------------------------------------- bloqueo de anuncios pausado por sitio
+    // ---------------------------------------------------------------- protección por sitio (ProteccionSitio.kt)
 
-    /** ¿Está pausado el bloqueo en el sitio de [url] (la página, no el recurso que pide)? */
-    private fun bloqueoPausadoEnPagina(url: String): Boolean {
-        if (url.isEmpty()) return false
-        val host = try { Uri.parse(url).host } catch (e: Exception) { null } ?: return false
-        return ajustes.bloqueoPausadoEn(host)
-    }
+    private val proteccionSitio by lazy { ProteccionSitio(ajustes, anfitrionProteccion) }
 
-    /** Menú ⋮ › «Bloqueo de anuncios en este sitio»: pausa o reanuda el bloqueo solo en ese dominio y recarga. */
-    private fun alternarPausaBloqueo(p: Pestana) {
-        val host = (try { Uri.parse(p.url).host } catch (e: Exception) { null } ?: "").lowercase().removePrefix("www.")
-        if (host.isEmpty()) return
-        val pausar = !ajustes.bloqueoPausadoEn(host)
-        ajustes.pausarBloqueoEn(host, pausar)
-        reinstalarAnuncios()
-        for (q in pestanas) {
-            val w = q.web ?: continue
-            if (bloqueoPausadoEnPagina(q.url) == pausar && q.url.isNotEmpty()) w.reload()
+    private val anfitrionProteccion = object : AnfitrionProteccion {
+        override fun reinstalarAnuncios() = this@MainActivity.reinstalarAnuncios()
+        override fun recargarPestanas(condicion: (String) -> Boolean) {
+            for (q in pestanas) {
+                val w = q.web ?: continue
+                if (condicion(q.url)) w.reload()
+            }
         }
-        toast(if (pausar) "Bloqueo pausado en $host. Recargando…" else "Bloqueo reanudado en $host. Recargando…")
-    }
-
-    private fun mostrarSitiosPausados() {
-        val sitios = ajustes.sitiosPausados()
-        if (sitios.isEmpty()) {
-            toast("No hay sitios con el bloqueo pausado")
-            abrirCentro()
-            return
-        }
-        val items = ArrayList<Pair<String, () -> Unit>>()
-        for (sitio in sitios) {
-            items.add(Pair<String, () -> Unit>("Reanudar el bloqueo en $sitio", {
-                ajustes.pausarBloqueoEn(sitio, false)
-                reinstalarAnuncios()
-                toast("Bloqueo reanudado en $sitio. Recarga sus pestañas")
-                mostrarSitiosPausados()
-            }))
-        }
-        opciones("Bloqueo pausado en estos sitios", items)
+        override fun avisar(texto: String) = toast(texto)
+        override fun opciones(titulo: String, items: List<Pair<String, () -> Unit>>) = this@MainActivity.opciones(titulo, items)
+        override fun abrirCentro() = this@MainActivity.abrirCentro()
     }
 
     // ---------------------------------------------------------------- capas que tapan la página (muros anti-bloqueador, modales)
@@ -4452,7 +4427,7 @@ class MainActivity : Activity() {
                     }
                 }
             }
-            if (request != null && ajustes.bloquearAnuncios && !request.isForMainFrame && !bloqueoPausadoEnPagina(p.url)) {
+            if (request != null && ajustes.bloquearAnuncios && !request.isForMainFrame && !proteccionSitio.pausadoEn(p.url)) {
                 var categoria = EstadisticasBloqueo.ANUNCIO
                 val paginaHost = hostDePagina(p.url)
                 val respuesta = anuncios.interceptar(request, paginaHost) { c -> categoria = c }
