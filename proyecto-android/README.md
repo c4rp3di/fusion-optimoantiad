@@ -944,3 +944,9 @@ Sin compilar ni probar todavía (sobre 1.51.0). Cierra los pendientes de pestañ
 - En la configuración del rastreo aparece **Rastreo sin terminar** (sitio, páginas, cola, enlaces, hace cuánto) con **Continuar** y **Descartar**. Continuar usa los mismos ajustes con que empezó y topes nuevos (páginas y tiempo desde cero), sin volver a leer los sitemaps.
 - Empezar un rastreo nuevo sustituye al pendiente. «Borrar historial» (y el borrado al salir) también lo borra.
 - La página que se estaba bajando al interrumpir se pierde (ya no está en la cola).
+
+## 1.56.0 — Rastreador: tamaño real de los archivos (HEAD)
+- Nuevo `MedidorTamanos.kt`. En los resultados, **Más › Consultar el tamaño de N archivos** pregunta al servidor el tamaño real de los enlaces que no lo traen (vídeo, audio, comprimidos, documentos, imágenes, torrents, listas, otros archivos y filtro propio) con una petición HEAD, o un GET de 1 byte (`Range`) si el servidor no admite HEAD. No descarga nada.
+- Dos peticiones a la vez con una pausa corta, respetando el bloqueador, sin cookies y siguiendo hasta 3 redirecciones. Se ignoran las respuestas `text/html` (no son archivos). Se puede parar desde el mismo menú; el progreso sale en el subtítulo y los tamaños aparecen en cada fila a medida que llegan.
+- **Más › Filtrar por tamaño…** (al menos 1/10/100 MB, menos de 1/10 MB). Los resultados parten del tamaño mínimo/máximo de «Filtros y perfiles»; los enlaces sin tamaño conocido se conservan siempre.
+- Los tamaños consultados se guardan al guardar la lista y salen en la exportación CSV.
