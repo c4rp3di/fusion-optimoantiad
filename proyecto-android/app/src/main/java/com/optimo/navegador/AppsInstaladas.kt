@@ -29,16 +29,20 @@ class AppInstalada(
     var modo: Int,
     val manifiestoCreado: Boolean,
     var colorIcono: Int,
-    var letra: String
+    var letra: String,
+    /** Paquete local (1.64.0): sus archivos viven en el móvil y se sirven en una dirección falsa propia. */
+    val local: Boolean = false
 ) {
     /** Nombre del perfil de WebView donde viven los datos de esta aplicación. */
     val perfil: String get() = "optimo_app_$id"
 
-    val host: String get() = Omnibox.hostDe(inicio)
+    val host: String get() = if (local) "archivo local" else Omnibox.hostDe(inicio)
+
+    val hostLocal: String get() = "app-$id" + AppLocal.SUFIJO
 
     fun aJson(): JSONObject = JSONObject()
         .put("id", id).put("n", nombre).put("i", inicio).put("a", ambito).put("t", colorTema).put("m", modo)
-        .put("c", manifiestoCreado).put("ci", colorIcono).put("l", letra)
+        .put("c", manifiestoCreado).put("ci", colorIcono).put("l", letra).put("loc", local)
 
     companion object {
         fun deJson(o: JSONObject): AppInstalada? {
@@ -49,7 +53,7 @@ class AppInstalada(
             return AppInstalada(
                 id, o.optString("n", "Aplicación").take(60), inicio, o.optString("a", inicio),
                 o.optInt("t", 0), o.optInt("m", 0).coerceIn(0, 1), o.optBoolean("c", false),
-                o.optInt("ci", Color.parseColor("#3949AB")), o.optString("l", "?").take(2)
+                o.optInt("ci", Color.parseColor("#3949AB")), o.optString("l", "?").take(2), o.optBoolean("loc", false)
             )
         }
     }
@@ -77,6 +81,7 @@ object AppsInstaladas {
         if (app == null) app = c.applicationContext
         if (cargado) return
         cargado = true
+        PaquetesLocales.limpiarTemporales(c)
         try {
             val a = JSONArray(prefs().getString("lista", "[]"))
             for (i in 0 until a.length()) AppInstalada.deJson(a.getJSONObject(i))?.let { lista.add(it) }
