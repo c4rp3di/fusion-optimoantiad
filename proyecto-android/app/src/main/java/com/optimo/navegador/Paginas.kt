@@ -62,8 +62,18 @@ object Paginas {
         val maxAccesos: Int,
         val cuadrados: Boolean,
         val enlacePersonalizar: Boolean,
-        val escudo: Boolean = true
+        val escudo: Boolean = true,
+        /** Aplicaciones instaladas que se muestran, y si van en sección aparte (true) o mezcladas con los accesos (false). */
+        val apps: List<AppInicio> = emptyList(),
+        val appsAparte: Boolean = true
     )
+
+    /** Una aplicación instalada en la pantalla de inicio: [icono] es una imagen data: ya lista. */
+    class AppInicio(val id: String, val nombre: String, val icono: String)
+
+    private fun fichaApp(a: AppInicio): String =
+        "<a class=\"a\" href=\"optimo://app/" + esc(a.id) + "\"><span class=\"i\" style=\"background:url(" + esc(a.icono) +
+            ") center/cover\"></span><span class=\"t\">" + esc(a.nombre) + "</span></a>"
 
     /** Tema de colores de la página de inicio. [colores] es null en «Automático» (sigue al sistema) y «Personalizado». */
     class TemaInicio(val id: String, val nombre: String, val colores: Colores?)
@@ -120,10 +130,16 @@ object Paginas {
             sb.append("\" placeholder=\"Buscar con ").append(esc(motor.nombre))
             sb.append("\" autocomplete=\"off\"></form>")
         }
-        if (cfg.accesos) {
+        if (cfg.apps.isNotEmpty() && cfg.appsAparte) {
+            sb.append("<p style=\"margin:22px 0 0;font-size:12px;letter-spacing:.08em;opacity:.7\">APLICACIONES</p><div class=\"g\">")
+            for (a in cfg.apps) sb.append(fichaApp(a))
+            sb.append("</div>")
+        }
+        if (cfg.accesos || (cfg.apps.isNotEmpty() && !cfg.appsAparte)) {
             sb.append("<div class=\"g\">")
+            if (!cfg.appsAparte) for (a in cfg.apps) sb.append(fichaApp(a))
             var n = 0
-            for ((titulo, url) in atajos) {
+            if (cfg.accesos) for ((titulo, url) in atajos) {
                 if (n >= cfg.maxAccesos) break
                 // Solo direcciones web y marcadores de archivos locales (optimo://local/…, los abre MainActivity).
                 if (!(url.startsWith("http://") || url.startsWith("https://") || url.startsWith("optimo://local/"))) continue
