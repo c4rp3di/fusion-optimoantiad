@@ -110,14 +110,6 @@ class MainActivity : Activity() {
             "(function(){var v=window.__optAlm;try{delete window.__optAlm}catch(e){}return v||null})()"
 
         /** Instantánea del DOM ya renderizado (para guardar la página); null si supera el máximo. */
-        /** Ancho de maquetación (px) que se fuerza en la versión de escritorio, como hace Chrome con «Sitio para ordenador». */
-        private const val ANCHO_ESCRITORIO = 1280
-
-        private const val JS_VISTA_ESCRITORIO =
-            "(function(){var m=document.querySelectorAll('meta[name=\"viewport\"]');" +
-                "if(!m.length){var x=document.createElement('meta');x.name='viewport';(document.head||document.documentElement).appendChild(x);m=[x];}" +
-                "for(var i=0;i<m.length;i++)m[i].setAttribute('content','width=" + ANCHO_ESCRITORIO + "');})()"
-
         private const val JS_DOM_INSTANTANEA =
             "(function(){try{var h='<!doctype html>'+document.documentElement.outerHTML;return h.length>3000000?null:h}catch(e){return null}})()"
 
@@ -1511,7 +1503,7 @@ class MainActivity : Activity() {
         }
         if (p.escritorio == true) s.userAgentString = uaEscritorio
         aplicarFondo(w)
-        w.setWebViewClient(ClienteWeb(p))
+        w.setWebViewClient(ClienteWebPagina(p, ajustes, anfitrionWeb))
         w.setWebChromeClient(ClienteChromeWeb(p, ajustes, anfitrionChrome))
         w.setDownloadListener { url, ua, disposicion, mime, longitud ->
             if (url.startsWith("blob:")) {
@@ -2563,6 +2555,62 @@ class MainActivity : Activity() {
     private fun mostrarAjustesMedia() = abrirMultimedia(PanelMultimedia.MEDIA)
     private fun mostrarSegundoPlano() = abrirMultimedia(PanelMultimedia.SEGUNDO_PLANO)
     private fun mostrarAjustesLectura() = abrirMultimedia(PanelMultimedia.LECTURA)
+
+    private val anfitrionWeb = object : AnfitrionWeb {
+        override fun paleta(): Paleta = paleta
+        override fun uaEscritorio(): String = uaEscritorio
+        override fun controlMedios(): ControlMedios = this@MainActivity.controlMedios
+        override fun anuncios(): MotorAnuncios = this@MainActivity.anuncios
+        override fun httpPermitido(): MutableSet<String> = this@MainActivity.httpPermitido
+        override fun esActual(p: Pestana): Boolean = p === actual
+
+        override fun nuevaPestana(url: String) {
+            this@MainActivity.nuevaPestana(url)
+        }
+
+        override fun cargarUrl(p: Pestana, w: WebView, url: String, esEnlace: Boolean) = this@MainActivity.cargarUrl(p, w, url, esEnlace)
+        override fun vigilarEmergente(p: Pestana, uri: Uri): Boolean = this@MainActivity.vigilarEmergente(p, uri)
+        override fun bloquearNavegacionAutomatica(p: Pestana, uri: Uri, request: WebResourceRequest): Boolean =
+            this@MainActivity.bloquearNavegacionAutomatica(p, uri, request)
+
+        override fun prepararNavegacion(p: Pestana, w: WebView, host: String) = this@MainActivity.prepararNavegacion(p, w, host)
+        override fun preguntarHttp(p: Pestana, w: WebView, url: String, motivo: String?, esEnlace: Boolean) =
+            this@MainActivity.preguntarHttp(p, w, url, motivo, esEnlace)
+
+        override fun abrirAspecto(pagina: String) = this@MainActivity.abrirAspecto(pagina)
+        override fun abrirCentro() = this@MainActivity.abrirCentro()
+        override fun abrirMarcadorLocal(url: String) = this@MainActivity.abrirMarcadorLocal(url)
+        override fun bloqueoPausadoEn(url: String): Boolean = proteccionSitio.pausadoEn(url)
+        override fun hostDePagina(url: String): String = this@MainActivity.hostDePagina(url)
+        override fun solicitarRefrescoEscudo(p: Pestana) = this@MainActivity.solicitarRefrescoEscudo(p)
+        override fun fijarUrl(p: Pestana, url: String?) = this@MainActivity.fijarUrl(p, url)
+        override fun actualizarUi() = this@MainActivity.actualizarUi()
+        override fun activar(p: Pestana) = this@MainActivity.activar(p)
+        override fun quitarVista(v: WebView) = contenedor.removeView(v)
+        override fun nuevoDialogo(): DialogoHoja = this@MainActivity.nuevoDialogo()
+
+        override fun detenerLecturaDe(p: Pestana) {
+            if (pestanaVoz === p) {
+                lector.parar()
+                pestanaVoz = null
+            }
+        }
+
+        override fun agenteAlEmpezar(w: WebView) = agenteDev.alEmpezar(w)
+        override fun silenciadorAlEmpezar(w: WebView, silenciada: Boolean) = silenciador.alEmpezar(w, silenciada)
+
+        override fun devAlNavegar(p: Pestana) {
+            if (p === actual && ::herramientas.isInitialized) herramientas.alNavegar()
+        }
+
+        override fun devAlCargada(p: Pestana) {
+            if (p === actual && ::herramientas.isInitialized) herramientas.alCargada()
+        }
+
+        override fun agregarHistorial(titulo: String, url: String) {
+            historial.agregar(Entrada(titulo, url, System.currentTimeMillis()))
+        }
+    }
 
     private val anfitrionChrome = object : AnfitrionChrome {
         override fun mensajeLectura(p: Pestana, texto: String) = alMensajeLectura(p, texto)
@@ -4444,286 +4492,4 @@ class MainActivity : Activity() {
         if (vistaCompleta == null) ajustarBarrasSistema(false)
     }
 
-    // ---------------------------------------------------------------- clientes del WebView
-
-    private inner class ClienteWeb(private val p: Pestana) : WebViewClient() {
-
-        override fun shouldOverrideUrlLoading(view: WebView?, request: WebResourceRequest?): Boolean {
-            if (view == null || request == null) return false
-            val uri = request.url
-            val esquema = uri.scheme?.lowercase() ?: return false
-            if (esquema == "http" || esquema == "https") {
-                if (p.sinConexion) {
-                    // Visor sin red: un enlace tocado se abre de verdad en una pestaña normal.
-                    if (request.isForMainFrame && request.hasGesture()) nuevaPestana(uri.toString())
-                    return true
-                }
-                // Enlace tocado a un vídeo/audio/torrent: según Ajustes se abre aquí, se pregunta o va a otra app.
-                if (request.isForMainFrame && request.hasGesture() && ajustes.modoMedio != 1) {
-                    val u = uri.toString()
-                    // Mega: se pregunta salvo que ya estés navegando por Mega (ahí los enlaces son de su propia web).
-                    if (ReproductorExterno.esMedio(u, null) || (ReproductorExterno.esMega(u) && !ReproductorExterno.esHostMega(p.url))) {
-                        // loadUrl no vuelve a pasar por aquí, así que «abrir en el navegador» no pregunta dos veces.
-                        controlMedios.gestionar(u, null, p, view.settings.userAgentString, null, "Abrir en el navegador") {
-                            view.post { cargarUrl(p, view, u, true) }
-                        }
-                        return true
-                    }
-                }
-                if (request.isForMainFrame) {
-                    if (p.esEmergente && !p.libre) {
-                        if (vigilarEmergente(p, uri)) return true
-                    } else if (!p.esEmergente && bloquearNavegacionAutomatica(p, uri, request)) {
-                        return true
-                    }
-                }
-                val host = (uri.host ?: "").lowercase()
-                if (request.isForMainFrame) prepararNavegacion(p, view, host)
-                if (esquema == "http" && request.isForMainFrame &&
-                    !httpPermitido.contains(host) && !Omnibox.esLocal(host)
-                ) {
-                    cargarUrl(p, view, uri.toString(), true)
-                    return true
-                }
-                return false
-            }
-            if (esquema == "optimo") {
-                if (uri.toString() == Paginas.URL_PERSONALIZAR) abrirAspecto(PanelAspecto.INICIO)
-                else if (uri.toString() == Paginas.URL_PROTECCION) abrirCentro()
-                else if (p.inicio && uri.host == "local" && request.hasGesture()) abrirMarcadorLocal(uri.toString())
-                return true
-            }
-            if (esquema == "about" || esquema == "blob" || esquema == "data" || esquema == "javascript") return false
-            if (esquema == "file" || esquema == "content") return true
-            if (esquema == "magnet") {
-                if (request.hasGesture()) controlMedios.gestionar(uri.toString(), null, p, null, null, null, null)
-                return true
-            }
-            if (request.hasGesture()) controlMedios.abrirExterno(uri.toString())
-            return true
-        }
-
-        override fun shouldInterceptRequest(view: WebView?, request: WebResourceRequest?): WebResourceResponse? {
-            // Aplicación web local: el archivo se sirve solo a la pestaña que lo abrió y solo para su propio origen.
-            if (request != null && p.appWeb && request.url.host == p.appHost) return AppLocal.respuesta(request.url)
-            if (request != null && request.isForMainFrame && p.esEmergente && !p.libre && vigilarEmergente(p, request.url)) {
-                // Emergente de anuncios: no llega a salir la petición.
-                return WebResourceResponse("text/plain", "utf-8", java.io.ByteArrayInputStream(ByteArray(0)))
-            }
-            if (request != null) {
-                val u = request.url.toString()
-                if (ReproductorExterno.esMedio(u, null) && !ReproductorExterno.esMagnet(u) && ReproductorExterno.esDetectable(u)) {
-                    // Un manifiesto (m3u8/mpd) manda sobre un mp4 suelto (suelen ser anuncios o miniaturas).
-                    val previo = p.medioDetectado
-                    if (previo == null || !ReproductorExterno.esManifiesto(previo) || ReproductorExterno.esManifiesto(u)) {
-                        p.medioDetectado = u
-                    }
-                }
-            }
-            if (request != null && ajustes.bloquearAnuncios && !request.isForMainFrame && !proteccionSitio.pausadoEn(p.url)) {
-                var categoria = EstadisticasBloqueo.ANUNCIO
-                val paginaHost = hostDePagina(p.url)
-                val respuesta = anuncios.interceptar(request, paginaHost) { c -> categoria = c }
-                if (respuesta != null) {
-                    p.bloqueados.incrementAndGet()
-                    p.dev.bloqueo(request.url.toString(), request.method ?: "GET")
-                    if (!p.privada) EstadisticasBloqueo.registrar(categoria, ReglasUsuario.clave(paginaHost), request.url.host)
-                    solicitarRefrescoEscudo(p)
-                    return respuesta
-                }
-            }
-            return null
-        }
-
-        override fun onPageStarted(view: WebView?, url: String?, favicon: Bitmap?) {
-            super.onPageStarted(view, url, favicon)
-            if (p.lectura) {
-                p.lectura = false
-                if (pestanaVoz === p) {
-                    lector.parar()
-                    pestanaVoz = null
-                }
-            }
-            if (view != null && !p.appWeb) anuncios.alEmpezar(view, url)
-            if (view != null) agenteDev.alEmpezar(view)
-            if (view != null) silenciador.alEmpezar(view, p.silenciada)
-            p.dev.limpiar()
-            if (p === actual && ::herramientas.isInitialized) herramientas.alNavegar()
-            p.progreso = 0
-            p.bloqueados.set(0)
-            p.emergentesBloqueados.set(0)
-            p.medioDetectado = null
-            fijarUrl(p, url)
-            if (view != null && !p.inicio) view.setBackgroundColor(paleta.fondo)
-            if (p === actual) actualizarUi()
-        }
-
-        /** En escritorio se fuerza el ancho de maquetación en cuanto la página se ve (el WebView, a diferencia de Chrome, respeta el `viewport` de la web). */
-        override fun onPageCommitVisible(view: WebView?, url: String?) {
-            super.onPageCommitVisible(view, url)
-            if (view != null && !p.lectura && url != null && url.startsWith("http") && view.settings.userAgentString == uaEscritorio) {
-                view.evaluateJavascript(JS_VISTA_ESCRITORIO, null)
-            }
-        }
-
-        override fun onPageFinished(view: WebView?, url: String?) {
-            super.onPageFinished(view, url)
-            p.progreso = 100
-            if (p === actual && ::herramientas.isInitialized) herramientas.alCargada()
-            p.mejoradoDesde = null
-            fijarUrl(p, url)
-            val titulo = view?.title ?: ""
-            if (titulo.isNotEmpty() && !p.inicio) p.titulo = titulo
-            if (ajustes.guardarHistorial && !p.privada && !p.inicio && !p.appWeb && url != null && titulo != Paginas.TITULO_ERROR &&
-                (url.startsWith("http://") || url.startsWith("https://"))
-            ) {
-                historial.agregar(Entrada(if (titulo.isNotEmpty()) titulo else url, url, System.currentTimeMillis()))
-            }
-            if (p === actual) actualizarUi()
-        }
-
-        override fun doUpdateVisitedHistory(view: WebView?, url: String?, isReload: Boolean) {
-            super.doUpdateVisitedHistory(view, url, isReload)
-            fijarUrl(p, url)
-            if (p === actual) actualizarUi()
-        }
-
-        override fun onReceivedHttpError(view: WebView?, request: WebResourceRequest?, errorResponse: WebResourceResponse?) {
-            super.onReceivedHttpError(view, request, errorResponse)
-            if (request != null && errorResponse != null) {
-                p.dev.errorHttp(request.url.toString(), request.method ?: "GET", errorResponse.statusCode, errorResponse.reasonPhrase ?: "")
-            }
-        }
-
-        override fun onReceivedError(view: WebView?, request: WebResourceRequest?, error: WebResourceError?) {
-            super.onReceivedError(view, request, error)
-            if (request != null && !request.isForMainFrame) {
-                p.dev.errorHttp(request.url.toString(), request.method ?: "GET", 0, error?.description?.toString() ?: "Error de red")
-            }
-            if (view == null || request == null || !request.isForMainFrame) return
-            val fallida = request.url.toString()
-            val descripcion = error?.description?.toString() ?: "Error de red"
-            if (descripcion.contains("ERR_ABORTED")) return
-            val original = p.mejoradoDesde
-            if (original != null && fallida.startsWith("https://") &&
-                Omnibox.hostDe(original).equals(request.url.host ?: "", ignoreCase = true) &&
-                !descripcion.contains("ERR_CERT") && !descripcion.contains("ERR_SSL")
-            ) {
-                // El sitio no responde por https: se ofrece http, pero solo si la persona lo confirma.
-                p.mejoradoDesde = null
-                preguntarHttp(p, view, original, descripcion, false)
-                return
-            }
-            view.loadDataWithBaseURL(
-                fallida,
-                Paginas.error(paleta.colores, fallida, descripcion),
-                "text/html",
-                "utf-8",
-                fallida
-            )
-        }
-
-        override fun onReceivedSslError(view: WebView?, handler: SslErrorHandler?, error: SslError?) {
-            if (handler == null) return
-            val urlError = error?.url ?: ""
-            val host = Omnibox.hostDe(urlError).lowercase()
-            val esPrincipal = host.isNotEmpty() && host == Omnibox.hostDe(p.url).lowercase()
-            val motivos = if (error != null) Certificados.motivos(error) else Certificados.OTRO
-            val motivo = Certificados.frase(motivos)
-            // Un fallo de certificado jamás debe acabar degradado a http.
-            if (esPrincipal) p.mejoradoDesde = null
-
-            // Internet: nunca se continúa con un certificado inválido (sin excepción ni botón para saltarlo).
-            if (!Omnibox.esLocal(host)) {
-                handler.cancel()
-                if (esPrincipal && view != null) {
-                    view.post {
-                        view.loadDataWithBaseURL(
-                            urlError,
-                            Paginas.error(paleta.colores, urlError, motivo + " La conexión se ha bloqueado por seguridad."),
-                            "text/html",
-                            "utf-8",
-                            urlError
-                        )
-                    }
-                }
-                return
-            }
-
-            // Red local (router, NAS...): solo la página principal y tras confirmar. La autorización queda atada al sitio, a la huella
-            // SHA-256 del certificado exacto y a los motivos del fallo: otro certificado, o un fallo nuevo, vuelven a preguntar.
-            val sitio = ExcepcionesSsl.clave(urlError)
-            val huella = Certificados.huella(error?.certificate)
-            if (huella != null && ExcepcionesSsl.permite(sitio, huella, motivos, p.privada)) {
-                handler.proceed()
-                return
-            }
-            if (!esPrincipal) {
-                handler.cancel()
-                return
-            }
-            if (huella == null) {
-                // Sin huella no se puede atar la autorización a un certificado concreto: no se ofrece continuar.
-                handler.cancel()
-                if (view != null) {
-                    view.post {
-                        view.loadDataWithBaseURL(
-                            urlError,
-                            Paginas.error(paleta.colores, urlError, motivo + " No se ha podido identificar el certificado, así que no se puede autorizar."),
-                            "text/html",
-                            "utf-8",
-                            urlError
-                        )
-                    }
-                }
-                return
-            }
-            val cambiado = ExcepcionesSsl.hayOtraHuella(sitio, huella, p.privada)
-            val ahora = System.currentTimeMillis()
-            val duracion = Certificados.duracionRecordar(motivos)
-            val sb = StringBuilder()
-            if (cambiado) {
-                sb.append("⚠ El certificado de este equipo es distinto del que autorizaste antes. Puede ser otro dispositivo haciéndose pasar por él.\n\n")
-            }
-            sb.append(sitio.substringBeforeLast(':')).append("\n\n")
-            sb.append(Certificados.explicacion(motivos)).append("\n\n")
-            sb.append("Huella SHA-256:\n").append(huella).append("\n\n")
-            sb.append("Es un equipo de tu red local. Continúa solo si reconoces esta huella.")
-            val dialogo = nuevoDialogo()
-                .setTitle("Certificado no válido")
-                .setMessage(sb.toString())
-                .setPositiveButton("Volver") { _, _ -> handler.cancel() }
-                .setNegativeButton("Solo esta sesión") { _, _ ->
-                    ExcepcionesSsl.anadir(ExcepcionSsl(sitio, huella, motivos, ahora, 0L, p.privada))
-                    handler.proceed()
-                }
-                .setOnCancelListener { handler.cancel() }
-            if (!p.privada) {
-                dialogo.setNeutralButton("Recordar " + Certificados.etiquetaDuracion(duracion)) { _, _ ->
-                    ExcepcionesSsl.anadir(ExcepcionSsl(sitio, huella, motivos, ahora, ahora + duracion, false))
-                    handler.proceed()
-                }
-            }
-            dialogo.show()
-        }
-
-        override fun onRenderProcessGone(view: WebView?, detail: RenderProcessGoneDetail?): Boolean {
-            // El proceso de render murio: se destruye el WebView y se recrea al reactivar la pestaña.
-            if (view == null || view !== p.web) return true
-            val url = p.url
-            contenedor.removeView(view)
-            view.destroy()
-            p.web = null
-            p.cargada = false
-            p.pendiente = if (url.isEmpty()) null else url
-            p.inicio = url.isEmpty()
-            p.progreso = 100
-            Handler(Looper.getMainLooper()).post {
-                if (p === actual) activar(p)
-            }
-            return true
-        }
-    }
-
 }
-
