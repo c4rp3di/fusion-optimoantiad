@@ -988,3 +988,8 @@ Sin compilar ni probar todavía (sobre 1.51.0). Cierra los pendientes de pestañ
 
 ## 1.60.0 — «Confirmar antes de descargar» muestra el tamaño
 - El diálogo de confirmar descarga añade el tamaño del archivo a la línea «De sitio · tipo · 12,3 MB». Sale gratis: el WebView ya entrega la longitud al empezar la descarga, así que no hace falta ninguna petición HEAD. Si el servidor no la da, no se muestra nada.
+
+## 1.61.0 — `ClienteChrome` fuera de MainActivity
+
+- **`ClienteChromeWeb.kt`**: el cliente de Chrome de cada página (consola, progreso y título, ventanas emergentes con sus límites y modos de bloqueo, selector de archivos, permisos de cámara, micrófono y ubicación —preguntando o recordando— y vídeo a pantalla completa) sale de `MainActivity` (–147 líneas, de 4.876 a 4.729). El código es el original; sus dependencias con la actividad pasan por la interfaz `AnfitrionChrome` (17 métodos), que implementa `MainActivity` con el estado de pantalla completa, el selector de archivos y los permisos pendientes, que siguen en la actividad porque los recoge `onActivityResult` y `onRequestPermissionsResult`.
+- El Kotlin, sin compilar ni probar en el móvil. Por probar: una página con vídeo a pantalla completa (entrar y salir), subir un archivo, el permiso de cámara o micrófono (preguntar, permitir y recordar), la ubicación, una ventana emergente tocada a propósito y otra bloqueada, y cerrar una pestaña desde un `window.close()`.
