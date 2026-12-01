@@ -272,3 +272,7 @@ Pestaña «Auditoría» del panel de DevTools; ver README 1.15.0. Pendiente:
 - El almacenamiento de pausas y técnicas sigue en `Ajustes` (lo leen el motor y varias pantallas); `ProteccionSitio.kt` lleva la lógica y el temporizador. Moverlo del todo exigiría pasar `ProteccionSitio` a esas pantallas.
 - Las pausas con caducidad no se reanudan con la app cerrada (no hay servicio): se comprueban al volver a abrirla. Mientras tanto no hay bloqueo en ese sitio si se visita; el bloqueo se aplica por la hora, no por el reloj de la app abierta.
 - Las técnicas por sitio no se ven en el panel de bloqueo global ni en «Reglas de este sitio»; solo en el Centro de privacidad.
+
+## Apuntado en 1.61.0
+- Queda `ClienteWeb` (~280 líneas, 34 miembros de la actividad: navegación, SSL, errores, descargas, intents externos, escritorio, grupos…). Sacarlo exige una interfaz de unos 35 métodos; hacerlo dividiendo antes por temas (errores y SSL por un lado, navegación y carga por otro).
+- El estado de pantalla completa (`vistaCompleta`, `callbackCompleta`, `pantallaCompleta`) y de permisos pendientes podría vivir en un objeto propio (`PermisosYPantallaCompleta`) en vez de en la actividad.
