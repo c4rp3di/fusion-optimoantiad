@@ -114,6 +114,13 @@ class Pestana(val id: Int, val privada: Boolean) {
     /** Pestaña abierta desde otra app (un enlace o «Compartir»): al agotar su historial, «atrás» la cierra y vuelve a esa app. Se pierde al cambiar de pestaña. */
     var deFuera: Boolean = false
 
+    /** Lo que se sabe de la página como aplicación instalable (ver [Pwa]); null = aún no se ha mirado. [pwaUrl] es la página mirada. */
+    var pwa: InfoPwa? = null
+    var pwaUrl: String = ""
+
+    /** Sitio por el que ya salió el cartel «se puede instalar» en esta pestaña (no se repite mientras sigue en él). */
+    var pwaAvisadoHost: String = ""
+
     /** Visor de una página guardada: sin red, sin JavaScript y con acceso de lectura a su archivo (ver [PaginasGuardadas]). */
     var sinConexion: Boolean = false
 
