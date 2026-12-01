@@ -660,7 +660,8 @@ class Ajustes(contexto: Context) {
         "escritorio_sitios" to "ss", "oscuro_si" to "ss", "oscuro_no" to "ss",
         "emergentes_est" to "ss", "emergentes_rec" to "ss", "cookies3_si" to "ss", "cookies3_no" to "ss",
         "imagenes_si" to "ss", "imagenes_no" to "ss", "no_suspender" to "ss",
-        "conservar_sitios" to "ss", "html_local_modo" to "i", "html_descargas" to "b", "texto_zoom" to "i", "forzar_zoom" to "b", "alto_contraste" to "b", "reducir_anim" to "b", "menu_rapidos" to "s", "descarga_confirmar" to "b", "descarga_wifi" to "b", "descarga_recordar" to "b", "texto_zoom_sitios" to "ss"
+        "conservar_sitios" to "ss", "html_local_modo" to "i", "html_descargas" to "b", "texto_zoom" to "i", "forzar_zoom" to "b", "alto_contraste" to "b", "reducir_anim" to "b", "menu_rapidos" to "s", "descarga_confirmar" to "b", "descarga_wifi" to "b", "descarga_recordar" to "b", "texto_zoom_sitios" to "ss",
+        "pwa_aviso" to "i", "pwa_rechazados" to "ss", "inicio_apps" to "i"
     )
 
     fun exportarJson(): org.json.JSONObject {
@@ -883,6 +884,33 @@ class Ajustes(contexto: Context) {
             sp.edit().putInt("inicio_origen", v).apply()
         }
 
+    /** Aplicaciones instaladas en la pantalla de inicio: 0 aparte (sección propia), 1 junto a los marcadores, 2 no mostrarlas. */
+    var inicioApps: Int
+        get() = sp.getInt("inicio_apps", 0).coerceIn(0, 2)
+        set(v) {
+            sp.edit().putInt("inicio_apps", v.coerceIn(0, 2)).apply()
+        }
+
+    /** Aviso de que una web se puede instalar como aplicación: 0 solo si es PWA (cartel + icono), 1 solo el icono, 2 no avisar nunca. */
+    var pwaAviso: Int
+        get() = sp.getInt("pwa_aviso", 0).coerceIn(0, 2)
+        set(v) {
+            sp.edit().putInt("pwa_aviso", v.coerceIn(0, 2)).apply()
+        }
+
+    /** Sitios a los que se dijo «No volver a preguntar» (se revierte desde Menú › Página o General › Aplicaciones instaladas). */
+    fun pwaRechazado(host: String): Boolean = conjunto("pwa_rechazados").contains(claveSitio(host))
+
+    fun fijarPwaRechazado(host: String, rechazado: Boolean) {
+        val h = claveSitio(host)
+        if (h.isEmpty()) return
+        val s = HashSet(conjunto("pwa_rechazados"))
+        if (rechazado) { if (s.size < 300) s.add(h) } else s.remove(h)
+        sp.edit().putStringSet("pwa_rechazados", s).apply()
+    }
+
+    fun pwaRechazados(): List<String> = conjunto("pwa_rechazados").sorted()
+
     var inicioMaxAccesos: Int
         get() = sp.getInt("inicio_max", 8).coerceIn(4, 12)
         set(v) {
@@ -935,7 +963,7 @@ class Ajustes(contexto: Context) {
             .remove("inicio_tema").remove("inicio_c_fondo").remove("inicio_c_texto").remove("inicio_c_acento")
             .remove("inicio_c_sup").remove("inicio_titulo").remove("inicio_subtitulo").remove("inicio_buscador")
             .remove("inicio_accesos").remove("inicio_origen").remove("inicio_max").remove("inicio_cuadrados")
-            .remove("inicio_enlace").remove("inicio_escudo")
+            .remove("inicio_enlace").remove("inicio_escudo").remove("inicio_apps")
             .apply()
     }
 
