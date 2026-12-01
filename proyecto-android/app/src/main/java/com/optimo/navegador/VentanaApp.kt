@@ -175,6 +175,7 @@ class VentanaApp : Activity() {
         }
 
         override fun shouldInterceptRequest(v: WebView, r: WebResourceRequest): WebResourceResponse? {
+            if (app.local) PaquetesLocales.servir(this@VentanaApp, app, r.url)?.let { return it }
             if (!ajustes.bloquearAnuncios) return null
             return try { motor?.interceptar(r, app.host) } catch (e: Throwable) { null }
         }
@@ -434,10 +435,13 @@ class VentanaApp : Activity() {
         }
         add(boton("⟳", "Recargar") { web.reload() })
         add(boton("⤴", "Compartir") {
+            if (app.local) { Toast.makeText(this, "Esta aplicación es un archivo local: no tiene dirección que compartir", Toast.LENGTH_SHORT).show(); return@boton }
             val u = web.url ?: app.inicio
             startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, u), null))
         })
-        add(boton("↗", "En Optimo") { abrirEnOptimo(web.url ?: app.inicio) })
+        add(boton("↗", "En Optimo") {
+            if (app.local) Toast.makeText(this, "Esta aplicación es un archivo local: solo se abre aquí", Toast.LENGTH_SHORT).show() else abrirEnOptimo(web.url ?: app.inicio)
+        })
         add(boton("ⓘ", "Información") { informacion() })
         val lpf = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
         lpf.topMargin = dp(12)
@@ -457,11 +461,13 @@ class VentanaApp : Activity() {
         val seguro = u.startsWith("https://")
         val h = Hoja(this, paleta, false)
         h.encabezado(app.nombre)
-        h.dato("Dirección", u)
-        h.dato("Conexión", if (seguro) "segura (https)" else "NO segura (http)")
+        if (app.local) h.dato("Origen", "archivos guardados en Optimo") else {
+            h.dato("Dirección", u)
+            h.dato("Conexión", if (seguro) "segura (https)" else "NO segura (http)")
+        }
         h.dato("Ámbito", app.ambito)
         h.dato("Datos", if (PerfilesApps.ok) "aislados (perfil propio)" else "compartidos con Optimo (tu WebView no admite perfiles)")
-        h.dato("Origen", if (app.manifiestoCreado) "manifiesto creado por Optimo" else "manifiesto de la web")
+        h.dato("Manifiesto", if (app.manifiestoCreado) "creado por Optimo" else "el de la propia aplicación")
         h.nota("Se desinstala o se borran sus datos desde Optimo › Menú › General › Aplicaciones instaladas.")
         h.boton("Cerrar") { h.cerrar() }
         h.mostrar()
