@@ -30,6 +30,11 @@ interface AnfitrionWeb {
     fun preguntarHttp(p: Pestana, w: WebView, url: String, motivo: String?, esEnlace: Boolean)
     fun abrirAspecto(pagina: String)
     fun abrirCentro()
+    fun abrirAppInstalada(id: String)
+
+    /** La página terminó de cargar (para mirar si se puede instalar como aplicación). */
+    fun paginaLista(p: Pestana, w: WebView, url: String)
+
     fun abrirMarcadorLocal(url: String)
 
     fun bloqueoPausadoEn(url: String): Boolean
@@ -108,6 +113,7 @@ class ClienteWebPagina(private val p: Pestana, private val ajustes: Ajustes, pri
         if (esquema == "optimo") {
             if (uri.toString() == Paginas.URL_PERSONALIZAR) g.abrirAspecto(PanelAspecto.INICIO)
             else if (uri.toString() == Paginas.URL_PROTECCION) g.abrirCentro()
+            else if (p.inicio && uri.host == "app" && request.hasGesture()) g.abrirAppInstalada(uri.lastPathSegment ?: "")
             else if (p.inicio && uri.host == "local" && request.hasGesture()) g.abrirMarcadorLocal(uri.toString())
             return true
         }
@@ -195,6 +201,7 @@ class ClienteWebPagina(private val p: Pestana, private val ajustes: Ajustes, pri
             g.agregarHistorial(if (titulo.isNotEmpty()) titulo else url, url)
         }
         if (g.esActual(p)) g.actualizarUi()
+        if (view != null && url != null) g.paginaLista(p, view, url)
     }
 
     override fun doUpdateVisitedHistory(view: WebView?, url: String?, isReload: Boolean) {
