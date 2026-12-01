@@ -276,3 +276,8 @@ Pestaña «Auditoría» del panel de DevTools; ver README 1.15.0. Pendiente:
 ## Apuntado en 1.61.0
 - Queda `ClienteWeb` (~280 líneas, 34 miembros de la actividad: navegación, SSL, errores, descargas, intents externos, escritorio, grupos…). Sacarlo exige una interfaz de unos 35 métodos; hacerlo dividiendo antes por temas (errores y SSL por un lado, navegación y carga por otro).
 - El estado de pantalla completa (`vistaCompleta`, `callbackCompleta`, `pantallaCompleta`) y de permisos pendientes podría vivir en un objeto propio (`PermisosYPantallaCompleta`) en vez de en la actividad.
+
+## Apuntado en 1.63.0 (aplicaciones instaladas)
+
+- **Probar:** ver la lista «A probar» del README de la 1.63.0.
+- **Idea:** incluir el registro de aplicaciones en la copia de seguridad (sin datos); que «Borrar todo» pueda incluir los perfiles de las aplicaciones; descargas `blob:` dentro de la ventana; inicio de sesión con ventanas emergentes (`window.opener`) a otro dominio; recordar la última página de cada aplicación; modo oscuro/ajustes de sitio propios dentro de la ventana; aligerar de MainActivity los archivos .html del dispositivo (~250 líneas) y los marcadores de .html (~165).
