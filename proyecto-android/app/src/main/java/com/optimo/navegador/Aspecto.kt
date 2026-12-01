@@ -167,6 +167,7 @@ class PanelAspecto(
         const val ANADIR = "anadir_boton"
         const val MOVER = "mover_boton"
         private val NOMBRES_OSCURO = listOf("auto", "siempre", "nunca")
+        private val NOMBRES_APPS_INICIO = listOf("aparte, en su sección", "junto a los accesos", "no mostrarlas")
         private val NOMBRES_ORIGEN = listOf("marcadores recientes", "lista propia", "predeterminados")
     }
 
@@ -720,6 +721,13 @@ class PanelAspecto(
         hoja.interruptor("Buscador", "Campo para buscar o escribir una dirección", ajustes.inicioBuscador) { v ->
             ajustes.inicioBuscador = v
             cambioInicio()
+        }
+        hoja.seccion("Aplicaciones instaladas")
+        hoja.fila("Mostrarlas en el inicio", "Las webs que instalaste como aplicación", NOMBRES_APPS_INICIO[ajustes.inicioApps.coerceIn(0, 2)]) {
+            Dialogos.elegir(act, paleta, privada, "Aplicaciones en el inicio", NOMBRES_APPS_INICIO, ajustes.inicioApps.coerceIn(0, 2)) { i ->
+                ajustes.inicioApps = i
+                cambioInicio()
+            }
         }
         hoja.seccion("Accesos directos")
         hoja.interruptor("Mostrar accesos", "Marcadores o sitios en la pantalla de inicio", ajustes.inicioAccesos) { v ->
