@@ -281,3 +281,7 @@ Pestaña «Auditoría» del panel de DevTools; ver README 1.15.0. Pendiente:
 
 - **Probar:** ver la lista «A probar» del README de la 1.63.0.
 - **Idea:** incluir el registro de aplicaciones en la copia de seguridad (sin datos); que «Borrar todo» pueda incluir los perfiles de las aplicaciones; descargas `blob:` dentro de la ventana; inicio de sesión con ventanas emergentes (`window.opener`) a otro dominio; recordar la última página de cada aplicación; modo oscuro/ajustes de sitio propios dentro de la ventana; aligerar de MainActivity los archivos .html del dispositivo (~250 líneas) y los marcadores de .html (~165).
+
+## Apuntado en 1.64.0 (aplicaciones locales)
+
+- **Idea:** service workers en las aplicaciones locales (`ServiceWorkerController` con cliente que sirva del paquete); iconos SVG; instalar un `.html` directamente desde el aviso al abrirlo con Optimo y desde Guardados › Aplicaciones; recarga en caliente al reemplazar.
