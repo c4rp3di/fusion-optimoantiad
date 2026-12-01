@@ -205,6 +205,7 @@ class MainActivity : Activity() {
     private val escudoPendiente = java.util.concurrent.atomic.AtomicBoolean(false)
     private lateinit var barraSuperior: LinearLayout
     private lateinit var borrarTexto: TextView
+    private lateinit var avisoPwa: AvisoPwa
     private lateinit var barraInferior: LinearLayout
     private lateinit var asaSup: AsaBarra
     private lateinit var asaInf: AsaBarra
@@ -252,6 +253,10 @@ class MainActivity : Activity() {
         if (ajustes.salidaPendiente) limpieza.limpiarAlSalir()
         uaEscritorio = calcularUaEscritorio()
         construirUi()
+        AppsInstaladas.iniciar(this)
+        avisoPwa = AvisoPwa(this, raizVista, cajaOmnibox, omnibox, ajustes, paleta, { actual }) { q ->
+            InstalarApp.iniciar(this, paleta, ajustes, q) { avisoPwa.refrescar() }
+        }
         configurarVentana()
         Miniaturas.iniciar(this)
         restaurarSesion(ajustes.arranque == 1 && savedInstanceState == null && !traeEnlace(intent))
@@ -649,6 +654,7 @@ class MainActivity : Activity() {
     @Suppress("DEPRECATION")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
+        if (InstalarApp.resultado(this, requestCode, resultCode, data)) return
         if (requestCode == REQ_ARCHIVO) {
             val cb = selectorArchivos
             selectorArchivos = null
@@ -983,6 +989,7 @@ class MainActivity : Activity() {
 
     private fun actualizarUi() {
         val p = actual ?: return
+        if (::avisoPwa.isInitialized) avisoPwa.refrescar()
         aplicarPantallaSegura(p.privada)
         if (!omnibox.hasFocus()) {
             omnibox.setText(if (p.inicio) "" else if (p.appWeb) "file:///" + p.appNombre else p.url)
@@ -1919,7 +1926,8 @@ class MainActivity : Activity() {
         }
         val cfg = Paginas.ConfigInicio(
             ajustes.inicioTitulo, ajustes.inicioSubtitulo, ajustes.inicioBuscador, ajustes.inicioAccesos,
-            max, ajustes.inicioCuadrados, ajustes.inicioEnlacePersonalizar, ajustes.inicioEscudo
+            max, ajustes.inicioCuadrados, ajustes.inicioEnlacePersonalizar, ajustes.inicioEscudo,
+            if (ajustes.inicioApps == 2) emptyList() else AppsInstaladas.paraInicio(), ajustes.inicioApps == 0
         )
         return Paginas.inicio(coloresInicio(), Omnibox.motor(ajustes.motor), atajos, cfg)
     }
@@ -2384,6 +2392,7 @@ class MainActivity : Activity() {
             AccionMenu.ABRIR_MEGA -> if (p != null) controlMedios.elegirApp(p.url, null, p, null, p.titulo)
             AccionMenu.PAGINAS_GUARDADAS -> abrirGuardados(PantallaGuardados.PAGINAS)
             AccionMenu.APPS_LOCALES -> abrirGuardados(PantallaGuardados.APPS)
+            AccionMenu.INSTALAR_APP -> if (p != null) InstalarApp.iniciar(this, paleta, ajustes, p) { avisoPwa.refrescar() }
             AccionMenu.LISTAS_ENLACES -> abrirGuardados(PantallaGuardados.LISTAS)
             AccionMenu.REABRIR -> mostrarCerradas()
             AccionMenu.CERRAR_TODAS -> cerrarTodas()
@@ -2580,6 +2589,13 @@ class MainActivity : Activity() {
         override fun abrirAspecto(pagina: String) = this@MainActivity.abrirAspecto(pagina)
         override fun abrirCentro() = this@MainActivity.abrirCentro()
         override fun abrirMarcadorLocal(url: String) = this@MainActivity.abrirMarcadorLocal(url)
+        override fun abrirAppInstalada(id: String) {
+            val x = AppsInstaladas.obtener(id)
+            if (x != null) startActivity(AppsInstaladas.intentAbrir(this@MainActivity, x))
+        }
+        override fun paginaLista(p: Pestana, w: WebView, url: String) {
+            if (::avisoPwa.isInitialized) avisoPwa.alTerminarPagina(p, w, url)
+        }
         override fun bloqueoPausadoEn(url: String): Boolean = proteccionSitio.pausadoEn(url)
         override fun hostDePagina(url: String): String = this@MainActivity.hostDePagina(url)
         override fun solicitarRefrescoEscudo(p: Pestana) = this@MainActivity.solicitarRefrescoEscudo(p)
@@ -3432,6 +3448,7 @@ class MainActivity : Activity() {
 
     private fun actualizarBotonBorrar() {
         borrarTexto.visibility = if (omnibox.hasFocus() && omnibox.text.isNotEmpty()) View.VISIBLE else View.GONE
+        if (::avisoPwa.isInitialized) avisoPwa.refrescar()
     }
 
     // ---------------------------------------------------------------- marcadores: gestor con carpetas
