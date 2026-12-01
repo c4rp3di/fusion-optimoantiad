@@ -1512,7 +1512,7 @@ class MainActivity : Activity() {
         if (p.escritorio == true) s.userAgentString = uaEscritorio
         aplicarFondo(w)
         w.setWebViewClient(ClienteWeb(p))
-        w.setWebChromeClient(ClienteChrome(p))
+        w.setWebChromeClient(ClienteChromeWeb(p, ajustes, anfitrionChrome))
         w.setDownloadListener { url, ua, disposicion, mime, longitud ->
             if (url.startsWith("blob:")) {
                 // Las descargas blob: solo se admiten en una aplicación web local (puente restringido a su origen).
@@ -2563,6 +2563,81 @@ class MainActivity : Activity() {
     private fun mostrarAjustesMedia() = abrirMultimedia(PanelMultimedia.MEDIA)
     private fun mostrarSegundoPlano() = abrirMultimedia(PanelMultimedia.SEGUNDO_PLANO)
     private fun mostrarAjustesLectura() = abrirMultimedia(PanelMultimedia.LECTURA)
+
+    private val anfitrionChrome = object : AnfitrionChrome {
+        override fun mensajeLectura(p: Pestana, texto: String) = alMensajeLectura(p, texto)
+
+        override fun esMensajeDelAgente(msg: String): Boolean =
+            msg.startsWith(agenteDev.marca) || msg.take(40).contains(agenteDev.nonce)
+
+        override fun progresoCambiado(p: Pestana) {
+            if (p === actual) actualizarProgreso()
+        }
+
+        override fun contarEmergente(p: Pestana) = this@MainActivity.contarEmergente(p)
+        override fun avisar(texto: String) = toast(texto)
+        override fun crearPestanaEmergente(p: Pestana, libre: Boolean): Pestana? = crearPestana(p.privada, null, true, libre)
+
+        override fun mostrarEmergenteTras(nueva: Pestana, ms: Long) {
+            manejadorPrincipal.postDelayed({ mostrarEmergente(nueva) }, ms)
+        }
+
+        override fun webDe(p: Pestana): WebView = this@MainActivity.webDe(p)
+
+        override fun cerrarSiExiste(p: Pestana) {
+            Handler(Looper.getMainLooper()).post {
+                if (pestanas.contains(p)) cerrarPestana(p)
+            }
+        }
+
+        @Suppress("DEPRECATION")
+        override fun elegirArchivos(callback: ValueCallback<Array<Uri>>, params: WebChromeClient.FileChooserParams): Boolean {
+            selectorArchivos?.onReceiveValue(null)
+            selectorArchivos = callback
+            return try {
+                startActivityForResult(params.createIntent(), REQ_ARCHIVO)
+                true
+            } catch (e: Exception) {
+                selectorArchivos = null
+                false
+            }
+        }
+
+        override fun tienePermiso(permiso: String): Boolean = checkSelfPermission(permiso) == PackageManager.PERMISSION_GRANTED
+
+        override fun pedirPermisosWeb(request: PermissionRequest, recursos: Array<String>, faltan: List<String>) {
+            pendientePermisosWeb = Pair(request, recursos)
+            requestPermissions(faltan.toTypedArray(), REQ_PERMISOS_WEB)
+        }
+
+        override fun pedirUbicacion(callback: GeolocationPermissions.Callback, origen: String) {
+            pendienteUbicacion = Pair(callback, origen)
+            requestPermissions(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION), REQ_UBICACION)
+        }
+
+        override fun nuevoDialogo(): DialogoHoja = this@MainActivity.nuevoDialogo()
+
+        override fun elegirDuracionPermiso(sitio: String, tipos: List<String>, conceder: () -> Unit, denegar: () -> Unit) =
+            this@MainActivity.elegirDuracionPermiso(sitio, tipos, conceder, denegar)
+
+        override fun mostrarVistaCompleta(view: View, callback: WebChromeClient.CustomViewCallback?) {
+            if (vistaCompleta != null) {
+                callback?.onCustomViewHidden()
+                return
+            }
+            vistaCompleta = view
+            callbackCompleta = callback
+            pantallaCompleta.addView(
+                view,
+                FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
+            )
+            pantallaCompleta.visibility = View.VISIBLE
+            principal.visibility = View.GONE
+            ajustarBarrasSistema(true)
+        }
+
+        override fun ocultarVistaCompleta() = quitarPantallaCompleta()
+    }
 
     private val anfitrionControlMedios = object : AnfitrionControlMedios {
         override fun pestanaActual(): Pestana? = actual
@@ -4650,227 +4725,5 @@ class MainActivity : Activity() {
         }
     }
 
-    private inner class ClienteChrome(private val p: Pestana) : WebChromeClient() {
-
-        override fun onConsoleMessage(m: ConsoleMessage?): Boolean {
-            if (m == null) return false
-            val msg = m.message() ?: return false
-            if (msg.startsWith("optimo-lectura:")) {
-                alMensajeLectura(p, msg.substring(15))
-                return true
-            }
-            // Lo que ya tiene el agente (marcado con el valor aleatorio) no se duplica.
-            if (msg.startsWith(agenteDev.marca) || msg.take(40).contains(agenteDev.nonce)) return false
-            val nivel = when (m.messageLevel()) {
-                ConsoleMessage.MessageLevel.ERROR -> "error"
-                ConsoleMessage.MessageLevel.WARNING -> "warn"
-                ConsoleMessage.MessageLevel.DEBUG -> "debug"
-                ConsoleMessage.MessageLevel.TIP -> "info"
-                else -> "log"
-            }
-            val src = m.sourceId() ?: ""
-            val origen = if (src.isEmpty()) null else src + ":" + m.lineNumber()
-            p.dev.consola(nivel, msg, origen)
-            return false
-        }
-
-        override fun onProgressChanged(view: WebView?, newProgress: Int) {
-            p.progreso = newProgress
-            if (p === actual) actualizarProgreso()
-        }
-
-        override fun onReceivedTitle(view: WebView?, title: String?) {
-            if (!title.isNullOrEmpty() && !p.inicio) p.titulo = title
-        }
-
-        override fun onCreateWindow(
-            view: WebView?,
-            isDialog: Boolean,
-            isUserGesture: Boolean,
-            resultMsg: Message?
-        ): Boolean {
-            if (resultMsg == null) return false
-            if (!isUserGesture) {
-                // Una página que abre pestañas sin que toques nada: siempre bloqueado.
-                contarEmergente(p)
-                return false
-            }
-            val modoEm = ajustes.emergentesEfectivo(Omnibox.hostDe(p.url))
-            val libre = modoEm == 2
-            var enlace: String? = null
-            if (!libre) {
-                val ahora = android.os.SystemClock.uptimeMillis()
-                // Límite: una emergente por toque y como mucho una cada 4 s (las ráfagas de 3 o 4 pestañas son anuncios).
-                if ((p.toqueMs != 0L && p.emergenteDelToque == p.toqueMs) || ahora - p.ultimoEmergenteMs < 4000L) {
-                    contarEmergente(p)
-                    toast("Pestaña emergente bloqueada")
-                    return false
-                }
-                if (modoEm == 1) {
-                    // Estricto: tiene que ser un enlace que has tocado de verdad.
-                    val r = view?.hitTestResult
-                    val tipo = r?.type
-                    if (tipo != WebView.HitTestResult.SRC_ANCHOR_TYPE && tipo != WebView.HitTestResult.SRC_IMAGE_ANCHOR_TYPE) {
-                        contarEmergente(p)
-                        toast("Pestaña emergente bloqueada")
-                        return false
-                    }
-                    if (tipo == WebView.HitTestResult.SRC_ANCHOR_TYPE) enlace = Omnibox.hostDe(r?.extra ?: "").lowercase().ifEmpty { null }
-                }
-                p.emergenteDelToque = p.toqueMs
-                p.ultimoEmergenteMs = ahora
-            }
-            // Si no es de confianza, la pestaña nace oculta hasta ver su primera dirección (si es de anuncios se cierra sin parpadeos).
-            val nueva = crearPestana(p.privada, null, true, libre) ?: return false
-            nueva.esEmergente = true
-            nueva.abiertaPor = p
-            nueva.libre = libre
-            nueva.nacidoMs = android.os.SystemClock.uptimeMillis()
-            nueva.enlaceEsperado = enlace
-            if (!libre) {
-                nueva.oculta = true
-                manejadorPrincipal.postDelayed({ mostrarEmergente(nueva) }, 1500L)
-            }
-            val transporte = resultMsg.obj as WebView.WebViewTransport
-            transporte.webView = webDe(nueva)
-            resultMsg.sendToTarget()
-            return true
-        }
-
-        override fun onCloseWindow(window: WebView?) {
-            Handler(Looper.getMainLooper()).post {
-                if (pestanas.contains(p)) cerrarPestana(p)
-            }
-        }
-
-        @Suppress("DEPRECATION")
-        override fun onShowFileChooser(
-            webView: WebView?,
-            filePathCallback: ValueCallback<Array<Uri>>?,
-            fileChooserParams: FileChooserParams?
-        ): Boolean {
-            if (filePathCallback == null || fileChooserParams == null) return false
-            selectorArchivos?.onReceiveValue(null)
-            selectorArchivos = filePathCallback
-            return try {
-                startActivityForResult(fileChooserParams.createIntent(), REQ_ARCHIVO)
-                true
-            } catch (e: Exception) {
-                selectorArchivos = null
-                false
-            }
-        }
-
-        override fun onPermissionRequest(request: PermissionRequest?) {
-            if (request == null) return
-            val soportados = ArrayList<String>()
-            val permisosAndroid = ArrayList<String>()
-            val etiquetas = ArrayList<String>()
-            val tipos = ArrayList<String>()
-            for (r in request.resources) {
-                if (r == PermissionRequest.RESOURCE_VIDEO_CAPTURE) {
-                    soportados.add(r)
-                    permisosAndroid.add(Manifest.permission.CAMERA)
-                    etiquetas.add("la cámara")
-                    tipos.add("camara")
-                } else if (r == PermissionRequest.RESOURCE_AUDIO_CAPTURE) {
-                    soportados.add(r)
-                    permisosAndroid.add(Manifest.permission.RECORD_AUDIO)
-                    etiquetas.add("el micrófono")
-                    tipos.add("microfono")
-                }
-            }
-            if (soportados.isEmpty()) {
-                request.deny()
-                return
-            }
-            val origen = ajustes.claveOrigen(request.origin.toString())
-            val nombreOrigen = origen.ifEmpty { request.origin.host ?: "" }
-            val recursos = soportados.toTypedArray()
-            val conceder: () -> Unit = {
-                val faltan = ArrayList<String>()
-                for (perm in permisosAndroid) {
-                    if (checkSelfPermission(perm) != PackageManager.PERMISSION_GRANTED) faltan.add(perm)
-                }
-                if (faltan.isEmpty()) {
-                    request.grant(recursos)
-                } else {
-                    pendientePermisosWeb = Pair(request, recursos)
-                    requestPermissions(faltan.toTypedArray(), REQ_PERMISOS_WEB)
-                }
-            }
-            // Permiso que dejaste concedido «siempre» a este sitio (nunca en pestañas privadas).
-            if (!p.privada && tipos.all { t -> ajustes.permisoRecordado(origen, t) }) {
-                conceder()
-                return
-            }
-            val b = nuevoDialogo()
-                .setTitle("Permiso del sitio")
-                .setMessage(nombreOrigen + " quiere usar " + etiquetas.joinToString(" y ") + ".")
-                .setPositiveButton("Permitir") { _, _ -> conceder() }
-            if (!p.privada && origen.isNotEmpty()) {
-                b.setNeutralButton("Recordar…") { _, _ ->
-                    elegirDuracionPermiso(origen, tipos, conceder) { request.deny() }
-                }
-            }
-            b.setNegativeButton("Denegar") { _, _ -> request.deny() }
-                .setOnCancelListener { request.deny() }
-                .show()
-        }
-
-        override fun onGeolocationPermissionsShowPrompt(
-            origin: String?,
-            callback: GeolocationPermissions.Callback?
-        ) {
-            if (origin == null || callback == null) return
-            val sitio = ajustes.claveOrigen(origin)
-            val nombreSitio = sitio.ifEmpty { Omnibox.hostDe(origin) }
-            val conceder: () -> Unit = {
-                if (checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED) {
-                    callback.invoke(origin, true, false)
-                } else {
-                    pendienteUbicacion = Pair(callback, origin)
-                    requestPermissions(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION), REQ_UBICACION)
-                }
-            }
-            if (!p.privada && ajustes.permisoRecordado(sitio, "ubicacion")) {
-                conceder()
-                return
-            }
-            val b = nuevoDialogo()
-                .setTitle("Ubicación")
-                .setMessage(nombreSitio + " quiere conocer tu ubicación.")
-                .setPositiveButton("Permitir") { _, _ -> conceder() }
-            if (!p.privada && sitio.isNotEmpty()) {
-                b.setNeutralButton("Recordar…") { _, _ ->
-                    elegirDuracionPermiso(sitio, listOf("ubicacion"), conceder) { callback.invoke(origin, false, false) }
-                }
-            }
-            b.setNegativeButton("Denegar") { _, _ -> callback.invoke(origin, false, false) }
-                .setOnCancelListener { callback.invoke(origin, false, false) }
-                .show()
-        }
-
-        override fun onShowCustomView(view: View?, callback: CustomViewCallback?) {
-            if (view == null) return
-            if (vistaCompleta != null) {
-                callback?.onCustomViewHidden()
-                return
-            }
-            vistaCompleta = view
-            callbackCompleta = callback
-            pantallaCompleta.addView(
-                view,
-                FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
-            )
-            pantallaCompleta.visibility = View.VISIBLE
-            principal.visibility = View.GONE
-            ajustarBarrasSistema(true)
-        }
-
-        override fun onHideCustomView() {
-            quitarPantallaCompleta()
-        }
-    }
 }
 
