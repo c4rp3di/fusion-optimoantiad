@@ -295,6 +295,9 @@ class MenuLateral(
 
     private fun pintarAppsInstaladas() {
         hoja.barraTitulo("Aplicaciones instaladas", { ir(GENERAL) }, { hoja.cerrar() })
+        hoja.fila("Instalar desde un archivo…", "Un .zip con index y manifiesto, o un .html del dispositivo", icono = "📦") {
+            InstalarApp.desdeArchivo(act, paleta, ajustes) { repintar() }
+        }
         hoja.seccion("Avisar de que una web se puede instalar")
         val modos = listOf(
             Pair("Solo si la web es una PWA", "Con manifiesto válido: icono en la barra y cartel. Recomendado"),
@@ -320,7 +323,7 @@ class MenuLateral(
         hoja.seccion("Aplicaciones instaladas (" + apps.size + ")")
         if (apps.isEmpty()) hoja.nota("Ninguna todavía. Abre una web y usa Menú › Esta página › Instalar como aplicación.")
         for (x in apps) {
-            val origen = if (x.manifiestoCreado) "manifiesto creado" else "manifiesto de la web"
+            val origen = if (x.local) "archivos locales" else if (x.manifiestoCreado) "manifiesto creado" else "manifiesto de la web"
             hoja.fila(x.nombre, x.host + " · " + origen + if (PerfilesApps.ok) " · datos aislados" else "", null, icono = x.letra) { acciones(x) }
         }
         hoja.nota("Aparecen en la pantalla de inicio de Optimo según Aspecto › Pantalla de inicio. «Borrar todo» de Privacidad no toca sus datos: se borran desde aquí.")
@@ -329,7 +332,7 @@ class MenuLateral(
     private fun accion(n: String, aviso: Boolean, f: () -> Unit) = Triple(n, aviso, f)
 
     private fun acciones(x: AppInstalada) {
-        Dialogos.acciones(act, paleta, privada, x.nombre, listOf(
+        Dialogos.acciones(act, paleta, privada, x.nombre, listOfNotNull(
             accion("Abrir", false) { hoja.cerrar(); act.startActivity(AppsInstaladas.intentAbrir(act, x)) },
             accion("Cambiar nombre", false) {
                 Dialogos.texto(act, paleta, privada, "Nombre de la aplicación", x.nombre) { t ->
@@ -338,6 +341,7 @@ class MenuLateral(
                     repintar()
                 }
             },
+            if (x.local) accion("Reemplazar archivos (.zip o .html)…", false) { InstalarApp.reemplazar(act, x) { repintar() } } else null,
             accion("Añadir icono a la pantalla de inicio", false) {
                 if (!AtajosApps.fijar(act, x)) android.widget.Toast.makeText(act, "Tu lanzador no permite añadir iconos desde aquí", android.widget.Toast.LENGTH_LONG).show()
             },
@@ -353,6 +357,7 @@ class MenuLateral(
                     AppsInstaladas.quitar(x)
                     AppsInstaladas.borrarIcono(x)
                     PerfilesApps.eliminar(x)
+                    if (x.local) PaquetesLocales.borrar(act, x.id)
                     repintar()
                 }
             }
