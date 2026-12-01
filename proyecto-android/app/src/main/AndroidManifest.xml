@@ -120,6 +120,14 @@
             </intent-filter>
         </activity>
 
+        <!-- Aplicaciones instaladas (1.63.0): una ventana por aplicación, con su tarea y su entrada en Recientes (dirección distinta = tarea distinta). -->
+        <activity
+            android:name=".VentanaApp"
+            android:exported="false"
+            android:documentLaunchMode="intoExisting"
+            android:windowSoftInputMode="adjustResize"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden|keyboard|navigation|density|layoutDirection|fontScale" />
+
         <service
             android:name=".ServicioSegundoPlano"
             android:exported="false"
