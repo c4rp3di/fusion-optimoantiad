@@ -11,6 +11,7 @@ import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.Icon
 import android.net.Uri
 import android.view.Gravity
+import java.io.File
 import android.view.View
 import android.view.ViewGroup
 import android.widget.ImageView
@@ -94,16 +95,78 @@ object AtajosApps {
 /** Hoja «Instalar como aplicación»: con manifiesto se instala tal cual (se puede cambiar nombre y modo); sin él, la hoja crea uno. */
 object InstalarApp {
     const val REQ_GALERIA = 120
+    const val REQ_PAQUETE = 121
     private var alGaleria: ((Uri) -> Unit)? = null
+    private var alPaquete: ((Uri) -> Unit)? = null
 
     /** Desde MainActivity.onActivityResult. True si el resultado era de la galería de iconos. */
     fun resultado(act: Activity, req: Int, res: Int, data: Intent?): Boolean {
+        if (req == REQ_PAQUETE) {
+            val cb = alPaquete
+            alPaquete = null
+            val u = data?.data
+            if (res == Activity.RESULT_OK && u != null && cb != null) cb(u)
+            return true
+        }
         if (req != REQ_GALERIA) return false
         val cb = alGaleria
         alGaleria = null
         val u = data?.data
         if (res == Activity.RESULT_OK && u != null && cb != null) cb(u)
         return true
+    }
+
+    /** Elige un .zip o un .html del dispositivo y lo prepara en segundo plano (el resultado llega en el hilo principal). */
+    private fun elegirPaquete(act: Activity, alElegir: (Uri) -> Unit) {
+        alPaquete = alElegir
+        try {
+            val i = Intent(Intent.ACTION_OPEN_DOCUMENT).setType("*/*").addCategory(Intent.CATEGORY_OPENABLE)
+                .putExtra(Intent.EXTRA_MIME_TYPES, arrayOf("application/zip", "application/x-zip-compressed", "text/html", "application/octet-stream"))
+            act.startActivityForResult(i, REQ_PAQUETE)
+        } catch (e: Exception) {
+            alPaquete = null
+            toast(act, "No hay selector de archivos disponible")
+        }
+    }
+
+    private fun preparar(act: Activity, uri: Uri, alListo: (PaqueteLocal) -> Unit) {
+        toast(act, "Leyendo el archivo…")
+        Thread {
+            try {
+                val p = PaquetesLocales.preparar(act, uri)
+                act.runOnUiThread { if (act.isFinishing) PaquetesLocales.descartar(p) else alListo(p) }
+            } catch (e: Throwable) {
+                act.runOnUiThread { toast(act, e.message ?: "No se pudo leer el archivo") }
+            }
+        }.start()
+    }
+
+    /** «Instalar desde un archivo»: un .zip (index, manifiesto, iconos…) o un .html suelto del dispositivo. */
+    fun desdeArchivo(act: Activity, paleta: Paleta, ajustes: Ajustes, alInstalar: () -> Unit) {
+        elegirPaquete(act) { uri ->
+            preparar(act, uri) { p -> abrirHoja(act, paleta, ajustes, "", p.info.nombre, p.info, alInstalar, p) }
+        }
+    }
+
+    /** Cambia los archivos de una aplicación local por los de otro .zip/.html; conserva nombre, icono y datos. */
+    fun reemplazar(act: Activity, x: AppInstalada, alTerminar: () -> Unit) {
+        if (!x.local) return
+        elegirPaquete(act) { uri ->
+            preparar(act, uri) { p ->
+                val destino = PaquetesLocales.dirDe(act, x.id)
+                val viejo = File(destino.parentFile, "viejo_" + x.id)
+                viejo.deleteRecursively()
+                if (destino.renameTo(viejo) && p.dir.renameTo(destino)) {
+                    viejo.deleteRecursively()
+                    toast(act, "Archivos de «" + x.nombre + "» reemplazados. Sus datos se conservan.")
+                } else {
+                    if (viejo.exists() && !destino.exists()) viejo.renameTo(destino)
+                    PaquetesLocales.descartar(p)
+                    toast(act, "No se pudieron reemplazar los archivos")
+                }
+                alTerminar()
+            }
+        }
     }
 
     private fun toast(act: Activity, t: String) = Toast.makeText(act, t, Toast.LENGTH_LONG).show()
@@ -132,7 +195,6 @@ object InstalarApp {
 
     private fun hoja(act: Activity, paleta: Paleta, ajustes: Ajustes, url: String, titulo: String, info: InfoPwa?, alInstalar: () -> Unit) {
         if (act.isFinishing) return
-        val host = Omnibox.hostDe(url)
         val existente = AppsInstaladas.paraUrl(url)
         if (existente != null) {
             Dialogos.confirmar(act, paleta, false, "Ya está instalada", "«" + existente.nombre + "» ya cubre esta dirección. ¿Instalarla otra vez con datos nuevos?", "Instalar otra", false) {
@@ -143,10 +205,15 @@ object InstalarApp {
         abrirHoja(act, paleta, ajustes, url, titulo, info, alInstalar)
     }
 
-    private fun abrirHoja(act: Activity, paleta: Paleta, ajustes: Ajustes, url: String, titulo: String, info: InfoPwa?, alInstalar: () -> Unit) {
+    private fun abrirHoja(
+        act: Activity, paleta: Paleta, ajustes: Ajustes, url: String, titulo: String, info: InfoPwa?, alInstalar: () -> Unit,
+        local: PaqueteLocal? = null
+    ) {
         val h = Hoja(act, paleta, false)
+        var instalada = false
+        h.alCerrar { if (!instalada && local != null) PaquetesLocales.descartar(local) }
         val conManifiesto = info != null && info.tieneManifiesto
-        val host = Omnibox.hostDe(url)
+        val host = if (local != null) "archivo local" else Omnibox.hostDe(url)
         var nombre = (info?.nombre ?: "").ifBlank { titulo.ifBlank { host } }.take(40)
         var fuente = if (info != null && info.iconos.isNotEmpty()) 1 else 0 // 0 letra, 1 de la página, 2 galería
         var color = if (info != null && info.colorTema != 0) info.colorTema else AppsInstaladas.COLORES[4]
@@ -175,7 +242,7 @@ object InstalarApp {
             Thread {
                 var b: Bitmap? = null
                 for (u in info.iconos.take(3)) {
-                    b = Pwa.descargarIcono(u)
+                    b = if (u.startsWith("/")) PaquetesLocales.leerIcono(u) else Pwa.descargarIcono(u)
                     if (b != null) break
                 }
                 act.runOnUiThread {
@@ -193,7 +260,10 @@ object InstalarApp {
         pintar = {
             h.limpiar()
             h.encabezado("Instalar como aplicación")
-            if (conManifiesto && info != null && info.valido) {
+            if (local != null) {
+                h.nota(if (conManifiesto) "Aplicación local con manifiesto: se guarda en tu móvil y funciona sin conexión. Puedes cambiar el nombre y el modo."
+                else "Aplicación local sin manifiesto: Optimo creará uno con lo que elijas aquí. Se guarda en tu móvil y funciona sin conexión.")
+            } else if (conManifiesto && info != null && info.valido) {
                 h.nota("La web trae su manifiesto: se instala tal cual. Puedes cambiar el nombre y el modo.")
             } else if (conManifiesto) {
                 h.nota("El manifiesto de esta web está incompleto. Optimo rellena lo que falta con lo que elijas aquí.")
@@ -271,23 +341,37 @@ object InstalarApp {
                 h.nota(if (bmpPagina == null) "Bajando el icono de la página…" else "Icono de la propia web, con margen para que el sistema lo recorte bien.")
             }
 
-            if (!conManifiesto) {
+            if (!conManifiesto && local == null) {
                 h.rotulo("Abrir en")
                 h.segmentos(listOf("Esta página", "Inicio del sitio"), alcance) { i -> alcance = i; pintar() }
             }
             h.rotulo("Ventana")
             h.segmentos(listOf("Independiente", "Con barra mínima"), modo) { i -> modo = i; pintar() }
-            h.nota("Ámbito: " + host + ". Datos aislados, sin la sesión de tus pestañas." + if (!PerfilesApps.ok) " Tu WebView no admite perfiles: los datos se compartirían con Optimo." else "")
+            h.nota((if (local != null) "Archivos guardados en Optimo." else "Ámbito: " + host + ".") + " Datos aislados, sin la sesión de tus pestañas." + if (!PerfilesApps.ok) " Tu WebView no admite perfiles: los datos se compartirían con Optimo." else "")
 
             h.boton("Instalar") {
                 val nom = nombre.trim().ifEmpty { host }
-                val inicio = if (conManifiesto && info != null) info.inicio else if (alcance == 1) origen(url) else url
-                val ambito = if (conManifiesto && info != null) info.ambito
-                else if (alcance == 1) origen(url) else url.substringBefore('?').substringBefore('#').substringBeforeLast('/') + "/"
-                val app = AppInstalada(
-                    AppsInstaladas.nuevoId(), nom, inicio, ambito, info?.colorTema ?: 0, modo, !(conManifiesto),
-                    color, letra()
-                )
+                val app: AppInstalada
+                if (local != null) {
+                    val id = AppsInstaladas.nuevoId()
+                    val destino = PaquetesLocales.dirDe(act, id)
+                    destino.parentFile?.mkdirs()
+                    if (!local.dir.renameTo(destino)) {
+                        toast(act, "No se pudo guardar el paquete")
+                        return@boton
+                    }
+                    instalada = true
+                    val origenLocal = "https://app-$id" + AppLocal.SUFIJO + "/"
+                    app = AppInstalada(id, nom, origenLocal + local.inicioRel, origenLocal, info?.colorTema ?: 0, modo, !conManifiesto, color, letra(), true)
+                } else {
+                    val inicio = if (conManifiesto && info != null) info.inicio else if (alcance == 1) origen(url) else url
+                    val ambito = if (conManifiesto && info != null) info.ambito
+                    else if (alcance == 1) origen(url) else url.substringBefore('?').substringBefore('#').substringBeforeLast('/') + "/"
+                    app = AppInstalada(
+                        AppsInstaladas.nuevoId(), nom, inicio, ambito, info?.colorTema ?: 0, modo, !(conManifiesto),
+                        color, letra()
+                    )
+                }
                 AppsInstaladas.guardarIcono(app, vistaPrevia())
                 AppsInstaladas.agregar(app)
                 h.cerrar()
