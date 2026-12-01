@@ -13,7 +13,7 @@ enum class AccionMenu(val cierra: Boolean = true) {
     PAGINAS_GUARDADAS, APPS_LOCALES, LISTAS_ENLACES, REABRIR, CERRAR_TODAS, SALIR,
     MEDIA, SEGUNDO_PLANO, LECTURA_VOZ,
     BARRA, INICIO_AJUSTES, OSCURECER(false), AHORRO(false),
-    MOTOR, ARRANQUE, DEV_CAPTURA(false), COPIA, ACERCA
+    INSTALAR_APP, MOTOR, ARRANQUE, DEV_CAPTURA(false), COPIA, ACERCA
 }
 
 /** Un botón de los accesos rápidos del menú. */
@@ -114,6 +114,7 @@ class MenuLateral(
         const val GENERAL = "general"
         const val CONSERVAR = "conservar"
         const val HTMLLOCAL = "html_local"
+        const val APPS_INST = "apps_inst"
     }
 
     private val privada = g.pestana()?.privada == true
@@ -127,7 +128,7 @@ class MenuLateral(
             if (pagina == CONSERVAR) {
                 ir(PAGINA)
                 true
-            } else if (pagina == HTMLLOCAL) {
+            } else if (pagina == HTMLLOCAL || pagina == APPS_INST) {
                 ir(GENERAL)
                 true
             } else if (pagina != RAIZ) {
@@ -164,6 +165,7 @@ class MenuLateral(
             GENERAL -> pintarGeneral()
             CONSERVAR -> pintarConservar()
             HTMLLOCAL -> pintarHtmlLocal()
+            APPS_INST -> pintarAppsInstaladas()
             else -> pintarRaiz()
         }
     }
@@ -259,6 +261,7 @@ class MenuLateral(
             if (n >= 0) hoja.fila("Ver el último rastreo", null, n.toString() + " enlaces", icono = "📋") { hacer(AccionMenu.VER_RASTREO) }
         }
         hoja.seccion("Más")
+        if (conPagina && http && !p.privada && !p.appWeb && !p.sinConexion) pintarInstalar(p)
         if (conPagina && http && !p.privada) hoja.fila("Personalizar este sitio…", "CSS propio, modo oscuro, emergentes…", icono = "🎛") { hacer(AccionMenu.PERSONALIZAR) }
         if (conPagina && (http || p.appWeb) && !p.privada) {
             val host = ReglasUsuario.clave(Omnibox.hostDe(p.url))
@@ -268,6 +271,92 @@ class MenuLateral(
         }
         if (conPagina) hoja.fila("Herramientas de desarrollo", icono = "🛠") { hacer(AccionMenu.HERRAMIENTAS) }
         hoja.fila("Ir a la pantalla de inicio", icono = "⌂") { hacer(AccionMenu.IR_INICIO) }
+    }
+
+    // ---------------------------------------------------------------- aplicaciones instaladas (PWA)
+
+    /** «Instalar como aplicación»: siempre está, haya o no aviso. Si el sitio se rechazó, se instala igualmente y se puede revertir. */
+    private fun pintarInstalar(p: Pestana) {
+        val host = ReglasUsuario.clave(Omnibox.hostDe(p.url))
+        val rechazado = ajustes.pwaRechazado(host)
+        val trae = p.pwa?.takeIf { it.valido } != null
+        val detalle = if (rechazado) "Dijiste «no volver a preguntar»: se instala igualmente"
+        else if (trae) "La web trae manifiesto: se instala tal cual" else "Se instala con su propia ventana y datos aislados"
+        hoja.fila("Instalar como aplicación", detalle, if (rechazado) "avisos off" else null, icono = "⬇") { hacer(AccionMenu.INSTALAR_APP) }
+        if (rechazado) {
+            hoja.interruptor("Volver a recibir avisos de este sitio", null, false) { v ->
+                if (v) {
+                    ajustes.fijarPwaRechazado(host, false)
+                    repintar()
+                }
+            }
+        }
+    }
+
+    private fun pintarAppsInstaladas() {
+        hoja.barraTitulo("Aplicaciones instaladas", { ir(GENERAL) }, { hoja.cerrar() })
+        hoja.seccion("Avisar de que una web se puede instalar")
+        val modos = listOf(
+            Pair("Solo si la web es una PWA", "Con manifiesto válido: icono en la barra y cartel. Recomendado"),
+            Pair("Solo el icono en la barra", "Sin cartel; se instala tocando el icono"),
+            Pair("No avisar nunca", "Se instala solo desde Menú › Esta página")
+        )
+        for (i in modos.indices) {
+            hoja.fila(modos[i].first, modos[i].second, null, icono = if (ajustes.pwaAviso == i) "●" else "○") {
+                ajustes.pwaAviso = i
+                repintar()
+            }
+        }
+        val rechazados = ajustes.pwaRechazados()
+        hoja.seccion("Sitios a los que dijiste que no (" + rechazados.size + ")")
+        if (rechazados.isEmpty()) hoja.nota("Ninguno. Si pulsas «No volver a preguntar» en un aviso, el sitio aparece aquí.")
+        for (h in rechazados) {
+            hoja.fila(h, null, "Volver a avisar") {
+                ajustes.fijarPwaRechazado(h, false)
+                repintar()
+            }
+        }
+        val apps = AppsInstaladas.todas()
+        hoja.seccion("Aplicaciones instaladas (" + apps.size + ")")
+        if (apps.isEmpty()) hoja.nota("Ninguna todavía. Abre una web y usa Menú › Esta página › Instalar como aplicación.")
+        for (x in apps) {
+            val origen = if (x.manifiestoCreado) "manifiesto creado" else "manifiesto de la web"
+            hoja.fila(x.nombre, x.host + " · " + origen + if (PerfilesApps.ok) " · datos aislados" else "", null, icono = x.letra) { acciones(x) }
+        }
+        hoja.nota("Aparecen en la pantalla de inicio de Optimo según Aspecto › Pantalla de inicio. «Borrar todo» de Privacidad no toca sus datos: se borran desde aquí.")
+    }
+
+    private fun accion(n: String, aviso: Boolean, f: () -> Unit) = Triple(n, aviso, f)
+
+    private fun acciones(x: AppInstalada) {
+        Dialogos.acciones(act, paleta, privada, x.nombre, listOf(
+            accion("Abrir", false) { hoja.cerrar(); act.startActivity(AppsInstaladas.intentAbrir(act, x)) },
+            accion("Cambiar nombre", false) {
+                Dialogos.texto(act, paleta, privada, "Nombre de la aplicación", x.nombre) { t ->
+                    AppsInstaladas.cambiarNombre(x, t)
+                    AtajosApps.actualizar(act, x)
+                    repintar()
+                }
+            },
+            accion("Añadir icono a la pantalla de inicio", false) {
+                if (!AtajosApps.fijar(act, x)) android.widget.Toast.makeText(act, "Tu lanzador no permite añadir iconos desde aquí", android.widget.Toast.LENGTH_LONG).show()
+            },
+            accion("Borrar sus datos", true) {
+                Dialogos.confirmar(act, paleta, privada, "Borrar datos de «" + x.nombre + "»", "Se cierra su sesión y se borran cookies y almacenamiento de la aplicación.", "Borrar") {
+                    val ok = PerfilesApps.borrarDatos(x)
+                    android.widget.Toast.makeText(act, if (ok) "Datos borrados" else "Tu WebView no admite perfiles; no hay datos propios que borrar", android.widget.Toast.LENGTH_LONG).show()
+                }
+            },
+            accion("Desinstalar", true) {
+                Dialogos.confirmar(act, paleta, privada, "Desinstalar «" + x.nombre + "»", "Se quita la aplicación, su icono y sus datos.", "Desinstalar") {
+                    AtajosApps.quitar(act, x)
+                    AppsInstaladas.quitar(x)
+                    AppsInstaladas.borrarIcono(x)
+                    PerfilesApps.eliminar(x)
+                    repintar()
+                }
+            }
+        ))
     }
 
     // ---------------------------------------------------------------- archivos .html y aplicaciones web
@@ -360,6 +449,7 @@ class MenuLateral(
         hoja.fila("Buscador", null, g.buscador(), icono = "🔍") { hacer(AccionMenu.MOTOR) }
         hoja.fila("Al abrir Optimo", null, g.arranque(), icono = "🚀") { hacer(AccionMenu.ARRANQUE) }
         hoja.fila("Archivos .html y aplicaciones", "Cómo se abren, aplicaciones guardadas", g.htmlLocales(), icono = "📄") { ir(HTMLLOCAL) }
+        hoja.fila("Aplicaciones instaladas", "Avisos de instalación, tus aplicaciones y sitios rechazados", AppsInstaladas.todas().size.toString(), icono = "📲") { ir(APPS_INST) }
         hoja.interruptor("Herramientas de desarrollo: capturar desde el inicio", "Recarga las páginas abiertas para aplicarlo", g.devCaptura()) { hacer(AccionMenu.DEV_CAPTURA) }
         hoja.fila("Copia de seguridad", "Exportar e importar tus datos", icono = "💽") { hacer(AccionMenu.COPIA) }
         hoja.fila("Acerca de Optimo", icono = "ℹ") { hacer(AccionMenu.ACERCA) }
