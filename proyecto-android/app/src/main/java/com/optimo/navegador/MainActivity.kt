@@ -1916,18 +1916,7 @@ class MainActivity : Activity() {
 
     private fun paginaInicio(): String {
         val max = ajustes.inicioMaxAccesos
-        val atajos = ArrayList<Pair<String, String>>()
-        when (ajustes.inicioOrigen) {
-            1 -> atajos.addAll(ajustes.accesosPropios())
-            2 -> atajos.addAll(Paginas.ATAJOS_POR_DEFECTO)
-            else -> {
-                for (e in marcadores.todos()) {
-                    atajos.add(Pair(e.titulo, e.url))
-                    if (atajos.size >= max) break
-                }
-                if (atajos.isEmpty()) atajos.addAll(Paginas.ATAJOS_POR_DEFECTO)
-            }
-        }
+        val atajos = AccesosInicio.efectivos(ajustes, marcadores)
         val cfg = Paginas.ConfigInicio(
             ajustes.inicioTitulo, ajustes.inicioSubtitulo, ajustes.inicioBuscador, ajustes.inicioAccesos,
             max, ajustes.inicioCuadrados, ajustes.inicioEnlacePersonalizar, ajustes.inicioEscudo,
@@ -2292,6 +2281,8 @@ class MainActivity : Activity() {
         }
 
         override fun refrescarInicio() = this@MainActivity.refrescarInicio()
+        override fun accesosActuales(): List<Pair<String, String>> =
+            AccesosInicio.efectivos(ajustes, marcadores).filter { AccesosInicio.valido(it.second) }.take(ajustes.inicioMaxAccesos)
         override fun coloresInicio(): Colores = this@MainActivity.coloresInicio()
         override fun normalizarUrl(texto: String): String? = this@MainActivity.normalizarUrl(texto)
         override fun avisar(texto: String) = toast(texto)
@@ -3600,6 +3591,8 @@ class MainActivity : Activity() {
         when (r.type) {
             WebView.HitTestResult.SRC_ANCHOR_TYPE -> {
                 if (extra == null) return false
+                // En la pantalla de inicio, pulsar largo un acceso lo edita (nombre, dirección, orden); no toca los marcadores.
+                if (p.inicio && editarAccesoInicio(extra, p.privada)) return true
                 menuEnlace(extra, null, p.privada, v, p)
                 return true
             }
@@ -3620,6 +3613,12 @@ class MainActivity : Activity() {
         }
         return false
     }
+
+    private fun editarAccesoInicio(url: String, privada: Boolean): Boolean =
+        AccesosInicio.desdeInicio(
+            this, paleta, privada, ajustes, marcadores, url,
+            { refrescarInicio() }, { normalizarUrl(it) }, { u -> nuevaPestana(u, privada) }
+        )
 
     private fun menuEnlace(enlace: String?, imagen: String?, privada: Boolean, web: WebView, p: Pestana) {
         val items = ArrayList<Pair<String, () -> Unit>>()
