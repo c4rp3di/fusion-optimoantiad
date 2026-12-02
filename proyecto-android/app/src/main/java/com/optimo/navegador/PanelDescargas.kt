@@ -425,6 +425,9 @@ class PanelDescargas(
             hoja.cerrar()
             g.abrirCarpeta()
         }
+        hoja.interruptor("Abrir PDFs y textos en una pestaña", "Con las herramientas de Android, sin descargarlos (se pueden descargar desde la pestaña)", ajustes.visorArchivos) { v ->
+            ajustes.visorArchivos = v
+        }
         hoja.interruptor("Confirmar antes de descargar", "Ver el sitio y poder cambiar el nombre del archivo", ajustes.descargaConfirmar) { v ->
             ajustes.descargaConfirmar = v
         }
