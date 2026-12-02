@@ -1659,8 +1659,28 @@ class MainActivity : Activity() {
         p.pendiente = url
         p.inicio = (url == null && !cargada)
         pestanas.add(p)
+        asegurarInicio()
         if (activarYa) activar(p)
         return p
+    }
+
+    /**
+     * La entrada «Nueva pestaña» (la pantalla de inicio) está SIEMPRE en la lista de pestañas y siempre en último lugar: si falta se crea
+     * (vacía, sin cargar nada hasta que se abra) y si otra pestaña quedó detrás se vuelve a colocar al final. Solo cuenta la normal;
+     * la privada se crea al pedirla.
+     */
+    private fun asegurarInicio() {
+        var h = pestanas.firstOrNull { it.inicio && !it.privada }
+        if (h == null) {
+            h = Pestana(siguienteId++, false)
+            h.cargada = false
+            h.pendiente = null
+            h.inicio = true
+            pestanas.add(h)
+        } else if (pestanas.last() !== h) {
+            pestanas.remove(h)
+            pestanas.add(h)
+        }
     }
 
     private fun nuevaPestana(url: String?, privada: Boolean = false): Pestana? {
@@ -1674,6 +1694,19 @@ class MainActivity : Activity() {
             return null
         }
         return crearPestana(privada, url, false)
+    }
+
+    /**
+     * Solo existe UNA pantalla de inicio por tipo (normal y privada): si ya hay una pestaña mostrándola se va a ella; si no, se abre
+     * en una pestaña nueva. Nunca se carga el inicio encima de la pestaña activa ni se duplica.
+     */
+    private fun abrirInicio(privada: Boolean = false) {
+        val existente = pestanas.firstOrNull { it.inicio && it.privada == privada }
+        if (existente != null) {
+            if (existente !== actual) activar(existente)
+        } else {
+            nuevaPestana(null, privada)
+        }
     }
 
     private fun activar(p: Pestana) {
@@ -1806,6 +1839,7 @@ class MainActivity : Activity() {
         Miniaturas.olvidar(p)
         if (p.appWeb && p.archivoRuta.isNotEmpty()) AppLocal.liberar(p.url, File(p.archivoRuta))
         pestanas.removeAt(idx)
+        asegurarInicio()
         if (p === sonando) {
             sonando = null
             manejadorSonando.removeCallbacks(tareaSonando)
@@ -1850,6 +1884,7 @@ class MainActivity : Activity() {
         p.inicio = false
         p.url = url
         p.titulo = ""
+        asegurarInicio()
         cargarUrl(p, webDe(p), url)
         if (p === actual) actualizarUi()
     }
@@ -1960,6 +1995,7 @@ class MainActivity : Activity() {
         } else {
             p.inicio = false
             p.url = url
+            asegurarInicio()
         }
     }
 
@@ -2312,7 +2348,7 @@ class MainActivity : Activity() {
         }
 
         override fun nueva(privada: Boolean) {
-            nuevaPestana(null, privada)
+            abrirInicio(privada)
         }
 
         override fun cerradas(): Int = this@MainActivity.cerradas.size
@@ -2407,14 +2443,14 @@ class MainActivity : Activity() {
     private fun ejecutarMenu(a: AccionMenu) {
         val p = actual
         when (a) {
-            AccionMenu.NUEVA -> nuevaPestana(null)
-            AccionMenu.PRIVADA -> nuevaPestana(null, true)
+            AccionMenu.NUEVA -> abrirInicio(false)
+            AccionMenu.PRIVADA -> abrirInicio(true)
             AccionMenu.MARCADORES -> abrirGuardados(PantallaGuardados.MARCADORES)
             AccionMenu.HISTORIAL -> abrirGuardados(PantallaGuardados.HISTORIAL)
             AccionMenu.DESCARGAS -> abrirDescargas()
             AccionMenu.COMPARTIR -> if (p != null) compartir(p.url)
             AccionMenu.COPIAR_DIRECCION -> if (p != null) copiar(p.url)
-            AccionMenu.IR_INICIO -> if (p != null) mostrarInicio(p)
+            AccionMenu.IR_INICIO -> abrirInicio(p?.privada == true)
             AccionMenu.PROTECCION_PAGINA -> alPulsarEscudo()
             AccionMenu.CENTRO -> abrirCentro()
             AccionMenu.PRIVACIDAD -> abrirPrivacidad()
@@ -3480,7 +3516,7 @@ class MainActivity : Activity() {
     private fun cerrarTodas() {
         val copia = ArrayList<Pestana>(pestanas)
         for (q in copia) {
-            if (!q.fijada) cerrarPestana(q)
+            if (!q.fijada && !(q.inicio && !q.privada)) cerrarPestana(q)
         }
     }
 
@@ -4478,14 +4514,19 @@ class MainActivity : Activity() {
                 e.aplicarA(p)
                 pestanas.add(p)
             }
-            activar(pestanas[if (guardada.activa in 0 until pestanas.size) guardada.activa else 0])
+            val activa = pestanas[if (guardada.activa in 0 until pestanas.size) guardada.activa else 0]
+            // Sesiones de versiones anteriores pueden traer varias pantallas de inicio: solo se conserva una (la activa si lo es).
+            val inicioElegido = if (activa.inicio) activa else pestanas.firstOrNull { it.inicio }
+            pestanas.removeAll { it.inicio && it !== inicioElegido }
+            asegurarInicio()
+            activar(activa)
             restaurada = true
         }
         if (!restaurada) {
             pestanas.clear()
             nuevaPestana(null)
         } else if (irAlInicio && actual?.inicio != true) {
-            nuevaPestana(null)
+            abrirInicio(false)
         }
     }
 
