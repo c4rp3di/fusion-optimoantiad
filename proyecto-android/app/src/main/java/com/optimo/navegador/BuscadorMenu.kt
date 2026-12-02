@@ -86,6 +86,7 @@ object BuscadorMenu {
             e("Accesos rápidos del menú", asp, "⚡", "botones rapidos menu atajos", AccionMenu.ASPECTO),
             e("Barras superior e inferior", asp, "▭", "barra herramientas botones omnibox direcciones", AccionMenu.BARRA),
             e("Pantalla de inicio", asp, "🏠", "inicio portada accesos directos colores fondo iconos cuadrados buscador", AccionMenu.INICIO_AJUSTES),
+            e("Mis accesos de la pantalla de inicio", asp, "🏠", "lista propia accesos origen editar mover quitar marcadores", AccionMenu.INICIO_AJUSTES),
             e("Aplicaciones en el inicio", asp, "📲", "mostrar apps inicio", AccionMenu.INICIO_AJUSTES),
             e("Colores del inicio", asp, "🎨", "colores personalizados tema", AccionMenu.INICIO_AJUSTES),
             // Privacidad
