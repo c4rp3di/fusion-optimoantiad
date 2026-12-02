@@ -22,8 +22,8 @@ object BuscadorMenu {
     fun normalizar(t: String): String =
         Normalizer.normalize(t.lowercase(), Normalizer.Form.NFD).replace(Regex("\\p{Mn}+"), "").trim()
 
-    private fun e(t: String, r: String, i: String, c: String, a: AccionMenu? = null, p: String? = null) =
-        EntradaBusqueda(t, r, i, c, a, p)
+    private fun e(t: String, r: String, i: String, c: String, accion: AccionMenu? = null, pagina: String? = null) =
+        EntradaBusqueda(t, r, i, c, accion, pagina)
 
     private val INDICE: List<EntradaBusqueda> by lazy {
         val pag = "Esta página"
