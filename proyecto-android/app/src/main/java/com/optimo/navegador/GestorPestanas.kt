@@ -330,12 +330,16 @@ class GestorPestanas(
         hoja.llenar(zonaSel) { pintarSeleccion() }
         hoja.llenar(zonaLista) {
             val lista = filtradas()
+            val conNueva = seleccion.isEmpty()
             if (lista.isEmpty()) {
                 hoja.nota(if (consulta.isEmpty() && filtro == 0) "No hay pestañas." else "Ninguna pestaña coincide.")
+                if (conNueva) {
+                    if (cuadricula) hoja.cuadricula(listOf(fichaNueva())) else filaNueva()
+                }
                 return@llenar
             }
             if (cuadricula) {
-                hoja.cuadricula(lista.map { ficha(it) })
+                hoja.cuadricula(lista.map { ficha(it) } + (if (conNueva) listOf(fichaNueva()) else emptyList()))
             } else if (vista == 0) {
                 val grupos = LinkedHashMap<String, MutableList<Pestana>>()
                 for (p in lista) {
@@ -350,12 +354,14 @@ class GestorPestanas(
                 val arrastrable = orden == 0 && !ordenInverso && filtro == 0 && consulta.isBlank() && seleccion.isEmpty()
                 for (p in lista) fila(p, arrastrable)
             }
+            if (!cuadricula && conNueva) filaNueva()
         }
     }
 
     // ---------------------------------------------------------------- filas
 
     private fun letra(p: Pestana): String {
+        if (p.inicio) return "⌂"
         val h = host(p)
         val t = if (h.isNotEmpty()) h else g.titulo(p)
         return if (t.isEmpty()) "•" else t.substring(0, 1).uppercase()
@@ -368,7 +374,7 @@ class GestorPestanas(
 
     private fun fila(p: Pestana, arrastrable: Boolean = false) {
         hoja.filaLista(
-            letra(p), tono(p), g.titulo(p), detalle(p),
+            letra(p), tono(p), nombre(p), detalle(p),
             if (seleccion.isEmpty()) null else seleccion.contains(p.id),
             {
                 if (seleccion.isNotEmpty()) {
@@ -400,7 +406,7 @@ class GestorPestanas(
     }
 
     private fun ficha(p: Pestana): Hoja.Ficha = Hoja.Ficha(
-        letra(p), tono(p), g.titulo(p), detalle(p),
+        letra(p), tono(p), nombre(p), detalle(p),
         if (seleccion.isEmpty()) null else seleccion.contains(p.id), p === g.actual(),
         {
             if (seleccion.isNotEmpty()) {
@@ -420,8 +426,19 @@ class GestorPestanas(
             null
         },
         g.miniatura(p),
-        p.inicio
+        false
     )
+
+    /** Una pestaña que muestra la pantalla de inicio se llama «Inicio»: «Nueva pestaña» es solo la entrada de crear, siempre al final. */
+    private fun nombre(p: Pestana): String = if (p.inicio) "Inicio" else g.titulo(p)
+
+    private fun fichaNueva(): Hoja.Ficha = Hoja.Ficha(
+        "＋", paleta.tenue, "Nueva pestaña", "", null, false, { cerrarYHacer { g.nueva(false) } }, null, null, null, true
+    )
+
+    private fun filaNueva() {
+        hoja.fila("Nueva pestaña", null, null, false, "＋") { cerrarYHacer { g.nueva(false) } }
+    }
 
     /**
      * Cabecera de un grupo (de sitio o con nombre) con sus pestañas debajo (plegable); «Cerrar grupo» cierra las que no están fijadas.
