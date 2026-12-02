@@ -1083,3 +1083,16 @@ Sin compilar ni probar todavía (sobre 1.51.0). Cierra los pendientes de pestañ
 - Los ajustes se siguen buscando con el índice de `BuscadorMenu.kt`; el resto, directamente de los datos (nada se copia ni se indexa en disco).
 - Código en `BuscadorUniversal.kt`; MainActivity solo implementa `AnfitrionBuscador` y abre el panel.
 - Incluye la corrección 1.67.1 (parámetros con nombre en `BuscadorMenu.e`).
+
+## 1.69.0 — Accesos de inicio editables y «Nueva pestaña» siempre al final
+
+**Accesos de la pantalla de inicio**
+- Aspecto › Pantalla de inicio › Accesos directos: «Origen de los accesos» (marcadores recientes, lista propia o los de siempre) y, ahora siempre visible, **«Mis accesos»**. Al elegir «lista propia» sin tener ninguna, se parte de los accesos que se ven en ese momento (no hay que escribirlos de cero) y se abre la lista.
+- En «Mis accesos»: añadir un acceso (dirección y nombre), añadir la página actual y, al tocar un acceso, un menú para **editar el nombre, editar la dirección, subir/bajar/mover al principio o al final, abrir en pestaña nueva y quitarlo**. Tras cada cambio el menú se vuelve a mostrar, para mover varias veces seguidas.
+- **En la propia pantalla de inicio: mantener pulsado un acceso** abre ese mismo menú. Si los accesos venían de los marcadores, antes se pregunta y se copian a una lista propia; **los marcadores nunca se modifican**.
+- Se usa pulsación larga y no doble pulsación: con doble pulsación, el primer toque ya abriría la web (es un enlace), y retrasar todos los toques para esperar el segundo haría el inicio más lento.
+- Código nuevo en `AccesosInicio.kt` (lista efectiva y editor); MainActivity solo añade un gancho en el menú contextual y usa `AccesosInicio.efectivos`.
+
+**Gestor de pestañas**
+- Una pestaña que muestra la pantalla de inicio se llama ahora «Inicio» (con ⌂), y deja de dibujarse como tarjeta «+ Nueva pestaña»: antes, varias pestañas de inicio parecían entradas repetidas de «nueva pestaña».
+- **«Nueva pestaña» es ahora una entrada fija y siempre la última**, en la cuadrícula (tarjeta con «+») y en las listas (fila «＋ Nueva pestaña»), también con la lista vacía o filtrada. Se oculta mientras se eligen pestañas.
