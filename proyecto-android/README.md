@@ -1069,3 +1069,7 @@ Sin compilar ni probar todavía (sobre 1.51.0). Cierra los pendientes de pestañ
 - Se puede ocultar en Aspecto › Menú › «Buscador del menú».
 - Lógica en `BuscadorMenu.kt` (índice y puntuación); MenuLateral solo pinta el campo y los resultados.
 - El índice es manual: al añadir ajustes nuevos hay que añadir su entrada en `BuscadorMenu.INDICE`.
+
+## 1.67.1 — Corrección de compilación
+
+- `BuscadorMenu.kt`: el ayudante `e(...)` que construye las entradas del buscador del menú nombraba sus dos últimos parámetros `a` y `p`, pero las entradas que abren una página interna lo llamaban con `pagina = …`, y el compilador no encontraba ese parámetro («Cannot find a parameter with this name: pagina»). Ahora se llaman `accion` y `pagina`. Sin cambios de comportamiento.
