@@ -2124,6 +2124,63 @@ class MainActivity : Activity() {
         override fun oscurecer(): Boolean = ajustes.oscurecerPaginas
         override fun ahorro(): String = NOMBRES_AHORRO[ajustes.ahorroDatos]
         override fun devCaptura(): Boolean = ajustes.devCaptura
+        override fun buscarTodo(consulta: String) = abrirBuscador(consulta)
+    }
+
+    // ---------------------------------------------------------------- buscador universal (BuscadorUniversal.kt)
+
+    private fun abrirBuscador(consulta: String = "") {
+        BuscadorUniversal(this, paleta, anfitrionBuscador, actual?.privada == true, consulta).mostrar()
+    }
+
+    private val anfitrionBuscador = object : AnfitrionBuscador {
+        override fun pestanas(): List<Pestana> = ArrayList(pestanas)
+        override fun activa(): Pestana? = actual
+        override fun activar(p: Pestana) = this@MainActivity.activar(p)
+        override fun cerrar(p: Pestana) = cerrarPestana(p)
+        override fun cerradas(): List<Pair<String, String>> = ArrayList(this@MainActivity.cerradas)
+
+        override fun reabrirCerrada(url: String) {
+            this@MainActivity.cerradas.removeAll { it.first == url }
+            nuevaPestana(url)
+        }
+
+        override fun marcadores(): Marcadores = this@MainActivity.marcadores
+        override fun historial(): List<Entrada> = this@MainActivity.historial.todos()
+        override fun descargas(): List<RegistroDescarga> = ListaDescargas.todas()
+
+        override fun abrirUrl(url: String, donde: Int) {
+            when (donde) {
+                0 -> cargarEnActual(url)
+                1 -> nuevaPestana(url)
+                else -> nuevaPestana(url, true)
+            }
+        }
+
+        override fun editarMarcador(m: Marcador) {
+            editorMarcador.editar("Editar marcador", m.titulo, m.url, m.carpeta) { t, u, c ->
+                val ok = marcadores.actualizar(m, t, u, c)
+                if (!ok) toast("Ya existe un marcador con esa dirección")
+                actualizarUi()
+                ok
+            }
+        }
+
+        override fun abrirDescarga(r: RegistroDescarga) {
+            if (!GestorDescargas(this@MainActivity).abrir(r, false)) toast("No se puede abrir este archivo")
+        }
+
+        override fun compartirDescarga(r: RegistroDescarga) {
+            if (!GestorDescargas(this@MainActivity).compartir(listOf(r))) toast("No se puede compartir este archivo")
+        }
+
+        override fun abrirGuardada(pg: PaginaGuardada) = abrirSinConexion(pg)
+        override fun verLista(l: ListaEnlaces) = anfitrionGuardados.verLista(l)
+        override fun editarRegla(host: String) = mostrarReglasUsuario(host.ifEmpty { null })
+        override fun ejecutar(a: AccionMenu) = ejecutarMenu(a)
+        override fun abrirMenu(pagina: String) = abrirMenuLateral(pagina)
+        override fun copiar(texto: String) = this@MainActivity.copiar(texto)
+        override fun compartir(texto: String) = this@MainActivity.compartir(texto)
     }
 
     // ---------------------------------------------------------------- privacidad y datos (CentroPrivacidad.kt)
@@ -2435,6 +2492,7 @@ class MainActivity : Activity() {
             }
             AccionMenu.COPIA -> mostrarCopiaSeguridad()
             AccionMenu.ACERCA -> acercaDe()
+            AccionMenu.BUSCADOR -> abrirBuscador()
         }
     }
 
