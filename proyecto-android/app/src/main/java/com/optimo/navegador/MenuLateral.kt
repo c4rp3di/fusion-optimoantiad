@@ -326,7 +326,20 @@ class MenuLateral(
             val origen = if (x.local) "archivos locales" else if (x.manifiestoCreado) "manifiesto creado" else "manifiesto de la web"
             hoja.fila(x.nombre, x.host + " · " + origen + if (PerfilesApps.ok) " · datos aislados" else "", null, icono = x.letra) { acciones(x) }
         }
-        hoja.nota("Aparecen en la pantalla de inicio de Optimo según Aspecto › Pantalla de inicio. «Borrar todo» de Privacidad no toca sus datos: se borran desde aquí.")
+        val guardadas = AppLocal.registradas().filter { it.copia.startsWith("optimo://local/") }
+        if (guardadas.isNotEmpty()) {
+            hoja.seccion("Archivos .html guardados (" + guardadas.size + ")")
+            for (r in guardadas) {
+                hoja.fila(r.nombre, "Instalar como aplicación propia, con datos nuevos", null, icono = "📄") {
+                    InstalarApp.desdeAppWeb(act, paleta, ajustes, r) { repintar() }
+                }
+            }
+        }
+        hoja.seccion("Datos")
+        hoja.interruptor("«Borrar todo» también vacía las aplicaciones", "Cookies y almacenamiento de cada aplicación, que tiene su propio perfil", ajustes.pwaBorrarConTodo) { v ->
+            ajustes.pwaBorrarConTodo = v
+        }
+        hoja.nota("Aparecen en la pantalla de inicio de Optimo según Aspecto › Pantalla de inicio.")
     }
 
     private fun accion(n: String, aviso: Boolean, f: () -> Unit) = Triple(n, aviso, f)
@@ -344,6 +357,11 @@ class MenuLateral(
             if (x.local) accion("Reemplazar archivos (.zip o .html)…", false) { InstalarApp.reemplazar(act, x) { repintar() } } else null,
             accion("Añadir icono a la pantalla de inicio", false) {
                 if (!AtajosApps.fijar(act, x)) android.widget.Toast.makeText(act, "Tu lanzador no permite añadir iconos desde aquí", android.widget.Toast.LENGTH_LONG).show()
+            },
+            accion("Al abrir: " + (if (x.recordar) "la última página" else "la página de inicio"), false) {
+                Dialogos.elegir(act, paleta, privada, "Al abrir la aplicación", listOf("La página de inicio", "La última página"), if (x.recordar) 1 else 0) { i ->
+                    AppsInstaladas.fijarRecordar(x, i == 1)
+                }
             },
             accion("Borrar sus datos", true) {
                 Dialogos.confirmar(act, paleta, privada, "Borrar datos de «" + x.nombre + "»", "Se cierra su sesión y se borran cookies y almacenamiento de la aplicación.", "Borrar") {
