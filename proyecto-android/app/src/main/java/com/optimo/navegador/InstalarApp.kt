@@ -232,6 +232,7 @@ object InstalarApp {
         var color = if (info != null && info.colorTema != 0) info.colorTema else AppsInstaladas.COLORES[4]
         var alcance = 0 // 0 esta página, 1 inicio del sitio (solo sin manifiesto)
         var modo = 0
+        var http = false
         var bmpPagina: Bitmap? = null
         var bmpGaleria: Bitmap? = null
         var cargandoIcono = false
@@ -358,6 +359,11 @@ object InstalarApp {
                 h.rotulo("Abrir en")
                 h.segmentos(listOf("Esta página", "Inicio del sitio"), alcance) { i -> alcance = i; pintar() }
             }
+            if (local != null) {
+                h.rotulo("Dirección de la aplicación")
+                h.segmentos(listOf("https (segura)", "http"), if (http) 1 else 0) { i -> http = i == 1; pintar() }
+                if (http) h.nota("Con http la aplicación puede hablar con receptores y dispositivos http de tu red (si no, el WebView lo bloquea). A cambio no es un contexto seguro: sin service workers, cámara ni micrófono.")
+            }
             h.rotulo("Ventana")
             h.segmentos(listOf("Independiente", "Con barra mínima"), modo) { i -> modo = i; pintar() }
             h.nota((if (local != null) "Archivos guardados en Optimo." else "Ámbito: " + host + ".") + " Datos aislados, sin la sesión de tus pestañas." + if (!PerfilesApps.ok) " Tu WebView no admite perfiles: los datos se compartirían con Optimo." else "")
@@ -374,7 +380,7 @@ object InstalarApp {
                         return@boton
                     }
                     instalada = true
-                    val origenLocal = "https://app-$id" + AppLocal.SUFIJO + "/"
+                    val origenLocal = (if (http) "http://" else "https://") + "app-$id" + AppLocal.SUFIJO + "/"
                     app = AppInstalada(id, nom, origenLocal + local.inicioRel, origenLocal, info?.colorTema ?: 0, modo, !conManifiesto, color, letra(), true)
                 } else {
                     val inicio = if (conManifiesto && info != null) info.inicio else if (alcance == 1) origen(url) else url
