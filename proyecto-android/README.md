@@ -1073,3 +1073,13 @@ Sin compilar ni probar todavía (sobre 1.51.0). Cierra los pendientes de pestañ
 ## 1.67.1 — Corrección de compilación
 
 - `BuscadorMenu.kt`: el ayudante `e(...)` que construye las entradas del buscador del menú nombraba sus dos últimos parámetros `a` y `p`, pero las entradas que abren una página interna lo llamaban con `pagina = …`, y el compilador no encontraba ese parámetro («Cannot find a parameter with this name: pagina»). Ahora se llaman `accion` y `pagina`. Sin cambios de comportamiento.
+
+## 1.68.0 — Buscador universal
+
+- Un solo buscador para todo: **pestañas abiertas y cerradas, marcadores y carpetas, historial, descargas, páginas guardadas, listas de enlaces, reglas (ocultar, CSS, dominios, permisos) y ajustes**. Los resultados salen agrupados por tipo (5 por grupo; «Ver los N…» abre el grupo entero).
+- Cada resultado es accionable: tocarlo hace lo principal (ir a la pestaña, abrir, reabrir, abrir el archivo…) y «⋮» (o pulsación larga) muestra el resto: abrir aquí / en pestaña nueva / en privada, copiar, compartir, editar marcador, cerrar pestaña, editar reglas del sitio, abrir la página de origen…
+- Filtros rápidos: escribe `@pestañas`, `@cerradas`, `@marcadores`, `@historial`, `@descargas`, `@guardadas`, `@listas`, `@reglas` o `@ajustes` (basta el principio: `@mar`), o toca las fichas de debajo del campo. Con el campo vacío salen tus pestañas abiertas y las cerradas recientes.
+- Se abre desde: botón nuevo **«Buscador universal»** del catálogo de las barras (Aspecto › Barras, grupo Optimo; por defecto no está en ninguna), acceso rápido «Buscar todo» (Aspecto › Accesos rápidos del menú) y, en el campo del menú, la primera fila «Buscar «…» en pestañas, marcadores, historial…».
+- Los ajustes se siguen buscando con el índice de `BuscadorMenu.kt`; el resto, directamente de los datos (nada se copia ni se indexa en disco).
+- Código en `BuscadorUniversal.kt`; MainActivity solo implementa `AnfitrionBuscador` y abre el panel.
+- Incluye la corrección 1.67.1 (parámetros con nombre en `BuscadorMenu.e`).
