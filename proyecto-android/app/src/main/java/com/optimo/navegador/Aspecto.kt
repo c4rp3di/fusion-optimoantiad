@@ -29,6 +29,9 @@ interface AnfitrionAspecto {
     fun nombreAhorro(): String
     fun ciclarAhorro()
     fun refrescarInicio()
+
+    /** Los accesos que muestra ahora la pantalla de inicio (para copiarlos a la lista propia). */
+    fun accesosActuales(): List<Pair<String, String>>
     fun coloresInicio(): Colores
     fun normalizarUrl(texto: String): String?
     fun avisar(texto: String)
@@ -736,15 +739,17 @@ class PanelAspecto(
             cambioInicio()
         }
         if (ajustes.inicioAccesos) {
-            hoja.fila("Origen de los accesos", null, NOMBRES_ORIGEN[ajustes.inicioOrigen.coerceIn(0, 2)]) {
+            hoja.fila("Origen de los accesos", "Marcadores recientes, lista propia o los de siempre", NOMBRES_ORIGEN[ajustes.inicioOrigen.coerceIn(0, 2)]) {
                 Dialogos.elegir(act, paleta, privada, "Origen de los accesos", NOMBRES_ORIGEN, ajustes.inicioOrigen.coerceIn(0, 2)) { i ->
+                    // Al pasar a «lista propia» sin tener ninguna, se parte de los accesos que se ven ahora (los marcadores no cambian).
+                    if (i == 1 && ajustes.accesosPropios().isEmpty()) ajustes.guardarAccesosPropios(g.accesosActuales())
                     ajustes.inicioOrigen = i
-                    cambioInicio()
+                    g.refrescarInicio()
+                    if (i == 1) ir(ACCESOS_INICIO) else repintar()
                 }
             }
-            if (ajustes.inicioOrigen == 1) {
-                hoja.fila("Mis accesos", "Añadir y quitar", ajustes.accesosPropios().size.toString()) { ir(ACCESOS_INICIO) }
-            }
+            hoja.fila("Mis accesos", "Tu lista: añadir, editar, mover y quitar", ajustes.accesosPropios().size.toString()) { ir(ACCESOS_INICIO) }
+            hoja.nota("En la pantalla de inicio, mantén pulsado un acceso para editarlo o moverlo sin tocar tus marcadores.")
             val n = ajustes.inicioMaxAccesos
             hoja.paso(
                 "Cantidad", n.toString(), n > 4, n < 12,
@@ -819,7 +824,21 @@ class PanelAspecto(
 
     private fun pintarAccesosInicio() {
         titulo("Mis accesos")
-        hoja.nota("Toca uno para quitarlo.")
+        if (ajustes.inicioOrigen != 1) {
+            hoja.nota("Ahora la pantalla de inicio usa «" + NOMBRES_ORIGEN[ajustes.inicioOrigen.coerceIn(0, 2)] + "». Esta lista se usa cuando eliges «lista propia».")
+            hoja.fila("Usar esta lista en el inicio", icono = "✔") {
+                if (ajustes.accesosPropios().isEmpty()) ajustes.guardarAccesosPropios(g.accesosActuales())
+                ajustes.inicioOrigen = 1
+                cambioInicio()
+            }
+            if (ajustes.accesosPropios().isNotEmpty()) {
+                hoja.fila("Reemplazar por los accesos que se ven ahora", "Copia los de ahora; tus marcadores no cambian", icono = "⧉") {
+                    ajustes.guardarAccesosPropios(g.accesosActuales())
+                    repintar()
+                }
+            }
+        }
+        hoja.nota("Toca un acceso para editar su nombre o dirección, moverlo o quitarlo.")
         hoja.fila("Añadir un acceso…", icono = "＋") {
             Dialogos.texto(act, paleta, privada, "Dirección del sitio", "https://") { u ->
                 val url = g.normalizarUrl(u)
@@ -844,12 +863,8 @@ class PanelAspecto(
             }
         }
         for ((i, e) in ajustes.accesosPropios().withIndex()) {
-            hoja.fila(e.first, Omnibox.hostDe(e.second), "Quitar", aviso = true) {
-                val nueva = ArrayList(ajustes.accesosPropios())
-                if (i < nueva.size) nueva.removeAt(i)
-                ajustes.guardarAccesosPropios(nueva)
-                g.refrescarInicio()
-                repintar()
+            hoja.fila((i + 1).toString() + ". " + e.first, Omnibox.hostDe(e.second), "Editar") {
+                EditorAccesos(act, paleta, privada, ajustes, { g.refrescarInicio() }, { g.normalizarUrl(it) }, null) { repintar() }.menu(i)
             }
         }
     }
