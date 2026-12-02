@@ -363,6 +363,13 @@ class MenuLateral(
                     AppsInstaladas.fijarRecordar(x, i == 1)
                 }
             },
+            if (x.local) accion("Dirección: " + (if (x.esquemaHttp) "http" else "https") + " (cambiar)", false) {
+                Dialogos.elegir(act, paleta, privada, "Dirección de la aplicación", listOf("https (segura, con service workers)", "http (receptores y redes locales)"), if (x.esquemaHttp) 1 else 0) { i ->
+                    AppsInstaladas.cambiarEsquema(x, i == 1)
+                    android.widget.Toast.makeText(act, "Cambiado. Lo guardado por la aplicación con la dirección anterior no se ve; ábrela de nuevo.", android.widget.Toast.LENGTH_LONG).show()
+                    repintar()
+                }
+            } else null,
             accion("Borrar sus datos", true) {
                 Dialogos.confirmar(act, paleta, privada, "Borrar datos de «" + x.nombre + "»", "Se cierra su sesión y se borran cookies y almacenamiento de la aplicación.", "Borrar") {
                     val ok = PerfilesApps.borrarDatos(x)
