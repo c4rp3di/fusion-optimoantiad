@@ -128,6 +128,8 @@ class ClienteWebPagina(private val p: Pestana, private val ajustes: Ajustes, pri
     }
 
     override fun shouldInterceptRequest(view: WebView?, request: WebResourceRequest?): WebResourceResponse? {
+        // Visor de PDFs y textos (VisorArchivos): su dirección falsa se responde desde aquí.
+        if (request != null && request.url.host == VisorArchivos.HOST) return VisorArchivos.responder(request.url)
         // Aplicación web local: el archivo se sirve solo a la pestaña que lo abrió y solo para su propio origen.
         if (request != null && p.appWeb && request.url.host == p.appHost) return AppLocal.respuesta(request.url)
         if (request != null && request.isForMainFrame && p.esEmergente && !p.libre && g.vigilarEmergente(p, request.url)) {
@@ -195,7 +197,7 @@ class ClienteWebPagina(private val p: Pestana, private val ajustes: Ajustes, pri
         g.fijarUrl(p, url)
         val titulo = view?.title ?: ""
         if (titulo.isNotEmpty() && !p.inicio) p.titulo = titulo
-        if (ajustes.guardarHistorial && !p.privada && !p.inicio && !p.appWeb && url != null && titulo != Paginas.TITULO_ERROR &&
+        if (ajustes.guardarHistorial && !p.privada && !p.inicio && !p.appWeb && url != null && !VisorArchivos.esVisor(url) && titulo != Paginas.TITULO_ERROR &&
             (url.startsWith("http://") || url.startsWith("https://"))
         ) {
             g.agregarHistorial(if (titulo.isNotEmpty()) titulo else url, url)
