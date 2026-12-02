@@ -31,7 +31,7 @@ class BlobApp(private val act: Activity, private val app: AppInstalada) {
     }
 
     private fun reglas(): Set<String> {
-        if (app.local) return setOf("https://" + app.hostLocal)
+        if (app.local) return setOf((if (app.esquemaHttp) "http://" else "https://") + app.hostLocal)
         val u = Uri.parse(app.ambito)
         val h = u.host ?: return emptySet()
         val base = (u.scheme ?: "https") + "://"
