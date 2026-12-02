@@ -661,7 +661,7 @@ class Ajustes(contexto: Context) {
         "emergentes_est" to "ss", "emergentes_rec" to "ss", "cookies3_si" to "ss", "cookies3_no" to "ss",
         "imagenes_si" to "ss", "imagenes_no" to "ss", "no_suspender" to "ss",
         "conservar_sitios" to "ss", "html_local_modo" to "i", "html_descargas" to "b", "texto_zoom" to "i", "forzar_zoom" to "b", "alto_contraste" to "b", "reducir_anim" to "b", "menu_rapidos" to "s", "descarga_confirmar" to "b", "descarga_wifi" to "b", "descarga_recordar" to "b", "texto_zoom_sitios" to "ss",
-        "pwa_aviso" to "i", "pwa_rechazados" to "ss", "inicio_apps" to "i"
+        "pwa_aviso" to "i", "pwa_rechazados" to "ss", "inicio_apps" to "i", "pwa_borrar_todo" to "b"
     )
 
     fun exportarJson(): org.json.JSONObject {
@@ -896,6 +896,13 @@ class Ajustes(contexto: Context) {
         get() = sp.getInt("pwa_aviso", 0).coerceIn(0, 2)
         set(v) {
             sp.edit().putInt("pwa_aviso", v.coerceIn(0, 2)).apply()
+        }
+
+    /** «Borrar todo» (Privacidad) también vacía los datos de las aplicaciones instaladas (cada una tiene su perfil de WebView). */
+    var pwaBorrarConTodo: Boolean
+        get() = sp.getBoolean("pwa_borrar_todo", true)
+        set(v) {
+            sp.edit().putBoolean("pwa_borrar_todo", v).apply()
         }
 
     /** Sitios a los que se dijo «No volver a preguntar» (se revierte desde Menú › Página o General › Aplicaciones instaladas). */
