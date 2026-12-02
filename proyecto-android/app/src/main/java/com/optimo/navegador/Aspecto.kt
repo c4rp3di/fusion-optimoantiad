@@ -361,6 +361,7 @@ class PanelAspecto(
         // ---- menú e interfaz
         hoja.seccion("Menú")
         hoja.fila("Accesos rápidos del menú", "Qué botones salen arriba y en qué orden", AccesosMenu.lista(ajustes).size.toString()) { ir(ACCESOS_MENU) }
+        hoja.interruptor("Buscador del menú", "Campo para encontrar opciones y ajustes, bajo los accesos rápidos", ajustes.menuBuscador) { v -> ajustes.menuBuscador = v }
         hoja.seccion("Interfaz de Optimo")
         hoja.fila("Barras superior e inferior", "Botones, filas, tamaños y separación de cada una") { ir(BARRA) }
         hoja.fila(
