@@ -148,6 +148,18 @@ object InstalarApp {
         }
     }
 
+    /** Instala como aplicación un .html que ya tenía Optimo como aplicación web guardada. Sus datos nuevos empiezan vacíos (perfil propio). */
+    fun desdeAppWeb(act: Activity, paleta: Paleta, ajustes: Ajustes, reg: AppRegistrada, alInstalar: () -> Unit) {
+        Thread {
+            try {
+                val p = PaquetesLocales.prepararCopiaLocal(act, reg.copia, reg.nombre)
+                act.runOnUiThread { if (act.isFinishing) PaquetesLocales.descartar(p) else abrirHoja(act, paleta, ajustes, "", p.info.nombre, p.info, alInstalar, p) }
+            } catch (e: Throwable) {
+                act.runOnUiThread { toast(act, e.message ?: "No se pudo preparar el archivo") }
+            }
+        }.start()
+    }
+
     /** Cambia los archivos de una aplicación local por los de otro .zip/.html; conserva nombre, icono y datos. */
     fun reemplazar(act: Activity, x: AppInstalada, alTerminar: () -> Unit) {
         if (!x.local) return
@@ -158,6 +170,7 @@ object InstalarApp {
                 viejo.deleteRecursively()
                 if (destino.renameTo(viejo) && p.dir.renameTo(destino)) {
                     viejo.deleteRecursively()
+                    AppsInstaladas.subirVersion(x.id)
                     toast(act, "Archivos de «" + x.nombre + "» reemplazados. Sus datos se conservan.")
                 } else {
                     if (viejo.exists() && !destino.exists()) viejo.renameTo(destino)
