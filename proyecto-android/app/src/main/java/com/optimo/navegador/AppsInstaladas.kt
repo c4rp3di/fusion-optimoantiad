@@ -42,6 +42,9 @@ class AppInstalada(
     var recordar: Boolean = false
     var ultima: String = ""
 
+    /** Paquete local servido por http (para apps que hablan con receptores o dispositivos http de la red; sin contexto seguro). */
+    val esquemaHttp: Boolean get() = local && inicio.startsWith("http://")
+
     val hostLocal: String get() = "app-$id" + AppLocal.SUFIJO
 
     fun aJson(): JSONObject = JSONObject()
@@ -118,6 +121,23 @@ object AppsInstaladas {
     fun cambiarNombre(x: AppInstalada, nombre: String) {
         x.nombre = nombre.take(60)
         guardar()
+    }
+
+    /** Cambia el esquema (http/https) de una aplicación local. Cambia su origen: lo guardado en `localStorage`/IndexedDB del anterior no se ve. */
+    @Synchronized
+    fun cambiarEsquema(x: AppInstalada, http: Boolean): AppInstalada {
+        if (!x.local || x.esquemaHttp == http) return x
+        val de = if (http) "https://" else "http://"
+        val a = if (http) "http://" else "https://"
+        fun m(u: String) = if (u.startsWith(de)) a + u.removePrefix(de) else u
+        val n = AppInstalada(x.id, x.nombre, m(x.inicio), m(x.ambito), x.colorTema, x.modo, x.manifiestoCreado, x.colorIcono, x.letra, true)
+        n.recordar = x.recordar
+        n.ultima = m(x.ultima)
+        lista.removeAll { it.id == x.id }
+        lista.add(n)
+        guardar()
+        subirVersion(x.id)
+        return n
     }
 
     @Synchronized
