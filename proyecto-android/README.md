@@ -1039,3 +1039,7 @@ Sin compilar ni probar todavía (sobre 1.51.0). Cierra los pendientes de pestañ
 ## 1.65.1
 
 - Corrección de compilación en `VentanaApp.kt`: el controlador de service workers del perfil usa el cliente de la plataforma (`android.webkit.ServiceWorkerClient`), no la variante de androidx.
+
+## 1.65.2
+
+- **Aplicaciones locales por http:** una aplicación en un .zip que habla con un receptor/dispositivo `http://` (p. ej. un cliente SDR, una cámara de la red) se bloquea si su origen es https (contenido mixto, y muchas lo comprueban ellas mismas). Ahora cada aplicación local puede servirse por **http**: al instalarla («Dirección de la aplicación») o después en su menú (General › Aplicaciones instaladas › «Dirección: …»). Con http no hay contexto seguro (sin service workers, cámara ni micrófono); cambiar de dirección cambia el origen, así que lo que la aplicación guardó con la anterior no se ve.
