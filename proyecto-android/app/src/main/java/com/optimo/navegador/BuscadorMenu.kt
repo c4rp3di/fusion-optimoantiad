@@ -114,6 +114,7 @@ object BuscadorMenu {
             e("Avisos de instalación de apps", "Aplicaciones instaladas", "🔔", "pwa aviso rechazados", pagina = MenuLateral.APPS_INST),
             e("Herramientas de desarrollo: capturar desde el inicio", gen, "🛠", "dev captura", AccionMenu.DEV_CAPTURA),
             e("Copia de seguridad", gen, "💽", "exportar importar backup restaurar", AccionMenu.COPIA),
+            e("Buscador universal", "Menú", "🔍", "buscar todo pestanas marcadores historial descargas reglas arroba filtro", AccionMenu.BUSCADOR),
             e("Acerca de Optimo", gen, "ℹ", "version informacion licencia", AccionMenu.ACERCA)
         )
     }
