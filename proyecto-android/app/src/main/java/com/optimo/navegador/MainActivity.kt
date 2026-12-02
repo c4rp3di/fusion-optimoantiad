@@ -1518,6 +1518,10 @@ class MainActivity : Activity() {
                 if (p.appWeb) controlDescargas.descargarBlob(w, url, disposicion, mime) else toast("Este tipo de descarga no es compatible")
                 return@setDownloadListener
             }
+            val descargaNormal = { controlDescargas.descargar(url, ua, disposicion, mime, p.privada, null, longitud) }
+            if (VisorArchivos.intentar(this, ajustes, anfitrionControlDescargas, url, ua, disposicion, mime, longitud, p.privada, descargaNormal)) {
+                return@setDownloadListener
+            }
             if (ReproductorExterno.esMedio(url, mime)) {
                 // Vídeo, audio o torrent: según Ajustes › «Enlaces multimedia y magnets», se descarga, se pregunta o va a otra app.
                 controlMedios.gestionar(url, mime, p, ua, URLUtil.guessFileName(url, disposicion, mime), "Descargar") {
@@ -2371,6 +2375,7 @@ class MainActivity : Activity() {
             AccionMenu.ESCRITORIO -> alternarEscritorio()
             AccionMenu.PANTALLA -> entrarPaginaCompleta()
             AccionMenu.GUARDAR_SIN_CONEXION -> if (p != null) guardarSinConexion(p)
+            AccionMenu.EXPORTAR_PAGINA -> if (p != null) ExportarPagina.mostrar(this, paleta, ajustes, p)
             AccionMenu.BUSCAR_ENLACES -> if (p != null) buscarEnlaces(p)
             AccionMenu.RASTREAR -> if (p != null) {
                 if (rastreoUI.enMarcha) rastreoUI.verProgreso() else rastreoUI.configurar(p.url, p.privada)
