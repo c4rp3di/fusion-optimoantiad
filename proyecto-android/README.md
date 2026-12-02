@@ -1096,3 +1096,16 @@ Sin compilar ni probar todavía (sobre 1.51.0). Cierra los pendientes de pestañ
 **Gestor de pestañas**
 - Una pestaña que muestra la pantalla de inicio se llama ahora «Inicio» (con ⌂), y deja de dibujarse como tarjeta «+ Nueva pestaña»: antes, varias pestañas de inicio parecían entradas repetidas de «nueva pestaña».
 - **«Nueva pestaña» es ahora una entrada fija y siempre la última**, en la cuadrícula (tarjeta con «+») y en las listas (fila «＋ Nueva pestaña»), también con la lista vacía o filtrada. Se oculta mientras se eligen pestañas.
+
+## 1.69.1 — Una sola pantalla de inicio
+
+- Solo puede haber **una** pestaña con la pantalla de inicio (y otra aparte para el modo privado). «Nueva pestaña» (menú, gestor, accesos rápidos y barras) y el botón de barra «Pantalla de inicio» **van a esa pestaña si ya existe o la abren en una pestaña nueva si no**; nunca se carga el inicio encima de la pestaña activa (antes la dejaba sin su página) ni se crean copias.
+- Al restaurar una sesión de versiones anteriores con varios inicios repetidos, se conserva solo uno (el activo si lo es).
+- Siguen abriendo una pestaña vacía normal: enlaces externos, cerrar la última pestaña y el arranque sin sesión.
+
+## 1.69.2 — «Nueva pestaña» siempre presente y siempre la última
+
+- La pantalla de inicio es ahora una entrada **permanente** de la lista de pestañas: si falta se crea (vacía, sin cargar nada hasta abrirla) y siempre se coloca **la última**, aunque se abran, cierren o muevan otras pestañas.
+- En el gestor aparece como «Nueva pestaña» (tarjeta «+» en miniaturas, fila en lista), **sin ✕**, sin depender de filtros ni de la búsqueda y sin contarse en «Pestañas · N». Tocarla va a la pantalla de inicio; al abrir un sitio desde ella, esa pestaña pasa a ser del sitio y aparece una «Nueva pestaña» nueva al final.
+- «Cerrar todas» deja la entrada «Nueva pestaña». Las pestañas privadas no tienen entrada fija: la de inicio privada se crea al pulsar «Privada».
+- Sustituye a la fila extra «＋ Nueva pestaña» de la 1.69.0 (ahora es la propia pestaña de inicio).
