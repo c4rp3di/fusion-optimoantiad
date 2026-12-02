@@ -294,3 +294,7 @@ Pestaña «Auditoría» del panel de DevTools; ver README 1.15.0. Pendiente:
 ## Apuntado en 1.66.0
 
 - **Idea:** zoom con nitidez en el visor de PDF (renderizar a más resolución al hacer zoom), buscar texto/seleccionar en PDF (PdfRenderer no da texto), imprimir/compartir desde el visor, abrir también .docx/.odt con herramientas del sistema, guardar página sin pasar por MHTML capturando el DOM completo con recursos perezosos.
+
+## Apuntado en 1.67.0
+- El buscador del menú abre el panel que contiene el ajuste, no lo resalta ni se desplaza hasta él.
+- Índice manual (`BuscadorMenu.INDICE`); mantenerlo al añadir ajustes.
