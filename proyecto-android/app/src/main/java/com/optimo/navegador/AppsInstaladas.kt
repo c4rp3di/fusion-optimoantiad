@@ -38,11 +38,15 @@ class AppInstalada(
 
     val host: String get() = if (local) "archivo local" else Omnibox.hostDe(inicio)
 
+    /** Al abrirla: false = página de inicio; true = la última donde estuvo (dentro del ámbito). */
+    var recordar: Boolean = false
+    var ultima: String = ""
+
     val hostLocal: String get() = "app-$id" + AppLocal.SUFIJO
 
     fun aJson(): JSONObject = JSONObject()
         .put("id", id).put("n", nombre).put("i", inicio).put("a", ambito).put("t", colorTema).put("m", modo)
-        .put("c", manifiestoCreado).put("ci", colorIcono).put("l", letra).put("loc", local)
+        .put("c", manifiestoCreado).put("ci", colorIcono).put("l", letra).put("loc", local).put("r", recordar).put("u", ultima)
 
     companion object {
         fun deJson(o: JSONObject): AppInstalada? {
@@ -54,7 +58,7 @@ class AppInstalada(
                 id, o.optString("n", "Aplicación").take(60), inicio, o.optString("a", inicio),
                 o.optInt("t", 0), o.optInt("m", 0).coerceIn(0, 1), o.optBoolean("c", false),
                 o.optInt("ci", Color.parseColor("#3949AB")), o.optString("l", "?").take(2), o.optBoolean("loc", false)
-            )
+            ).also { it.recordar = o.optBoolean("r", false); it.ultima = o.optString("u", "").take(2000) }
         }
     }
 }
@@ -115,6 +119,26 @@ object AppsInstaladas {
         x.nombre = nombre.take(60)
         guardar()
     }
+
+    @Synchronized
+    fun fijarRecordar(x: AppInstalada, v: Boolean) {
+        x.recordar = v
+        if (!v) x.ultima = ""
+        guardar()
+    }
+
+    @Synchronized
+    fun guardarUltima(x: AppInstalada, url: String) {
+        if (!x.recordar || x.ultima == url) return
+        x.ultima = url.take(2000)
+        guardar()
+    }
+
+    private val versiones = HashMap<String, Int>()
+
+    /** Cambia cuando se reemplazan los archivos de una aplicación local: su ventana abierta se recarga al volver a primer plano. */
+    @Synchronized fun version(id: String): Int = versiones[id] ?: 0
+    @Synchronized fun subirVersion(id: String) { versiones[id] = (versiones[id] ?: 0) + 1 }
 
     @Synchronized
     fun quitar(x: AppInstalada) {
