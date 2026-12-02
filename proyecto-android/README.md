@@ -1060,3 +1060,12 @@ Sin compilar ni probar todavía (sobre 1.51.0). Cierra los pendientes de pestañ
   - La dirección de la pestaña es falsa (`visor.optimo-visor.invalid`), no entra en el historial y el visor solo guarda los últimos 12 archivos mientras Optimo está abierto (al restaurar la pestaña tras cerrar Optimo, avisa de que hay que volver a abrirlo).
 - **MainActivity:** solo 2 ganchos (la acción del menú y el aviso al DownloadListener); el resto en archivos nuevos.
 - Kotlin sin compilar. **A probar:** guardar una página sencilla y otra con muchas imágenes en .html y .zip (¿se ven sin conexión?), el PDF por impresión, abrir un enlace a un PDF (¿pestaña con páginas? ¿Descargar?), un .txt/.csv/.json, un PDF con contraseña (debe avisar) y con el ajuste desactivado (¿descarga como antes?).
+
+## 1.67.0 — Buscador del menú
+
+- Campo «Buscar en el menú» bajo los accesos rápidos de la raíz del menú. Escribes y salen, mientras tecleas, las opciones y ajustes que coinciden (sin distinguir mayúsculas ni acentos; todas las palabras deben aparecer), con su ruta («Aspecto», «Privacidad y datos»…).
+- Tocar un resultado abre esa pantalla o acción (o la página interna del menú, como Aplicaciones instaladas).
+- Se busca por título y por palabras alternativas (p. ej. «incógnito» → Pestaña privada, «pwa» → Instalar como aplicación).
+- Se puede ocultar en Aspecto › Menú › «Buscador del menú».
+- Lógica en `BuscadorMenu.kt` (índice y puntuación); MenuLateral solo pinta el campo y los resultados.
+- El índice es manual: al añadir ajustes nuevos hay que añadir su entrada en `BuscadorMenu.INDICE`.
