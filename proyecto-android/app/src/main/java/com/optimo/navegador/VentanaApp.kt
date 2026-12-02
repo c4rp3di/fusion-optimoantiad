@@ -68,6 +68,8 @@ class VentanaApp : Activity() {
     private var pendientePermisos: (() -> Unit)? = null
     private var pendienteNegar: (() -> Unit)? = null
     private var tituloPagina = ""
+    private lateinit var blob: BlobApp
+    private var versionCargada = 0
 
     private fun dp(v: Int): Int = (v * resources.displayMetrics.density + 0.5f).toInt()
 
@@ -109,7 +111,11 @@ class VentanaApp : Activity() {
         crearWeb()
         crearBordeYPanel()
         setContentView(raiz)
-        if (savedInstanceState != null) web.restoreState(savedInstanceState) else web.loadUrl(app.inicio)
+        versionCargada = AppsInstaladas.version(app.id)
+        if (savedInstanceState != null) web.restoreState(savedInstanceState) else {
+            val volver = app.recordar && app.ultima.isNotEmpty() && AppsInstaladas.dentroDelAmbito(app.ambito, app.ultima)
+            web.loadUrl(if (volver) app.ultima else app.inicio)
+        }
     }
 
     private fun Build_ok(): Boolean = android.os.Build.VERSION.SDK_INT >= 23
@@ -138,10 +144,28 @@ class VentanaApp : Activity() {
         s.allowFileAccess = false
         s.allowContentAccess = false
         s.userAgentString = s.userAgentString.replace("; wv)", ")")
-        web.setDownloadListener { url, ua, cd, mime, _ -> descargar(url, ua, cd, mime) }
+        blob = BlobApp(this, app)
+        blob.instalar(web)
+        if (app.local && PerfilesApps.ok) serviceWorkers()
+        web.setDownloadListener { url, ua, cd, mime, _ ->
+            if (url.startsWith("blob:")) blob.descargar(web, url, cd, mime) else descargar(url, ua, cd, mime)
+        }
         web.webViewClient = cliente()
         web.webChromeClient = chrome()
         zonaWeb.addView(web, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+    }
+
+    /** Service workers de una aplicación local: sus peticiones (el propio script y lo que pidan) también salen del paquete. */
+    private fun serviceWorkers() {
+        try {
+            val ctl = ProfileStore.getInstance().getOrCreateProfile(app.perfil).serviceWorkerController
+            ctl.setServiceWorkerClient(object : androidx.webkit.ServiceWorkerClientCompat() {
+                override fun shouldInterceptRequest(r: WebResourceRequest): WebResourceResponse? =
+                    PaquetesLocales.servir(this@VentanaApp, app, r.url)
+            })
+        } catch (e: Throwable) {
+            // Sin service workers: la aplicación funciona igual, sin lo que dependa de ellos.
+        }
     }
 
     private fun esHttp(u: String) = u.startsWith("https://") || u.startsWith("http://")
@@ -495,13 +519,21 @@ class VentanaApp : Activity() {
 
     override fun onResume() {
         super.onResume()
-        if (::web.isInitialized) web.onResume()
+        if (::web.isInitialized) {
+            web.onResume()
+            val v = AppsInstaladas.version(app.id)
+            if (v != versionCargada) {
+                versionCargada = v
+                web.loadUrl(app.inicio)
+            }
+        }
     }
 
     override fun onPause() {
         super.onPause()
         if (::web.isInitialized) {
             web.onPause()
+            web.url?.let { if (app.recordar && AppsInstaladas.dentroDelAmbito(app.ambito, it)) AppsInstaladas.guardarUltima(app, it) }
             try { (cookies ?: CookieManager.getInstance()).flush() } catch (e: Throwable) { }
         }
     }
