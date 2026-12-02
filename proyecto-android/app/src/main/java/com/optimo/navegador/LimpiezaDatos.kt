@@ -257,6 +257,7 @@ class LimpiezaDatos(
         ExcepcionesSsl.quitarTodas()
         olvidarSsl()
         borrarCookiesYAlmacenamiento(hosts)
+        if (ajustes.pwaBorrarConTodo) for (x in AppsInstaladas.todas()) PerfilesApps.borrarDatos(x)
         webs().firstOrNull()?.clearCache(true)
     }
 
