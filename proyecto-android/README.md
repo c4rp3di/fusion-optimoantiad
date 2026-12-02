@@ -1035,3 +1035,7 @@ Sin compilar ni probar todavía (sobre 1.51.0). Cierra los pendientes de pestañ
 - **Archivos .html guardados como aplicación:** en esa misma pantalla aparece «Archivos .html guardados» (los de Guardados › Aplicaciones) con «Instalar como aplicación propia». Los datos del navegador de esa aplicación web no se mueven: la instalada empieza con perfil vacío.
 - **No hecho, a propósito:** iconos SVG (Android no los rasteriza sin librería; se usa letra o galería); el registro de aplicaciones no va en la copia de seguridad porque sus datos y archivos no irían con él (reinstalar es lo fiable); aligerar más MainActivity (archivos .html del dispositivo, marcadores de .html) queda para cuando haya que tocar esas secciones, para no refactorizar sin poder compilar.
 - Kotlin sin compilar. **A probar:** un zip con service worker (¿registra y funciona sin conexión?), descarga blob desde una web instalada y desde una local, «última página» tras cerrar y abrir, reemplazar archivos con la ventana abierta, «Borrar todo» con apps instaladas y a instalar un .html guardado.
+
+## 1.65.1
+
+- Corrección de compilación en `VentanaApp.kt`: el controlador de service workers del perfil usa el cliente de la plataforma (`android.webkit.ServiceWorkerClient`), no la variante de androidx.
