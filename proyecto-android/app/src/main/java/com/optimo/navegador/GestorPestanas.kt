@@ -228,7 +228,7 @@ class GestorPestanas(
         cabecera.gravity = android.view.Gravity.CENTER_VERTICAL
         cabecera.setPadding(0, 0, 0, 0)
         val titulo = android.widget.TextView(act)
-        titulo.text = "Pestañas · " + todas.size + (if (privadas > 0) " (" + privadas + " privadas)" else "")
+        titulo.text = "Pestañas · " + todas.count { !esNueva(it) } + (if (privadas > 0) " (" + privadas + " privadas)" else "")
         titulo.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 19f)
         titulo.setTextColor(paleta.texto)
         titulo.typeface = android.graphics.Typeface.DEFAULT_BOLD
@@ -329,17 +329,20 @@ class GestorPestanas(
     private fun pintarLista() {
         hoja.llenar(zonaSel) { pintarSeleccion() }
         hoja.llenar(zonaLista) {
-            val lista = filtradas()
+            val lista = filtradas().filter { !esNueva(it) }
+            // «Nueva pestaña» no depende de filtros ni de la búsqueda: está siempre, la última.
+            val nueva = g.pestanas().firstOrNull { esNueva(it) }
             val conNueva = seleccion.isEmpty()
             if (lista.isEmpty()) {
-                hoja.nota(if (consulta.isEmpty() && filtro == 0) "No hay pestañas." else "Ninguna pestaña coincide.")
+                hoja.nota(if (consulta.isEmpty() && filtro == 0) "No hay más pestañas." else "Ninguna pestaña coincide.")
                 if (conNueva) {
-                    if (cuadricula) hoja.cuadricula(listOf(fichaNueva())) else filaNueva()
+                    if (cuadricula) hoja.cuadricula(listOf(if (nueva != null) ficha(nueva) else fichaNueva())) else if (nueva != null) fila(nueva) else filaNueva()
                 }
                 return@llenar
             }
             if (cuadricula) {
-                hoja.cuadricula(lista.map { ficha(it) } + (if (conNueva) listOf(fichaNueva()) else emptyList()))
+                val extra = if (!conNueva) emptyList() else listOf(if (nueva != null) ficha(nueva) else fichaNueva())
+                hoja.cuadricula(lista.map { ficha(it) } + extra)
             } else if (vista == 0) {
                 val grupos = LinkedHashMap<String, MutableList<Pestana>>()
                 for (p in lista) {
@@ -354,14 +357,15 @@ class GestorPestanas(
                 val arrastrable = orden == 0 && !ordenInverso && filtro == 0 && consulta.isBlank() && seleccion.isEmpty()
                 for (p in lista) fila(p, arrastrable)
             }
-            if (!cuadricula && conNueva) filaNueva()
+            if (!cuadricula && conNueva) {
+                if (nueva != null) fila(nueva) else filaNueva()
+            }
         }
     }
 
     // ---------------------------------------------------------------- filas
 
     private fun letra(p: Pestana): String {
-        if (p.inicio) return "⌂"
         val h = host(p)
         val t = if (h.isNotEmpty()) h else g.titulo(p)
         return if (t.isEmpty()) "•" else t.substring(0, 1).uppercase()
@@ -386,7 +390,7 @@ class GestorPestanas(
             },
             { alternarSeleccion(p) },
             { menuPestana(p) },
-            if (seleccion.isEmpty() && !p.fijada) {
+            if (seleccion.isEmpty() && !p.fijada && !esNueva(p)) {
                 {
                     g.cerrar(p)
                     repintarTodo()
@@ -417,7 +421,7 @@ class GestorPestanas(
             }
         },
         { alternarSeleccion(p) },
-        if (seleccion.isEmpty() && !p.fijada) {
+        if (seleccion.isEmpty() && !p.fijada && !esNueva(p)) {
             {
                 g.cerrar(p)
                 repintarTodo()
@@ -426,11 +430,14 @@ class GestorPestanas(
             null
         },
         g.miniatura(p),
-        false
+        p.inicio
     )
 
-    /** Una pestaña que muestra la pantalla de inicio se llama «Inicio»: «Nueva pestaña» es solo la entrada de crear, siempre al final. */
-    private fun nombre(p: Pestana): String = if (p.inicio) "Inicio" else g.titulo(p)
+    /** Una pestaña que muestra la pantalla de inicio es la entrada «Nueva pestaña»: no se cierra y va siempre al final. */
+    private fun nombre(p: Pestana): String = if (p.inicio) "Nueva pestaña" else g.titulo(p)
+
+    /** La entrada fija «Nueva pestaña»: la pantalla de inicio normal, siempre presente y siempre la última. */
+    private fun esNueva(p: Pestana): Boolean = p.inicio && !p.privada
 
     private fun fichaNueva(): Hoja.Ficha = Hoja.Ficha(
         "＋", paleta.tenue, "Nueva pestaña", "", null, false, { cerrarYHacer { g.nueva(false) } }, null, null, null, true
