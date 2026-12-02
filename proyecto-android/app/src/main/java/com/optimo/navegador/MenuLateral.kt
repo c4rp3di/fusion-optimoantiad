@@ -8,7 +8,7 @@ import android.os.Looper
 enum class AccionMenu(val cierra: Boolean = true) {
     NUEVA, PRIVADA, MARCADORES, HISTORIAL, DESCARGAS, COMPARTIR, COPIAR_DIRECCION, IR_INICIO,
     PROTECCION_PAGINA, CENTRO, PRIVACIDAD, ASPECTO, OCULTAR_ELEMENTO, QUITAR_CAPA, PESTANAS,
-    BUSCAR_PAGINA, LEER, ESCRITORIO(false), PANTALLA, GUARDAR_SIN_CONEXION, BUSCAR_ENLACES, RASTREAR, VER_RASTREO,
+    BUSCAR_PAGINA, LEER, ESCRITORIO(false), PANTALLA, GUARDAR_SIN_CONEXION, EXPORTAR_PAGINA, BUSCAR_ENLACES, RASTREAR, VER_RASTREO,
     CARGAR_IMAGENES, PERSONALIZAR, HERRAMIENTAS, REPRODUCIR_MEDIO, ABRIR_MEGA,
     PAGINAS_GUARDADAS, APPS_LOCALES, LISTAS_ENLACES, REABRIR, CERRAR_TODAS, SALIR,
     MEDIA, SEGUNDO_PLANO, LECTURA_VOZ,
@@ -251,6 +251,9 @@ class MenuLateral(
             hoja.fila("Copiar dirección", icono = "⧉") { hacer(AccionMenu.COPIAR_DIRECCION) }
             if (http && !p.privada && !p.sinConexion && !p.appWeb) {
                 hoja.fila("Guardar para leer sin conexión", icono = "💾") { hacer(AccionMenu.GUARDAR_SIN_CONEXION) }
+            }
+            if (http && !p.sinConexion && !p.appWeb) {
+                hoja.fila("Guardar página como…", "HTML completo, ZIP o PDF", icono = "📥") { hacer(AccionMenu.EXPORTAR_PAGINA) }
             }
         }
         if (conPagina && http && !p.appWeb) {
