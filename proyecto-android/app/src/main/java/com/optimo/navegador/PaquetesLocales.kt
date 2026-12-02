@@ -118,6 +118,22 @@ object PaquetesLocales {
         }
     }
 
+    /** Un .html que ya está en Optimo (copia de una aplicación web guardada: `optimo://local/<id>.html`) preparado como paquete. */
+    fun prepararCopiaLocal(c: Context, copia: String, nombre: String): PaqueteLocal {
+        val n = copia.removePrefix("optimo://local/").substringBefore('#')
+        if (!Regex("[A-Za-z0-9._-]+").matches(n)) throw Exception("La copia guardada no es válida")
+        val f = File(File(c.filesDir, "locales"), n)
+        if (!f.isFile) throw Exception("La copia guardada de este archivo ya no existe")
+        val d = tmpNuevo(c)
+        try {
+            f.copyTo(File(d, "index.html"), true)
+            return analizar(d, nombre)
+        } catch (e: Exception) {
+            d.deleteRecursively()
+            throw e
+        }
+    }
+
     private fun extraer(zip: File, destino: File) {
         val base = destino.canonicalPath + File.separator
         var n = 0
