@@ -290,3 +290,7 @@ Pestaña «Auditoría» del panel de DevTools; ver README 1.15.0. Pendiente:
 
 - **Hecho:** service workers locales, blob en apps, última página, recarga al reemplazar, borrar todo con apps, instalar .html guardados.
 - **Queda:** iconos SVG; registro de apps en la copia de seguridad; aligerar de MainActivity los archivos .html del dispositivo (~250 líneas) y los marcadores de .html (~165) cuando se toquen.
+
+## Apuntado en 1.66.0
+
+- **Idea:** zoom con nitidez en el visor de PDF (renderizar a más resolución al hacer zoom), buscar texto/seleccionar en PDF (PdfRenderer no da texto), imprimir/compartir desde el visor, abrir también .docx/.odt con herramientas del sistema, guardar página sin pasar por MHTML capturando el DOM completo con recursos perezosos.
