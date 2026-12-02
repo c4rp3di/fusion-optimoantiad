@@ -303,3 +303,8 @@ Pestaña «Auditoría» del panel de DevTools; ver README 1.15.0. Pendiente:
 - El buscador universal recorre las listas en cada pulsación (sin índice); si el historial llega a decenas de miles, valdría un tope o un hilo aparte.
 - No busca dentro del contenido de las páginas guardadas ni de las listas de enlaces (solo nombre/origen).
 - Los resultados de ajustes abren el panel, no resaltan la fila exacta.
+
+## Apuntado en 1.69.0
+- Los accesos de inicio de las aplicaciones instaladas (sección «Aplicaciones») no se editan con la pulsación larga; se gestionan en Menú › General › Aplicaciones instaladas.
+- Con origen «marcadores» el límite de accesos corta por cantidad al copiar a la lista propia (los visibles).
+- Varias pestañas de inicio abiertas siguen apareciendo cada una; si molestan, un «Cerrar pestañas de inicio sobrantes» en el menú ⋯ del gestor.
