@@ -159,7 +159,7 @@ class VentanaApp : Activity() {
     private fun serviceWorkers() {
         try {
             val ctl = ProfileStore.getInstance().getOrCreateProfile(app.perfil).serviceWorkerController
-            ctl.setServiceWorkerClient(object : androidx.webkit.ServiceWorkerClientCompat() {
+            ctl.setServiceWorkerClient(object : android.webkit.ServiceWorkerClient() {
                 override fun shouldInterceptRequest(r: WebResourceRequest): WebResourceResponse? =
                     PaquetesLocales.servir(this@VentanaApp, app, r.url)
             })
