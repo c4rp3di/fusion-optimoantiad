@@ -1043,3 +1043,20 @@ Sin compilar ni probar todavía (sobre 1.51.0). Cierra los pendientes de pestañ
 ## 1.65.2
 
 - **Aplicaciones locales por http:** una aplicación en un .zip que habla con un receptor/dispositivo `http://` (p. ej. un cliente SDR, una cámara de la red) se bloquea si su origen es https (contenido mixto, y muchas lo comprueban ellas mismas). Ahora cada aplicación local puede servirse por **http**: al instalarla («Dirección de la aplicación») o después en su menú (General › Aplicaciones instaladas › «Dirección: …»). Con http no hay contexto seguro (sin service workers, cámara ni micrófono); cambiar de dirección cambia el origen, así que lo que la aplicación guardó con la anterior no se ve.
+
+## 1.66.0 — Guardar página como… y visor de PDFs/textos
+
+- **Menú › Esta página › «Guardar página como…»** (en páginas http/https):
+  - **Página completa (.html):** un solo archivo con imágenes, estilos y fuentes dentro (data:), listo para abrir sin conexión.
+  - **Carpeta comprimida (.zip):** `index.html` + `recursos/` con imágenes, CSS y fuentes por separado (para páginas con muchos archivos).
+  - **PDF:** el diálogo de impresión de Android (elige «Guardar como PDF»; usa el motor del sistema).
+  - Interruptor «Quitar los scripts» (activado por defecto; ajuste `exportar_sin_scripts`): la copia no ejecuta el código de la web.
+  - Cómo: `saveWebArchive` (MHTML) → se lee y se reescriben `src`, `href`, `srcset`, `poster`, `url()` y `@import` hacia los recursos guardados (`ExportarPagina.kt`). Lo que la página cargó al guardar es lo que queda; lo no cargado (imágenes perezosas no vistas, vídeo) sigue apuntando a la red. Máx. 60 MB de página y 45 MB en el .html único (si no cabe, usa el .zip). Va a Descargas y se anota en la lista (salvo en pestañas privadas).
+- **PDFs y textos en una pestaña** (`VisorArchivos.kt`): cuando una web «descarga» un PDF o un archivo de texto (txt, csv, json, xml, md, log, código…), Optimo lo baja a la caché con las cookies de la pestaña y lo abre en una pestaña nueva.
+  - PDF: lo dibuja `PdfRenderer` de Android, página a página y solo las que se ven (carga perezosa; JPEG a ≈2× el ancho de la página). Sin librerías: Optimo no engorda.
+  - Texto: texto plano (UTF-8; si no, ISO-8859-1) con ajuste de línea y modo oscuro.
+  - Botón «Descargar» en la barra de la pestaña para guardar el archivo en Descargas.
+  - Ajuste: Descargas › «Abrir PDFs y textos en una pestaña» (activado por defecto; `visor_archivos`). Límites: PDF 80 MB, texto 5 MB; si el archivo no es de verdad PDF/texto, o es mayor, se descarga como siempre. No se usa en pestañas privadas ni con http no autorizado.
+  - La dirección de la pestaña es falsa (`visor.optimo-visor.invalid`), no entra en el historial y el visor solo guarda los últimos 12 archivos mientras Optimo está abierto (al restaurar la pestaña tras cerrar Optimo, avisa de que hay que volver a abrirlo).
+- **MainActivity:** solo 2 ganchos (la acción del menú y el aviso al DownloadListener); el resto en archivos nuevos.
+- Kotlin sin compilar. **A probar:** guardar una página sencilla y otra con muchas imágenes en .html y .zip (¿se ven sin conexión?), el PDF por impresión, abrir un enlace a un PDF (¿pestaña con páginas? ¿Descargar?), un .txt/.csv/.json, un PDF con contraseña (debe avisar) y con el ajuste desactivado (¿descarga como antes?).
