@@ -298,3 +298,8 @@ Pestaña «Auditoría» del panel de DevTools; ver README 1.15.0. Pendiente:
 ## Apuntado en 1.67.0
 - El buscador del menú abre el panel que contiene el ajuste, no lo resalta ni se desplaza hasta él.
 - Índice manual (`BuscadorMenu.INDICE`); mantenerlo al añadir ajustes.
+
+## Apuntado en 1.68.0
+- El buscador universal recorre las listas en cada pulsación (sin índice); si el historial llega a decenas de miles, valdría un tope o un hilo aparte.
+- No busca dentro del contenido de las páginas guardadas ni de las listas de enlaces (solo nombre/origen).
+- Los resultados de ajustes abren el panel, no resaltan la fila exacta.
