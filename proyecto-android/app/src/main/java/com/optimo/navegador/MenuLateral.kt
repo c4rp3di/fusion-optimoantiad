@@ -13,7 +13,7 @@ enum class AccionMenu(val cierra: Boolean = true) {
     PAGINAS_GUARDADAS, APPS_LOCALES, LISTAS_ENLACES, REABRIR, CERRAR_TODAS, SALIR,
     MEDIA, SEGUNDO_PLANO, LECTURA_VOZ,
     BARRA, INICIO_AJUSTES, OSCURECER(false), AHORRO(false),
-    INSTALAR_APP, MOTOR, ARRANQUE, DEV_CAPTURA(false), COPIA, ACERCA
+    INSTALAR_APP, MOTOR, ARRANQUE, DEV_CAPTURA(false), COPIA, ACERCA, BUSCADOR
 }
 
 /** Un botón de los accesos rápidos del menú. */
@@ -35,6 +35,7 @@ object AccesosMenu {
         AccesoMenu(AccionMenu.COMPARTIR, "⤴", "Compartir", "Compartir la página"),
         AccesoMenu(AccionMenu.COPIAR_DIRECCION, "⧉", "Copiar", "Copiar la dirección"),
         AccesoMenu(AccionMenu.BUSCAR_PAGINA, "🔎", "Buscar", "Buscar en la página"),
+        AccesoMenu(AccionMenu.BUSCADOR, "🔍", "Buscar todo", "Buscador universal"),
         AccesoMenu(AccionMenu.LEER, "📖", "Lectura", "Modo lectura"),
         AccesoMenu(AccionMenu.PANTALLA, "⛶", "Completa", "Pantalla completa"),
         AccesoMenu(AccionMenu.IR_INICIO, "⌂", "Inicio", "Ir a la pantalla de inicio")
@@ -94,6 +95,9 @@ interface AnfitrionMenu {
     fun oscurecer(): Boolean
     fun ahorro(): String
     fun devCaptura(): Boolean
+
+    /** Abre el buscador universal con [consulta] ya escrita. */
+    fun buscarTodo(consulta: String)
 }
 
 /**
@@ -227,7 +231,11 @@ class MenuLateral(
                 zResto.visibility = android.view.View.GONE
                 zRes.visibility = android.view.View.VISIBLE
                 hoja.llenar(zRes) {
-                    if (rs.isEmpty()) hoja.nota("Nada coincide con «" + q.trim() + "». Prueba con otra palabra.")
+                    hoja.fila("Buscar «" + q.trim() + "» en pestañas, marcadores, historial…", "Buscador universal", null, false, "🔍") {
+                        hoja.cerrar()
+                        g.buscarTodo(q.trim())
+                    }
+                    if (rs.isEmpty()) hoja.nota("Ningún ajuste coincide con «" + q.trim() + "».")
                     for (r in rs) hoja.fila(r.titulo, r.ruta, null, icono = r.icono) { abrirResultado(r) }
                 }
             }
