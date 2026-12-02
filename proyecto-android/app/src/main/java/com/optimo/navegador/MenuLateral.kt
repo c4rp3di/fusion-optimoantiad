@@ -141,6 +141,8 @@ class MenuLateral(
         hoja.mostrar()
     }
 
+    private var consulta = ""
+
     private fun repintar() {
         ui.post { pintar() }
     }
@@ -207,6 +209,43 @@ class MenuLateral(
             if (rapidos.size <= 6) 3 else 4
         )
 
+        if (!ajustes.menuBuscador) {
+            pintarRestoRaiz()
+            return
+        }
+        val zRes = hoja.zona()
+        val zResto = hoja.zona()
+        hoja.llenar(zResto) { pintarRestoRaiz() }
+        val campo = hoja.campo("Buscar en el menú: opciones, ajustes…", consulta) { q ->
+            consulta = q
+            val rs = BuscadorMenu.buscar(q)
+            if (q.isBlank()) {
+                zRes.removeAllViews()
+                zRes.visibility = android.view.View.GONE
+                zResto.visibility = android.view.View.VISIBLE
+            } else {
+                zResto.visibility = android.view.View.GONE
+                zRes.visibility = android.view.View.VISIBLE
+                hoja.llenar(zRes) {
+                    if (rs.isEmpty()) hoja.nota("Nada coincide con «" + q.trim() + "». Prueba con otra palabra.")
+                    for (r in rs) hoja.fila(r.titulo, r.ruta, null, icono = r.icono) { abrirResultado(r) }
+                }
+            }
+        }
+        // El campo debe ir antes que las zonas: se recoloca al principio del bloque tras los accesos.
+        (campo.parent as? android.view.ViewGroup)?.let { padre ->
+            padre.removeView(campo)
+            padre.addView(campo, padre.indexOfChild(zRes))
+        }
+        if (consulta.isNotBlank()) campo.setText(consulta)
+    }
+
+    private fun abrirResultado(r: EntradaBusqueda) {
+        consulta = ""
+        if (r.pagina != null) ir(r.pagina) else if (r.accion != null) hacer(r.accion)
+    }
+
+    private fun pintarRestoRaiz() {
         val hoy = EstadisticasBloqueo.hoy()
         val nHoy = hoy[0] + hoy[1] + hoy[2] + hoy[3]
         hoja.tarjeta("🛡", "Protección",
