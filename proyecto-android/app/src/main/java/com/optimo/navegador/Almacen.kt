@@ -661,7 +661,7 @@ class Ajustes(contexto: Context) {
         "emergentes_est" to "ss", "emergentes_rec" to "ss", "cookies3_si" to "ss", "cookies3_no" to "ss",
         "imagenes_si" to "ss", "imagenes_no" to "ss", "no_suspender" to "ss",
         "conservar_sitios" to "ss", "html_local_modo" to "i", "html_descargas" to "b", "texto_zoom" to "i", "forzar_zoom" to "b", "alto_contraste" to "b", "reducir_anim" to "b", "menu_rapidos" to "s", "descarga_confirmar" to "b", "descarga_wifi" to "b", "descarga_recordar" to "b", "texto_zoom_sitios" to "ss",
-        "pwa_aviso" to "i", "pwa_rechazados" to "ss", "inicio_apps" to "i", "pwa_borrar_todo" to "b", "visor_archivos" to "b", "exportar_sin_scripts" to "b"
+        "pwa_aviso" to "i", "pwa_rechazados" to "ss", "inicio_apps" to "i", "pwa_borrar_todo" to "b", "visor_archivos" to "b", "exportar_sin_scripts" to "b", "menu_buscador" to "b"
     )
 
     fun exportarJson(): org.json.JSONObject {
@@ -913,6 +913,13 @@ class Ajustes(contexto: Context) {
         }
 
     /** «Borrar todo» (Privacidad) también vacía los datos de las aplicaciones instaladas (cada una tiene su perfil de WebView). */
+    /** Buscador global arriba del menú (Aspecto › Menú). */
+    var menuBuscador: Boolean
+        get() = sp.getBoolean("menu_buscador", true)
+        set(v) {
+            sp.edit().putBoolean("menu_buscador", v).apply()
+        }
+
     var pwaBorrarConTodo: Boolean
         get() = sp.getBoolean("pwa_borrar_todo", true)
         set(v) {
