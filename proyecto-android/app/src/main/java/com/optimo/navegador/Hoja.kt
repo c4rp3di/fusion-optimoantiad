@@ -201,7 +201,7 @@ private class RaizHoja(
 }
 
 /** ScrollView que no pasa de [maxAlto] píxeles (la hoja deja siempre ver un trozo de la página detrás). */
-private class ScrollLimitado(c: Context, private val maxAlto: Int) : ScrollView(c) {
+private class ScrollLimitado(c: Context, var maxAlto: Int) : ScrollView(c) {
     override fun onMeasure(anchoSpec: Int, altoSpec: Int) {
         super.onMeasure(anchoSpec, View.MeasureSpec.makeMeasureSpec(maxAlto, View.MeasureSpec.AT_MOST))
     }
@@ -247,6 +247,11 @@ class Hoja(private val act: Activity, private val paleta: Paleta, private val pr
     private var raizVista: LinearLayout? = null
     private var tirador: View? = null
     private var scrollVista: ScrollView? = null
+    private var scrollLimitado: ScrollLimitado? = null
+    private var maxAltoBase = 0
+
+    /** Zona fija encima de la parte desplazable (p. ej. la vista previa de las barras): no se mueve al hacer scroll. */
+    private val zonaFija = LinearLayout(act)
     private var asa: AsaBarra? = null
     private var sinBloqueo = false
 
@@ -269,6 +274,9 @@ class Hoja(private val act: Activity, private val paleta: Paleta, private val pr
         }
         raizVista = raiz
         raiz.orientation = LinearLayout.VERTICAL
+        zonaFija.orientation = LinearLayout.VERTICAL
+        zonaFija.visibility = View.GONE
+        zonaFija.setPadding(dp(16), dp(if (lateral) 0 else 2), dp(16), dp(6))
         fondo.setColor(paleta.barra)
         val r = dp(20).toFloat()
         fondo.cornerRadii = if (lateral) floatArrayOf(r, r, 0f, 0f, 0f, 0f, r, r) else floatArrayOf(r, r, r, r, 0f, 0f, 0f, 0f)
@@ -276,10 +284,13 @@ class Hoja(private val act: Activity, private val paleta: Paleta, private val pr
         if (lateral) {
             val scroll = ScrollView(act)
             scroll.addView(contenido, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+            raiz.addView(zonaFija, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
             raiz.addView(scroll, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
         } else {
             val maxAlto = (act.resources.displayMetrics.heightPixels * 0.86f).toInt()
             val scroll = ScrollLimitado(act, maxAlto)
+            scrollLimitado = scroll
+            maxAltoBase = maxAlto
             scrollVista = scroll
             scroll.addView(contenido, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
             // Tirador: la pastilla va dentro de una zona táctil más alta; tocarla pliega la hoja (si deja ver la página).
@@ -296,6 +307,7 @@ class Hoja(private val act: Activity, private val paleta: Paleta, private val pr
             tirador.setOnClickListener { if (plegableActiva && Gestos.activo(Gestos.TIRADOR)) plegar() }
             this.tirador = tirador
             raiz.addView(tirador, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(26)))
+            raiz.addView(zonaFija, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
             raiz.addView(scroll, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
         }
         dialogo.setContentView(raiz)
@@ -361,6 +373,7 @@ class Hoja(private val act: Activity, private val paleta: Paleta, private val pr
         plegada = true
         tirador?.visibility = View.GONE
         scrollVista?.visibility = View.GONE
+        zonaFija.visibility = View.GONE
         var t = asa
         if (t == null) {
             t = AsaBarra(act, paleta, anclada) { desplegar() }
@@ -384,6 +397,7 @@ class Hoja(private val act: Activity, private val paleta: Paleta, private val pr
         asa?.visibility = View.GONE
         tirador?.visibility = View.VISIBLE
         scrollVista?.visibility = View.VISIBLE
+        if (zonaFija.childCount > 0) zonaFija.visibility = View.VISIBLE
         val w = dialogo.window
         if (w != null) {
             if (sinBloqueo) w.addFlags(WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL)
@@ -425,6 +439,30 @@ class Hoja(private val act: Activity, private val paleta: Paleta, private val pr
 
     fun limpiar() {
         contenido.removeAllViews()
+        fijar(null)
+    }
+
+    /**
+     * Deja [v] fija arriba, fuera del scroll (null la quita). [limpiar] la quita, así que cada página decide si la usa.
+     * En la hoja inferior se descuenta su alto del máximo del scroll para que todo siga cabiendo.
+     */
+    fun fijar(v: View?) {
+        zonaFija.removeAllViews()
+        if (v == null) {
+            zonaFija.visibility = View.GONE
+            scrollLimitado?.maxAlto = maxAltoBase
+            return
+        }
+        zonaFija.addView(v)
+        zonaFija.visibility = View.VISIBLE
+        val sl = scrollLimitado
+        if (sl != null) {
+            v.measure(
+                View.MeasureSpec.makeMeasureSpec(act.resources.displayMetrics.widthPixels - dp(32), View.MeasureSpec.EXACTLY),
+                View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED)
+            )
+            sl.maxAlto = maxOf(dp(160), maxAltoBase - v.measuredHeight - dp(8))
+        }
     }
 
     private fun texto(t: String, tam: Float, color: Int, negrita: Boolean = false): TextView {
