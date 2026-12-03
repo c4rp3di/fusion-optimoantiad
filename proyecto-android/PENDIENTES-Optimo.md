@@ -319,3 +319,8 @@ Pestaña «Auditoría» del panel de DevTools; ver README 1.15.0. Pendiente:
 ## Apuntado en 1.70.0
 - «Guardar en el dispositivo» sale en todos los enlaces http(s): en una página web normal guarda su HTML. Si molesta, limitarlo a enlaces con extensión de archivo.
 - Solo se convierte a «raw» GitHub; otros visores (GitLab, Gitea, Bitbucket) se guardarían como página.
+
+## Apuntado en 1.70.1
+- Protección de red local sin DNS rebinding (nombre público → IP privada): haría falta resolver el nombre antes; no se hace.
+- Límites de la auditoría que no se arreglan desde Optimo: fingerprinting, WebRTC con VPN, datos locales en texto plano, firma del APK (clave de Fusion).
+- El aviso del WebView mide días desde la última actualización instalada, no si hay una versión más nueva disponible.
