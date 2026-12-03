@@ -115,7 +115,8 @@ class MainActivity : Activity() {
 
         /** 1 si algún vídeo o audio de la página suena de verdad (no en silencio). */
         private const val JS_SUENA =
-            "(function(){try{if(window.__optimoMudo)return 0;var v=document.querySelectorAll('video,audio');for(var i=0;i<v.length;i++){var e=v[i];" +
+            "(function(){try{if(window.__optimoMudo)return 0;if(window.__optimoSuena)return window.__optimoSuena();" +
+                "var v=document.querySelectorAll('video,audio');for(var i=0;i<v.length;i++){var e=v[i];" +
                 "if(!e.paused&&!e.ended&&e.readyState>2&&!e.muted&&e.volume>0)return 1;}}catch(x){}return 0;})()"
 
         /**
@@ -123,7 +124,8 @@ class MainActivity : Activity() {
          * 3 = un vídeo largo empezado (su posición no se conserva).
          */
         private const val JS_PUEDE_SUSPENDER =
-            "(function(){try{if(!window.__optimoMudo){var v=document.querySelectorAll('video,audio');for(var i=0;i<v.length;i++){var e=v[i];" +
+            "(function(){try{if(!window.__optimoMudo){if(window.__optimoSuena&&window.__optimoSuena())return 1;" +
+                "var v=document.querySelectorAll('video,audio');for(var i=0;i<v.length;i++){var e=v[i];" +
                 "if(!e.paused&&!e.ended&&e.readyState>2&&!e.muted&&e.volume>0)return 1;" +
                 "if(e.currentTime>5&&!e.ended&&isFinite(e.duration)&&e.duration>120)return 3;}}" +
                 "var c=document.querySelectorAll('input:not([type=hidden]):not([type=submit]):not([type=button]),textarea');" +
@@ -281,6 +283,8 @@ class MainActivity : Activity() {
         // De vuelta en primer plano: ya no hace falta el servicio de segundo plano.
         if (ServicioSegundoPlano.corriendo) ServicioSegundoPlano.detener(this)
         actual?.web?.onResume()
+        manejadorSonando.removeCallbacks(sondeoSonido)
+        manejadorSonando.postDelayed(sondeoSonido, 4000L)
         proteccionSitio.revisar() // reanuda el bloqueo donde caducó una pausa y programa la siguiente
         marcarFondo(false)
         // Al volver de otra app el sistema puede haber mostrado sus barras.
@@ -312,6 +316,7 @@ class MainActivity : Activity() {
 
     override fun onPause() {
         super.onPause()
+        manejadorSonando.removeCallbacks(sondeoSonido)
         marcarFondo(true)
         iniciarSegundoPlano()
         guardarSesion()
@@ -420,6 +425,17 @@ class MainActivity : Activity() {
     /** Pestaña que sigue sonando en segundo plano mientras se usa otra (su WebView sigue en pantalla, tapado por la pestaña activa). */
     private var sonando: Pestana? = null
     private val manejadorSonando = Handler(Looper.getMainLooper())
+
+    /**
+     * Mientras la app está en primer plano se pregunta cada 4 s a la página actual si suena: así el altavoz sale también cuando
+     * el sonido empieza tarde (búfer, reproductor propio, anuncio) y el sistema no avisa de ningún cambio en ese momento.
+     */
+    private val sondeoSonido = object : Runnable {
+        override fun run() {
+            comprobarSuena()
+            manejadorSonando.postDelayed(this, 4000L)
+        }
+    }
     private var sinSonar = 0
 
     /** Vigila la pestaña de fondo: si deja de sonar ~45 s se libera, para no mantener un WebView vivo sin motivo. */
@@ -1540,6 +1556,7 @@ class MainActivity : Activity() {
         if (p.appWeb) controlDescargas.instalarPuente(w) else anuncios.instalar(w)
         agenteDev.instalar(w)
         silenciador.instalar(w, p.silenciada)
+        silenciador.instalarDetector(w)
         p.web = w
         return w
     }
