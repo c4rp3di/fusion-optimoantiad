@@ -3682,6 +3682,13 @@ class MainActivity : Activity() {
             add("Abrir en pestaña nueva") { nuevaPestana(enlace, privada) }
             add("Copiar enlace") { copiar(enlace) }
             add("Compartir enlace") { compartir(enlace) }
+            if (EnlacesArchivo.esDescargable(enlace)) {
+                add("Guardar en el dispositivo") {
+                    controlDescargas.descargar(
+                        EnlacesArchivo.destino(enlace), web.settings.userAgentString, null, null, privada
+                    )
+                }
+            }
             if (ReproductorExterno.esMedio(enlace, null) || ReproductorExterno.esMega(enlace)) {
                 if (ReproductorExterno.instalado(this)) {
                     add("Reproducir en Optimo Play") {
