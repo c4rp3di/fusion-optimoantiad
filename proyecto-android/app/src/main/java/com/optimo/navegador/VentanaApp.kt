@@ -143,6 +143,7 @@ class VentanaApp : Activity() {
         s.javaScriptCanOpenWindowsAutomatically = false
         s.allowFileAccess = false
         s.allowContentAccess = false
+        MotorWeb.sinCabeceraApp(s)
         s.userAgentString = s.userAgentString.replace("; wv)", ")")
         blob = BlobApp(this, app)
         blob.instalar(web)
