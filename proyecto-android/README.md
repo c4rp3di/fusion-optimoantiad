@@ -1123,3 +1123,10 @@ Sin compilar ni probar todavía (sobre 1.51.0). Cierra los pendientes de pestañ
 
 - En Aspecto › Barras, la **vista previa de la barra se queda fija en la parte de arriba** del panel mientras se hace scroll por los botones, anchos y filas: los cambios se ven al instante aunque se esté muy abajo.
 - Mecanismo nuevo y reutilizable en `Hoja`: `fijar(vista)` deja una vista fuera del scroll (la quita `limpiar()`, así cada página decide si la usa); al plegar la hoja inferior también se pliega. En la hoja inferior se descuenta su alto del máximo del scroll.
+
+## 1.70.0 — Guardar un enlace en el dispositivo
+
+- Pulsación larga sobre un enlace › **«Guardar en el dispositivo»** (junto a Abrir, Copiar y Compartir): descarga lo que hay detrás del enlace sin abrirlo, como ya se hacía con las imágenes. Respeta «Confirmar antes de descargar» (se puede cambiar el nombre), «Solo con Wi-Fi» y la lista de Descargas (salvo en privada).
+- Los enlaces de archivos de **GitHub** (`github.com/usuario/repo/blob/rama/ruta`, que apuntan a una página que muestra el archivo) se guardan desde su dirección **raw**, así se obtiene el archivo y no la página (p. ej. `es_50k.txt`).
+- Va por la descarga normal, así que no pasa por el visor de PDF/texto: se guarda siempre.
+- Código en `EnlacesArchivo.kt`; en MainActivity solo se añade la entrada del menú.
