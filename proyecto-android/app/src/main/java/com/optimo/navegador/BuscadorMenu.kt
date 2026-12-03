@@ -116,6 +116,8 @@ object BuscadorMenu {
             e("Herramientas de desarrollo: capturar desde el inicio", gen, "🛠", "dev captura", AccionMenu.DEV_CAPTURA),
             e("Copia de seguridad", gen, "💽", "exportar importar backup restaurar", AccionMenu.COPIA),
             e("Buscador universal", "Menú", "🔍", "buscar todo pestanas marcadores historial descargas reglas arroba filtro", AccionMenu.BUSCADOR),
+            e("Proteger tu red local", gen, "🛡", "router nas localhost lan bloquear webs red privada", pagina = MenuLateral.GENERAL),
+            e("Motor web (WebView): actualizar", gen, "🧩", "webview chromium actualizar seguridad version", pagina = MenuLateral.GENERAL),
             e("Acerca de Optimo", gen, "ℹ", "version informacion licencia", AccionMenu.ACERCA)
         )
     }
