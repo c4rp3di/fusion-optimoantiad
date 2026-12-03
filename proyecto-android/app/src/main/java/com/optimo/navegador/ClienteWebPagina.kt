@@ -132,6 +132,13 @@ class ClienteWebPagina(private val p: Pestana, private val ajustes: Ajustes, pri
         if (request != null && request.url.host == VisorArchivos.HOST) return VisorArchivos.responder(request.url)
         // Aplicación web local: el archivo se sirve solo a la pestaña que lo abrió y solo para su propio origen.
         if (request != null && p.appWeb && request.url.host == p.appHost) return AppLocal.respuesta(request.url)
+        // Una web de internet no puede pedir cosas a tu red local (router, NAS, localhost) desde dentro de la página; navegar tú a ellas sí.
+        if (request != null && !request.isForMainFrame && ajustes.bloquearRedLocal && !p.appWeb && !p.sinConexion && p.url.startsWith("http")) {
+            val destino = (request.url.host ?: "").lowercase()
+            if ((Omnibox.esLocal(destino) || destino == "0.0.0.0") && !Omnibox.esLocal(Omnibox.hostDe(p.url).lowercase())) {
+                return WebResourceResponse("text/plain", "utf-8", 403, "Bloqueado", emptyMap<String, String>(), java.io.ByteArrayInputStream(ByteArray(0)))
+            }
+        }
         if (request != null && request.isForMainFrame && p.esEmergente && !p.libre && g.vigilarEmergente(p, request.url)) {
             // Emergente de anuncios: no llega a salir la petición.
             return WebResourceResponse("text/plain", "utf-8", java.io.ByteArrayInputStream(ByteArray(0)))
