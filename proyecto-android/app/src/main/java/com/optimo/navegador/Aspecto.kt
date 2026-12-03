@@ -481,8 +481,8 @@ class PanelAspecto(
             repintar()
         }
         val b = BarraConfig.barra(barraSel)
-        hoja.seccion("Vista previa")
-        hoja.agregar(vistaPreviaBarra(b))
+        // La vista previa queda fija arriba: se ven los cambios aunque se esté más abajo en la lista de botones.
+        hoja.fijar(vistaPreviaBarra(b))
         if (b.filas.isEmpty()) {
             hoja.nota("Esta barra no tiene botones, así que no se ve. Añade alguno.")
         } else {
