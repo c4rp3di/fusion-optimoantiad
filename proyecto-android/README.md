@@ -1118,3 +1118,8 @@ Sin compilar ni probar todavía (sobre 1.51.0). Cierra los pendientes de pestañ
 - Silenciar una pestaña sigue funcionando igual: una pestaña silenciada no cuenta como sonando.
 - Probado con un navegador simulado (`node pruebas/audio/detectar.test.js`): silencio, vídeo en la página, vídeo en silencio, `new Audio()` fuera de la página, Web Audio con señal y sin ella, aviso desde un iframe y pestaña silenciada.
 - El Kotlin, sin compilar ni probar en el móvil. Por probar en páginas con sonido que no sean YouTube: un reproductor de música web, un vídeo incrustado (Vimeo, Dailymotion…), un juego con sonido y una página que reproduce con `new Audio()`.
+
+## 1.69.4 — Vista previa de las barras fija arriba
+
+- En Aspecto › Barras, la **vista previa de la barra se queda fija en la parte de arriba** del panel mientras se hace scroll por los botones, anchos y filas: los cambios se ven al instante aunque se esté muy abajo.
+- Mecanismo nuevo y reutilizable en `Hoja`: `fijar(vista)` deja una vista fuera del scroll (la quita `limpiar()`, así cada página decide si la usa); al plegar la hoja inferior también se pliega. En la hoja inferior se descuenta su alto del máximo del scroll.
