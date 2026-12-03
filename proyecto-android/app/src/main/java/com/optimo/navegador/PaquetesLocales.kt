@@ -271,7 +271,9 @@ object PaquetesLocales {
         val rel = Uri.decode(uri.encodedPath ?: "/").trimStart('/')
         var f = if (rel.isEmpty()) File(raiz, "index.html") else File(raiz, rel)
         try {
-            if (!f.canonicalPath.startsWith(raiz.canonicalPath)) return noEncontrado()
+            val base = raiz.canonicalPath
+            val ruta = f.canonicalPath
+            if (ruta != base && !ruta.startsWith(base + File.separator)) return noEncontrado()
         } catch (e: Exception) {
             return noEncontrado()
         }
