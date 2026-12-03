@@ -1130,3 +1130,11 @@ Sin compilar ni probar todavía (sobre 1.51.0). Cierra los pendientes de pestañ
 - Los enlaces de archivos de **GitHub** (`github.com/usuario/repo/blob/rama/ruta`, que apuntan a una página que muestra el archivo) se guardan desde su dirección **raw**, así se obtiene el archivo y no la página (p. ej. `es_50k.txt`).
 - Va por la descarga normal, así que no pasa por el visor de PDF/texto: se guarda siempre.
 - Código en `EnlacesArchivo.kt`; en MainActivity solo se añade la entrada del menú.
+
+## 1.70.1 — Endurecimiento tras la auditoría de seguridad
+
+1. **Sin `X-Requested-With`:** el WebView mandaba a todas las webs la cabecera con el nombre del paquete (`com.optimo.navegador`), que delata la app y sirve para fingerprinting. Se quita en las pestañas y en las aplicaciones instaladas (`MotorWeb.sinCabeceraApp`; solo en WebView que lo admite).
+2. **Red local protegida** (Menú › General › «Proteger tu red local», activado por defecto): una página de internet ya no puede pedir nada, desde dentro de la página (imágenes, fetch, iframes…), a direcciones privadas (192.168.x.x, 10.x, 172.16-31.x, 169.254.x.x, localhost, .local, 0.0.0.0, IPv6 locales) — así un sitio no puede tocar tu router, NAS o servicios locales. Navegar tú a esas direcciones sigue funcionando; una página que ya es local puede usar la red local; las aplicaciones instaladas no se ven afectadas (por ejemplo el receptor SDR). Límite: no detecta nombres de dominio públicos que apunten a una IP privada (DNS rebinding).
+3. **Archivos de otras apps con confirmación:** si otra aplicación abre un .html con Optimo (`content://` o `file://`), se pregunta antes, mostrando el archivo y la app que lo envía. Además se rechazan rutas `file://` que apunten a los datos privados de Optimo.
+4. **Apps locales:** la comprobación de ruta en `PaquetesLocales.servir` ahora exige el separador (antes una carpeta de nombre parecido habría pasado).
+5. **Motor web (WebView):** nueva fila en Menú › General, antes de «Acerca de», con la versión del WebView y cuándo se actualizó por última vez; si lleva más de 60 días sin actualizarse se marca con «Actualizar». Al tocarla: buscar actualización en la tienda (o ficha de la app en el sistema).
