@@ -531,7 +531,18 @@ class MenuLateral(
         hoja.fila("Archivos .html y aplicaciones", "Cómo se abren, aplicaciones guardadas", g.htmlLocales(), icono = "📄") { ir(HTMLLOCAL) }
         hoja.fila("Aplicaciones instaladas", "Avisos de instalación, tus aplicaciones y sitios rechazados", AppsInstaladas.todas().size.toString(), icono = "📲") { ir(APPS_INST) }
         hoja.interruptor("Herramientas de desarrollo: capturar desde el inicio", "Recarga las páginas abiertas para aplicarlo", g.devCaptura()) { hacer(AccionMenu.DEV_CAPTURA) }
+        hoja.interruptor(
+            "Proteger tu red local", "Las webs de internet no pueden pedir nada a tu router, NAS o localhost desde la página",
+            ajustes.bloquearRedLocal
+        ) { v -> ajustes.bloquearRedLocal = v }
         hoja.fila("Copia de seguridad", "Exportar e importar tus datos", icono = "💽") { hacer(AccionMenu.COPIA) }
+        val motor = MotorWeb.estado()
+        if (motor != null) {
+            hoja.fila(
+                "Motor web (WebView)", motor.detalle() + (if (motor.viejo) " · conviene actualizarlo" else ""),
+                if (motor.viejo) "Actualizar" else null, motor.viejo, "🧩"
+            ) { MotorWeb.menu(act, paleta, privada) }
+        }
         hoja.fila("Acerca de Optimo", icono = "ℹ") { hacer(AccionMenu.ACERCA) }
     }
 }
