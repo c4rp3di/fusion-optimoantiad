@@ -1109,3 +1109,12 @@ Sin compilar ni probar todavía (sobre 1.51.0). Cierra los pendientes de pestañ
 - En el gestor aparece como «Nueva pestaña» (tarjeta «+» en miniaturas, fila en lista), **sin ✕**, sin depender de filtros ni de la búsqueda y sin contarse en «Pestañas · N». Tocarla va a la pantalla de inicio; al abrir un sitio desde ella, esa pestaña pasa a ser del sitio y aparece una «Nueva pestaña» nueva al final.
 - «Cerrar todas» deja la entrada «Nueva pestaña». Las pestañas privadas no tienen entrada fija: la de inicio privada se crea al pulsar «Privada».
 - Sustituye a la fila extra «＋ Nueva pestaña» de la 1.69.0 (ahora es la propia pestaña de inicio).
+
+## 1.69.3 — El altavoz sale en más páginas con sonido
+
+- **Causa:** el altavoz de la barra solo salía en páginas como YouTube porque la detección de sonido solo miraba los `<video>` y `<audio>` que están en el documento principal. No veía los medios que no se añaden a la página (`new Audio().play()`), los de reproductores dentro de iframes, los de Shadow DOM ni el sonido de Web Audio (juegos, reproductores propios).
+- **Detector nuevo** (`assets/audio/detectar.js`, instalado por `Silenciador` al empezar cada documento y cada iframe): registra los elementos que se ponen a reproducir, mide la señal que llega al altavoz en Web Audio y hace que los iframes avisen a la página principal mientras suena algo. Deja `window.__optimoSuena()`, que usan el altavoz de la barra, el gestor de pestañas, «audio al cambiar de pestaña» y la suspensión de pestañas. Si el WebView no admite scripts de inicio, se inyecta al empezar cada página.
+- **Sondeo cada 4 s** de la página actual mientras la app está en primer plano: el altavoz también sale cuando el sonido empieza tarde (búfer, anuncio previo) y el sistema no avisa de ningún cambio.
+- Silenciar una pestaña sigue funcionando igual: una pestaña silenciada no cuenta como sonando.
+- Probado con un navegador simulado (`node pruebas/audio/detectar.test.js`): silencio, vídeo en la página, vídeo en silencio, `new Audio()` fuera de la página, Web Audio con señal y sin ella, aviso desde un iframe y pestaña silenciada.
+- El Kotlin, sin compilar ni probar en el móvil. Por probar en páginas con sonido que no sean YouTube: un reproductor de música web, un vídeo incrustado (Vimeo, Dailymotion…), un juego con sonido y una página que reproduce con `new Audio()`.
