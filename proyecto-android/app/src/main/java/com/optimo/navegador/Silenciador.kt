@@ -20,12 +20,27 @@ class Silenciador(contexto: Context) {
     private val plantilla: String by lazy {
         try { c.assets.open("audio/silenciar.js").bufferedReader().use { it.readText() } } catch (e: Exception) { "" }
     }
+    /** Detector de sonido (assets/audio/detectar.js): deja window.__optimoSuena() para saber si la página suena de verdad. */
+    private val detector: String by lazy {
+        try { c.assets.open("audio/detectar.js").bufferedReader().use { it.readText() } } catch (e: Exception) { "" }
+    }
+    private val detectores = WeakHashMap<WebView, ScriptHandler>()
     private val manejadores = WeakHashMap<WebView, ScriptHandler>()
     private val soportaInicio: Boolean by lazy {
         try { WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT) } catch (e: Throwable) { false }
     }
 
     private fun guion(silenciada: Boolean): String = plantilla.replace("__MUTE__", if (silenciada) "true" else "false")
+
+    /** Instala el detector de sonido en todos los documentos y iframes de la pestaña (una sola vez por WebView). */
+    fun instalarDetector(web: WebView) {
+        if (!soportaInicio || detector.isEmpty() || detectores.containsKey(web)) return
+        try {
+            detectores[web] = WebViewCompat.addDocumentStartJavaScript(web, detector, setOf("*"))
+        } catch (e: Exception) {
+            // Sin script de inicio: alEmpezar() lo inyecta al comenzar cada página.
+        }
+    }
 
     /** (Re)registra el script de inicio con el estado actual. Llamar al crear el WebView y en cada cambio. */
     fun instalar(web: WebView, silenciada: Boolean) {
@@ -54,7 +69,9 @@ class Silenciador(contexto: Context) {
 
     /** Respaldo si el WebView no admite scripts de inicio de documento. */
     fun alEmpezar(web: WebView, silenciada: Boolean) {
-        if (soportaInicio || !silenciada || plantilla.isEmpty()) return
+        if (soportaInicio) return
+        if (detector.isNotEmpty()) web.evaluateJavascript(detector, null)
+        if (!silenciada || plantilla.isEmpty()) return
         web.evaluateJavascript(guion(true), null)
     }
 }
