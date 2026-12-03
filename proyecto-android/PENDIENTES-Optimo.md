@@ -315,3 +315,7 @@ Pestaña «Auditoría» del panel de DevTools; ver README 1.15.0. Pendiente:
 
 ## Apuntado en 1.69.4
 - Con la vista previa fija, el título de la página y las fichas «Barra superior / inferior» siguen dentro del scroll (se van al bajar). Si se quiere cambiar de barra sin subir, se pueden fijar también.
+
+## Apuntado en 1.70.0
+- «Guardar en el dispositivo» sale en todos los enlaces http(s): en una página web normal guarda su HTML. Si molesta, limitarlo a enlaces con extensión de archivo.
+- Solo se convierte a «raw» GitHub; otros visores (GitLab, Gitea, Bitbucket) se guardarían como página.
