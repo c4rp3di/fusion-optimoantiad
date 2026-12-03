@@ -308,3 +308,7 @@ Pestaña «Auditoría» del panel de DevTools; ver README 1.15.0. Pendiente:
 - Los accesos de inicio de las aplicaciones instaladas (sección «Aplicaciones») no se editan con la pulsación larga; se gestionan en Menú › General › Aplicaciones instaladas.
 - Con origen «marcadores» el límite de accesos corta por cantidad al copiar a la lista propia (los visibles).
 - Varias pestañas de inicio abiertas siguen apareciendo cada una; si molestan, un «Cerrar pestañas de inicio sobrantes» en el menú ⋯ del gestor.
+
+## Apuntado en 1.69.3
+- Detección de sonido: si alguna página sigue sin mostrar el altavoz, mirar si reproduce con WebRTC puro (llamadas) o con `AudioWorklet` sin pasar por `connect` al destino; el detector solo ve medios HTML y Web Audio conectado al destino.
+- Posible falso positivo: una página con Web Audio que emite ruido de fondo casi inaudible (umbral de 3/128). Ajustar el umbral si se ve.
