@@ -4029,7 +4029,11 @@ class MainActivity : Activity() {
             val d = i.data
             if (d != null) {
                 val esquema = d.scheme?.lowercase()
-                if (esquema == "content" || esquema == "file") confirmarArchivoExterno(d, i.type?.lowercase()) else abrirDesdeFuera(d.toString())
+                if (esquema == "content" || esquema == "file") {
+                    if (ajustes.rechazarRutasPropias && rutaPropia(d)) toast("Archivo bloqueado por seguridad") else abrirArchivoLocal(d, i.type?.lowercase())
+                } else {
+                    abrirDesdeFuera(d.toString())
+                }
             }
         } else if (i.action == Intent.ACTION_SEND) {
             val t = i.getStringExtra(Intent.EXTRA_TEXT)
@@ -4081,27 +4085,12 @@ class MainActivity : Activity() {
      * Un .html del dispositivo abierto desde otra app (gestor de archivos, descargas…). Se copia a la caché (máximo 20 MB) y se muestra
      * en el visor sin red. Los recursos de la misma carpeta (imágenes, estilos) no se cargan: Android solo da acceso al archivo.
      */
-    /**
-     * Otra app quiere abrir un .html en Optimo: se pide confirmación (muestra qué archivo y qué app lo envía) y se rechazan las rutas
-     * `file://` que apuntan a los datos privados de Optimo (ajustes, sesión, bases de datos), que otra app podría intentar mostrar.
-     */
-    private fun confirmarArchivoExterno(uri: Uri, tipo: String?) {
-        if (uri.scheme == "file") {
-            val ruta = try { File(uri.path ?: "").canonicalPath } catch (e: Exception) { "" }
-            val propias = listOfNotNull(applicationInfo.dataDir, filesDir.parent).map { File(it).canonicalPath }
-            if (ruta.isEmpty() || propias.any { ruta == it || ruta.startsWith(it + File.separator) }) {
-                toast("Archivo bloqueado por seguridad")
-                return
-            }
-        }
-        val nombre = nombreDeArchivo(uri)
-        val origen = try { referrer?.host } catch (e: Exception) { null }
-        val quien = if (origen.isNullOrEmpty()) "Otra aplicación" else "La aplicación " + origen
-        Dialogos.confirmar(
-            this, paleta, false, "Abrir archivo en Optimo",
-            quien + " quiere abrir «" + nombre + "» en Optimo. Se mostrará sin conexión a internet.",
-            "Abrir", false
-        ) { abrirArchivoLocal(uri, tipo) }
+    /** Con «Rechazar rutas a datos privados» (Protección) activado, rechaza, sin preguntar nada, las rutas `file://` que apuntan a los datos privados de Optimo (ajustes, sesión, bases de datos). */
+    private fun rutaPropia(uri: Uri): Boolean {
+        if (uri.scheme != "file") return false
+        val ruta = try { File(uri.path ?: "").canonicalPath } catch (e: Exception) { "" }
+        val propias = listOfNotNull(applicationInfo.dataDir, filesDir.parent).map { File(it).canonicalPath }
+        return ruta.isEmpty() || propias.any { ruta == it || ruta.startsWith(it + File.separator) }
     }
 
     private fun abrirArchivoLocal(uri: Uri, tipo: String?) {
