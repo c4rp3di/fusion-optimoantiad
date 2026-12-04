@@ -311,6 +311,10 @@ class CentroProteccion(
             ajustes.httpsPrimero = v
             repintar()
         }
+        hoja.interruptor(
+            "Rechazar archivos con rutas privadas", "Otra app no podrá hacer que Optimo muestre sus propios datos internos (file://)",
+            ajustes.rechazarRutasPropias
+        ) { v -> ajustes.rechazarRutasPropias = v }
 
         // ---- privacidad
         hoja.seccion("Privacidad y datos")
