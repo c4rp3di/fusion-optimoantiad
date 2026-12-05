@@ -148,6 +148,11 @@ object InstalarApp {
         }
     }
 
+    /** Un .zip o .html que llega de otra app («Abrir con Optimo»): se prepara y se abre la hoja de instalación; nada se instala sin confirmar. */
+    fun desdeUri(act: Activity, paleta: Paleta, ajustes: Ajustes, uri: Uri, alInstalar: () -> Unit) {
+        preparar(act, uri) { p -> abrirHoja(act, paleta, ajustes, "", p.info.nombre, p.info, alInstalar, p) }
+    }
+
     /** Instala como aplicación un .html que ya tenía Optimo como aplicación web guardada. Sus datos nuevos empiezan vacíos (perfil propio). */
     fun desdeAppWeb(act: Activity, paleta: Paleta, ajustes: Ajustes, reg: AppRegistrada, alInstalar: () -> Unit) {
         Thread {
