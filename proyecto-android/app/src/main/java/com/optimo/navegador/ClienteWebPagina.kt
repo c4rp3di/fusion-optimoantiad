@@ -347,16 +347,17 @@ class ClienteWebPagina(private val p: Pestana, private val ajustes: Ajustes, pri
         val dialogo = g.nuevoDialogo()
             .setTitle("Certificado no válido")
             .setMessage(sb.toString())
-            .setPositiveButton("Volver") { _, _ -> handler.cancel() }
+            .setPositiveButton("Volver") { _, _ -> dialogoSsl = false; handler.cancel() }
             .setNegativeButton("Solo esta sesión") { _, _ ->
+                dialogoSsl = false
                 ExcepcionesSsl.anadir(ExcepcionSsl(sitio, huella, motivos, ahora, 0L, p.privada))
                 handler.proceed()
             }
-            .setOnCancelListener { handler.cancel() }
-            .setOnDismissListener { dialogoSsl = false }
+            .setOnCancelListener { dialogoSsl = false; handler.cancel() }
         dialogoSsl = true
         if (!p.privada) {
             dialogo.setNeutralButton("Recordar " + Certificados.etiquetaDuracion(duracion)) { _, _ ->
+                dialogoSsl = false
                 ExcepcionesSsl.anadir(ExcepcionSsl(sitio, huella, motivos, ahora, ahora + duracion, false))
                 handler.proceed()
             }
