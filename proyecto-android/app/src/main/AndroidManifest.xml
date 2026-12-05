@@ -113,6 +113,16 @@
                 <data android:mimeType="application/xhtml+xml" />
             </intent-filter>
 
+            <!-- Abrir con Optimo un .zip del dispositivo: abre la hoja de «Instalar aplicación» (nada se instala sin confirmar) -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:scheme="content" />
+                <data android:scheme="file" />
+                <data android:mimeType="application/zip" />
+                <data android:mimeType="application/x-zip-compressed" />
+            </intent-filter>
+
             <intent-filter>
                 <action android:name="android.intent.action.SEND" />
                 <category android:name="android.intent.category.DEFAULT" />
