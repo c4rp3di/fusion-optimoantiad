@@ -52,6 +52,9 @@ interface AnfitrionWeb {
     fun devAlNavegar(p: Pestana)
     fun devAlCargada(p: Pestana)
     fun agregarHistorial(titulo: String, url: String)
+
+    /** Aviso breve al usuario. */
+    fun avisar(texto: String)
 }
 
 /**
@@ -60,6 +63,8 @@ interface AnfitrionWeb {
  * pestaña si el proceso de render muere.
  */
 class ClienteWebPagina(private val p: Pestana, private val ajustes: Ajustes, private val g: AnfitrionWeb) : WebViewClient() {
+
+    private var dialogoSsl = false
 
     companion object {
         /** Ancho de maquetación (px) que se fuerza en la versión de escritorio, como hace Chrome con «Sitio para ordenador». */
@@ -80,6 +85,17 @@ class ClienteWebPagina(private val p: Pestana, private val ajustes: Ajustes, pri
                 // Visor sin red: un enlace tocado se abre de verdad en una pestaña normal.
                 if (request.isForMainFrame && request.hasGesture()) g.nuevaPestana(uri.toString())
                 return true
+            }
+            // Una página de internet no puede llevarte sola (script o redirección) a un equipo de tu red local: tocar tú un enlace sí vale,
+            // y escribir la dirección tampoco pasa por aquí.
+            if (request.isForMainFrame && ajustes.bloquearRedLocal && !p.appWeb && !p.sinConexion && p.url.startsWith("http") &&
+                (!request.hasGesture() || request.isRedirect)
+            ) {
+                val destino = (uri.host ?: "").lowercase()
+                if (Omnibox.esLocal(destino) && !Omnibox.esLocal(Omnibox.hostDe(p.url).lowercase())) {
+                    g.avisar("Bloqueado: la página intentó llevarte a un equipo de tu red local")
+                    return true
+                }
             }
             // Enlace tocado a un vídeo/audio/torrent: según Ajustes se abre aquí, se pregunta o va a otra app.
             if (request.isForMainFrame && request.hasGesture() && ajustes.modoMedio != 1) {
@@ -117,6 +133,8 @@ class ClienteWebPagina(private val p: Pestana, private val ajustes: Ajustes, pri
             else if (p.inicio && uri.host == "local" && request.hasGesture()) g.abrirMarcadorLocal(uri.toString())
             return true
         }
+        // data: y javascript: como página principal solo si los tocas tú (una web no puede llevarte sola a un data:text/html falso).
+        if ((esquema == "data" || esquema == "javascript") && request.isForMainFrame && !request.hasGesture() && !p.sinConexion && !p.appWeb) return true
         if (esquema == "about" || esquema == "blob" || esquema == "data" || esquema == "javascript") return false
         if (esquema == "file" || esquema == "content") return true
         if (esquema == "magnet") {
@@ -207,7 +225,8 @@ class ClienteWebPagina(private val p: Pestana, private val ajustes: Ajustes, pri
         if (ajustes.guardarHistorial && !p.privada && !p.inicio && !p.appWeb && url != null && !VisorArchivos.esVisor(url) && titulo != Paginas.TITULO_ERROR &&
             (url.startsWith("http://") || url.startsWith("https://"))
         ) {
-            g.agregarHistorial(if (titulo.isNotEmpty()) titulo else url, url)
+            val limpia = Omnibox.sinCredenciales(url)
+            g.agregarHistorial(if (titulo.isNotEmpty()) titulo else limpia, limpia)
         }
         if (g.esActual(p)) g.actualizarUi()
         if (view != null && url != null) g.paginaLista(p, view, url)
@@ -234,7 +253,7 @@ class ClienteWebPagina(private val p: Pestana, private val ajustes: Ajustes, pri
         if (view == null || request == null || !request.isForMainFrame) return
         val fallida = request.url.toString()
         val descripcion = error?.description?.toString() ?: "Error de red"
-        if (descripcion.contains("ERR_ABORTED")) return
+        if (error?.errorCode == -3 || descripcion.contains("ERR_ABORTED")) return
         val original = p.mejoradoDesde
         if (original != null && fallida.startsWith("https://") &&
             Omnibox.hostDe(original).equals(request.url.host ?: "", ignoreCase = true) &&
@@ -309,6 +328,11 @@ class ClienteWebPagina(private val p: Pestana, private val ajustes: Ajustes, pri
             }
             return
         }
+        // Si ya hay un aviso de certificado abierto en esta pestaña, los errores que lleguen mientras tanto se cancelan sin apilar avisos.
+        if (dialogoSsl) {
+            handler.cancel()
+            return
+        }
         val cambiado = ExcepcionesSsl.hayOtraHuella(sitio, huella, p.privada)
         val ahora = System.currentTimeMillis()
         val duracion = Certificados.duracionRecordar(motivos)
@@ -329,6 +353,8 @@ class ClienteWebPagina(private val p: Pestana, private val ajustes: Ajustes, pri
                 handler.proceed()
             }
             .setOnCancelListener { handler.cancel() }
+            .setOnDismissListener { dialogoSsl = false }
+        dialogoSsl = true
         if (!p.privada) {
             dialogo.setNeutralButton("Recordar " + Certificados.etiquetaDuracion(duracion)) { _, _ ->
                 ExcepcionesSsl.anadir(ExcepcionSsl(sitio, huella, motivos, ahora, ahora + duracion, false))
