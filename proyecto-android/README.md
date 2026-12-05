@@ -1161,3 +1161,8 @@ Sin compilar ni probar todavía (sobre 1.51.0). Cierra los pendientes de pestañ
 ## 1.70.5
 
 - Corrige el error de compilación de 1.70.4 (`DialogoHoja` no tiene listener de cierre; el control de «un aviso a la vez» se libera en cada botón y al cancelar).
+
+## 1.70.6
+
+- Corrige el bucle de recarga en webs con certificado inválido: el favicon de la página de error volvía a provocar la carga de la página de error. Ahora, mostrando ya la página de error, los fallos de certificado de recursos sueltos solo se cancelan.
+- Quitada la comprobación errorCode == -3 (no corresponde a ERR_ABORTED en Android); se mantiene la comprobación por texto.
