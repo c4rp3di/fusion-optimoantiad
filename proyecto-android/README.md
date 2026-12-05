@@ -1166,3 +1166,7 @@ Sin compilar ni probar todavía (sobre 1.51.0). Cierra los pendientes de pestañ
 
 - Corrige el bucle de recarga en webs con certificado inválido: el favicon de la página de error volvía a provocar la carga de la página de error. Ahora, mostrando ya la página de error, los fallos de certificado de recursos sueltos solo se cancelan.
 - Quitada la comprobación errorCode == -3 (no corresponde a ERR_ABORTED en Android); se mantiene la comprobación por texto.
+
+## 1.70.7
+
+- **Abrir .zip con Optimo:** Optimo aparece en «Abrir con» para archivos .zip (gestor de archivos, descargas…) y abre la hoja de «Instalar aplicación», igual que «Instalar desde un archivo» en Menú › Aplicaciones instaladas. Nada se instala sin pulsar Instalar. Un zip sin index.html da el aviso habitual.
