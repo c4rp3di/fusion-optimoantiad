@@ -4098,6 +4098,12 @@ class MainActivity : Activity() {
     private fun abrirArchivoLocal(uri: Uri, tipo: String?) {
         val nombre = nombreDeArchivo(uri)
         val minuscula = nombre.lowercase()
+        val esZip = tipo == "application/zip" || tipo == "application/x-zip-compressed" || minuscula.endsWith(".zip")
+        if (esZip) {
+            // Un .zip: se ofrece instalarlo como aplicación local (la hoja de siempre, con confirmación).
+            InstalarApp.desdeUri(this, paleta, ajustes, uri) { avisoPwa.refrescar() }
+            return
+        }
         val esHtml = tipo == "text/html" || tipo == "application/xhtml+xml" ||
             minuscula.endsWith(".html") || minuscula.endsWith(".htm") || minuscula.endsWith(".xhtml")
         if (!esHtml) {
