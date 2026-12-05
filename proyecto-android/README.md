@@ -1157,3 +1157,7 @@ Sin compilar ni probar todavía (sobre 1.51.0). Cierra los pendientes de pestañ
 - **Errores:** `ERR_ABORTED` se detecta por código de error (-3), no solo por texto.
 - **Avisos de certificado:** si ya hay un aviso abierto en la pestaña, los errores que lleguen mientras tanto se cancelan en vez de apilar avisos.
 - Nuevo `AnfitrionWeb.avisar` (mensaje breve).
+
+## 1.70.5
+
+- Corrige el error de compilación de 1.70.4 (`DialogoHoja` no tiene listener de cierre; el control de «un aviso a la vez» se libera en cada botón y al cancelar).
