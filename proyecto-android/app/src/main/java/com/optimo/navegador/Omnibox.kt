@@ -124,16 +124,36 @@ object Omnibox {
     /** Hosts a los que se accede por http por defecto: red local (localhost, .local e IP de rangos privados). */
     fun esLocal(host: String): Boolean {
         val h = host.lowercase()
-        if (h == "localhost" || h.endsWith(".localhost") || h.endsWith(".local")) return true
+        if (h == "localhost" || h.endsWith(".localhost") || h.endsWith(".local") || h.endsWith(".lan") ||
+            h.endsWith(".internal") || h == "home.arpa" || h.endsWith(".home.arpa")
+        ) return true
         if (h.startsWith("[")) {
-            return h == "[::1]" || h.startsWith("[fe80:") || h.startsWith("[fc") || h.startsWith("[fd")
+            if (h == "[::1]" || h == "[::]" || h.startsWith("[fc") || h.startsWith("[fd") ||
+                h.startsWith("[fe8") || h.startsWith("[fe9") || h.startsWith("[fea") || h.startsWith("[feb")
+            ) return true
+            // IPv4 dentro de IPv6 (::ffff:192.168.1.1, que el WebView normaliza a ::ffff:c0a8:101).
+            if (h.startsWith("[::ffff:") && h.endsWith("]")) {
+                val resto = h.substring(8, h.length - 1)
+                if (resto.contains('.')) return esLocal(resto)
+                val g = resto.split(':')
+                if (g.size == 2) {
+                    val alto = g[0].toIntOrNull(16) ?: return false
+                    val bajo = g[1].toIntOrNull(16) ?: return false
+                    return esLocal((alto shr 8).toString() + "." + (alto and 255) + "." + (bajo shr 8) + "." + (bajo and 255))
+                }
+            }
+            return false
         }
         val partes = h.split('.')
         if (partes.size != 4 || partes.any { p -> p.isEmpty() || !p.all { c -> c.isDigit() } }) return false
         val a = partes[0].toIntOrNull() ?: return false
         val b = partes[1].toIntOrNull() ?: return false
-        return a == 10 || a == 127 || (a == 192 && b == 168) || (a == 172 && b in 16..31) || (a == 169 && b == 254)
+        return a == 0 || a == 10 || a == 127 || (a == 192 && b == 168) || (a == 172 && b in 16..31) ||
+            (a == 169 && b == 254) || (a == 100 && b in 64..127)
     }
+
+    /** La dirección sin «usuario:clave@», para no guardar credenciales en el historial. */
+    fun sinCredenciales(url: String): String = url.replace(Regex("^([a-zA-Z][a-zA-Z0-9+.-]*://)[^/?#@]*@"), "$1")
 
     fun codificar(q: String): String = URLEncoder.encode(q, "UTF-8")
 }
