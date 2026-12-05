@@ -2723,6 +2723,8 @@ class MainActivity : Activity() {
         override fun agenteAlEmpezar(w: WebView) = agenteDev.alEmpezar(w)
         override fun silenciadorAlEmpezar(w: WebView, silenciada: Boolean) = silenciador.alEmpezar(w, silenciada)
 
+        override fun avisar(texto: String) = toast(texto)
+
         override fun devAlNavegar(p: Pestana) {
             if (p === actual && ::herramientas.isInitialized) herramientas.alNavegar()
         }
