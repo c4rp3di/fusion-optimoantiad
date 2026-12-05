@@ -253,7 +253,7 @@ class ClienteWebPagina(private val p: Pestana, private val ajustes: Ajustes, pri
         if (view == null || request == null || !request.isForMainFrame) return
         val fallida = request.url.toString()
         val descripcion = error?.description?.toString() ?: "Error de red"
-        if (error?.errorCode == -3 || descripcion.contains("ERR_ABORTED")) return
+        if (descripcion.contains("ERR_ABORTED")) return
         val original = p.mejoradoDesde
         if (original != null && fallida.startsWith("https://") &&
             Omnibox.hostDe(original).equals(request.url.host ?: "", ignoreCase = true) &&
@@ -277,7 +277,10 @@ class ClienteWebPagina(private val p: Pestana, private val ajustes: Ajustes, pri
         if (handler == null) return
         val urlError = error?.url ?: ""
         val host = Omnibox.hostDe(urlError).lowercase()
-        val esPrincipal = host.isNotEmpty() && host == Omnibox.hostDe(p.url).lowercase()
+        // Si ya se está mostrando la página de error, un fallo de certificado es de un recurso suelto (p. ej. el favicon, que se pide con la
+        // dirección base de la web real): no es la página principal y no debe volver a cargar la página de error (bucle).
+        val mostrandoError = view?.title == Paginas.TITULO_ERROR
+        val esPrincipal = !mostrandoError && host.isNotEmpty() && host == Omnibox.hostDe(p.url).lowercase()
         val motivos = if (error != null) Certificados.motivos(error) else Certificados.OTRO
         val motivo = Certificados.frase(motivos)
         // Un fallo de certificado jamás debe acabar degradado a http.
