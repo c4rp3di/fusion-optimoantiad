@@ -1147,3 +1147,13 @@ Sin compilar ni probar todavía (sobre 1.51.0). Cierra los pendientes de pestañ
 
 - Abrir un .html desde el gestor de archivos u otra app vuelve exactamente al comportamiento anterior a la auditoría.
 - Opcional: Protección › «Rechazar archivos con rutas privadas» (**desactivado por defecto**): si se activa, se rechazan los `file://` que apunten a los datos privados de Optimo (ajustes, sesión, bases de datos).
+
+## 1.70.4 — Más endurecimiento (sin cambiar el funcionamiento)
+
+- **Una web no puede llevarte sola a tu red local:** si una página de internet intenta navegar a un equipo local (192.168.x.x, 10.x, localhost, .lan…) con un script o con una redirección del servidor, se bloquea con aviso. Tocar tú un enlace o escribir la dirección sigue funcionando. Va con «Proteger tu red local» (Menú › General).
+- **`data:` y `javascript:` como página principal solo con toque tuyo:** una web ya no puede redirigirte sola a un `data:text/html` falso. Los enlaces/bookmarklets que tocas siguen funcionando; páginas guardadas sin conexión y apps locales no se ven afectadas.
+- **Detección de red local ampliada:** ahora también `.lan`, `.internal`, `home.arpa`, `0.x.x.x`, 100.64/10 (Tailscale/CGNAT), IPv6 locales completos y direcciones IPv4 escritas dentro de IPv6. Esto afecta también al «http» automático al teclear esas direcciones y al anclaje de certificados.
+- **Historial sin credenciales:** `https://usuario:clave@sitio` se guarda como `https://sitio`.
+- **Errores:** `ERR_ABORTED` se detecta por código de error (-3), no solo por texto.
+- **Avisos de certificado:** si ya hay un aviso abierto en la pestaña, los errores que lleguen mientras tanto se cancelan en vez de apilar avisos.
+- Nuevo `AnfitrionWeb.avisar` (mensaje breve).
