@@ -55,7 +55,6 @@ return JSON.stringify(o);}catch(e){return '';}})()"""
     }
 
     private fun analizar(url: String, o: JSONObject): InfoPwa {
-        origenHost = RedSegura.hostDe(url)
         val titulo = o.optString("t")
         var tema = colorDe(o.optString("c"))
         val iconos = ArrayList<Pair<String, Int>>()
@@ -66,7 +65,7 @@ return JSON.stringify(o);}catch(e){return '';}})()"""
         var manifiesto = false
         val mUrl = o.optString("m")
         if (mUrl.isNotEmpty() && mUrl.startsWith("http")) {
-            val j = try { JSONObject(descargarTexto(mUrl, MAX_MANIFIESTO)) } catch (e: Throwable) { null }
+            val j = try { JSONObject(descargarTexto(mUrl, MAX_MANIFIESTO, RedSegura.hostDe(url))) } catch (e: Throwable) { null }
             if (j != null) {
                 manifiesto = true
                 nombre = j.optString("name").ifBlank { j.optString("short_name") }.trim()
@@ -122,13 +121,11 @@ return JSON.stringify(o);}catch(e){return '';}})()"""
         return try { Color.parseColor(s.trim()) or (0xFF shl 24) } catch (e: Exception) { 0 }
     }
 
-    /** Host de la página que se está analizando: una dirección local solo se pide si la propia página también es local. */
-    @Volatile private var origenHost = ""
-
-    private fun abrir(url: String, max: Int): ByteArray {
+    /** [hostOrigen]: host de la página que originó la descarga (dato de cada análisis, no compartido). Una dirección local solo se pide si esa página también es local. */
+    private fun abrir(url: String, max: Int, hostOrigen: String): ByteArray {
         var destino = url
         for (salto in 0..3) {
-            if (!RedSegura.permitido(RedSegura.hostDe(destino), origenHost)) throw java.io.IOException("red local")
+            if (!RedSegura.permitido(RedSegura.hostDe(destino), hostOrigen)) throw java.io.IOException("red local")
             val c = URL(destino).openConnection() as HttpURLConnection
             c.connectTimeout = 8000
             c.readTimeout = 8000
@@ -158,11 +155,11 @@ return JSON.stringify(o);}catch(e){return '';}})()"""
         throw java.io.IOException("demasiadas redirecciones")
     }
 
-    private fun descargarTexto(url: String, max: Int): String = String(abrir(url, max), Charsets.UTF_8)
+    private fun descargarTexto(url: String, max: Int, hostOrigen: String): String = String(abrir(url, max, hostOrigen), Charsets.UTF_8)
 
     /** Descarga un icono (hilo de fondo). Null si falla o no es una imagen. */
-    fun descargarIcono(url: String): Bitmap? = try {
-        val b = abrir(url, MAX_ICONO)
+    fun descargarIcono(url: String, paginaOrigen: String): Bitmap? = try {
+        val b = abrir(url, MAX_ICONO, RedSegura.hostDe(paginaOrigen))
         val o = BitmapFactory.Options()
         o.inJustDecodeBounds = true
         BitmapFactory.decodeByteArray(b, 0, b.size, o)
