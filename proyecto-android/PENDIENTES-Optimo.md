@@ -324,3 +324,7 @@ Pestaña «Auditoría» del panel de DevTools; ver README 1.15.0. Pendiente:
 - Protección de red local sin DNS rebinding (nombre público → IP privada): haría falta resolver el nombre antes; no se hace.
 - Límites de la auditoría que no se arreglan desde Optimo: fingerprinting, WebRTC con VPN, datos locales en texto plano, firma del APK (clave de Fusion).
 - El aviso del WebView mide días desde la última actualización instalada, no si hay una versión más nueva disponible.
+
+## Auditoría externa 1.70.7 (valorada en 1.70.8)
+
+- No aplicado: cookies de terceros de PWA (muchas apps lo necesitan; valorar interruptor por app), CORS abierto de apps locales (id aleatorio inadivinable; riesgo mínimo), listas con redirecciones (URL elegida por el usuario; HttpURLConnection ya no baja de https a http), ejecutores de BlobApp (una hebra por ventana), cleartext global (deliberado).
