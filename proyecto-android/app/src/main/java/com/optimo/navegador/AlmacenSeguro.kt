@@ -173,8 +173,13 @@ object AlmacenSeguro {
             val tmp = File(f.path + ".tmp")
             tmp.writeBytes(cifrado)
             if (!tmp.renameTo(f)) {
-                f.writeBytes(cifrado)
-                tmp.delete()
+                // Sin renombrar no se sobrescribe el original a medias: se intenta un reemplazo atómico y, si tampoco, se conserva lo anterior.
+                try {
+                    java.nio.file.Files.move(tmp.toPath(), f.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING, java.nio.file.StandardCopyOption.ATOMIC_MOVE)
+                } catch (e: Exception) {
+                    tmp.delete()
+                    return false
+                }
             }
             true
         } catch (e: Exception) {
