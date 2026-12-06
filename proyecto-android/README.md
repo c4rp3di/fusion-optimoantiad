@@ -1179,3 +1179,8 @@ Sin compilar ni probar todavía (sobre 1.51.0). Cierra los pendientes de pestañ
 - **YouTube:** `youtube-nocookie.com` se reconoce solo como dominio exacto o subdominio.
 - **Almacenamiento cifrado:** si falla el renombrado del archivo temporal, ya no se sobrescribe el original a medias (reemplazo atómico, o se conserva lo anterior).
 - Sin cambios a propósito: cookies de terceros de las apps, CORS de las apps locales, HTTP en claro, listas con redirecciones (ver PENDIENTES).
+
+## 1.70.9 — Segunda auditoría
+
+- **PWA, manifiestos e iconos:** el host de origen deja de ser una variable global compartida (condición de carrera entre análisis simultáneos) y se pasa como argumento a cada descarga.
+- **Permisos de cámara, micrófono y ubicación en aplicaciones:** solo para la página que se está viendo, con origen exacto (sin equivalencia «www») y dentro del ámbito; un iframe de otro origen no recibe permisos. La navegación no cambia.
