@@ -258,7 +258,7 @@ class VentanaApp : Activity() {
 
         override fun onPermissionRequest(r: PermissionRequest) {
             runOnUiThread {
-                if (!AppsInstaladas.dentroDelAmbito(app.ambito, r.origin.toString())) { r.deny(); return@runOnUiThread }
+                if (!AppsInstaladas.mismoOrigen(app.ambito, r.origin.toString())) { r.deny(); return@runOnUiThread }
                 val necesarios = ArrayList<String>()
                 val dar = ArrayList<String>()
                 for (x in r.resources) when (x) {
@@ -274,7 +274,7 @@ class VentanaApp : Activity() {
 
         override fun onGeolocationPermissionsShowPrompt(origen: String, cb: GeolocationPermissions.Callback) {
             runOnUiThread {
-                if (!AppsInstaladas.dentroDelAmbito(app.ambito, origen)) { cb.invoke(origen, false, false); return@runOnUiThread }
+                if (!AppsInstaladas.mismoOrigen(app.ambito, origen)) { cb.invoke(origen, false, false); return@runOnUiThread }
                 val p = Manifest.permission.ACCESS_FINE_LOCATION
                 if (checkSelfPermission(p) == PackageManager.PERMISSION_GRANTED) cb.invoke(origen, true, false)
                 else pedirPermisos(listOf(p), { cb.invoke(origen, true, false) }) { cb.invoke(origen, false, false) }
