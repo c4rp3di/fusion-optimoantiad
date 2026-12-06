@@ -190,6 +190,27 @@ object AppsInstaladas {
         }
     }
 
+    /**
+     * ¿[url] es del mismo origen que [ambito] (esquema, host —sin «www.»— y puerto)? Se usa para conceder cámara, micrófono y ubicación:
+     * la ruta no cuenta (el permiso del WebView es por origen), pero otro esquema o puerto sí es otro origen.
+     */
+    fun mismoOrigen(ambito: String, url: String): Boolean {
+        return try {
+            val a = Uri.parse(ambito)
+            val u = Uri.parse(url)
+            val ea = a.scheme?.lowercase() ?: return false
+            val eu = u.scheme?.lowercase() ?: return false
+            if (ea != eu || (ea != "https" && ea != "http")) return false
+            val ha = (a.host ?: return false).lowercase().removePrefix("www.")
+            val hu = (u.host ?: return false).lowercase().removePrefix("www.")
+            val pa = if (a.port >= 0) a.port else if (ea == "https") 443 else 80
+            val pu = if (u.port >= 0) u.port else if (eu == "https") 443 else 80
+            ha == hu && pa == pu
+        } catch (e: Exception) {
+            false
+        }
+    }
+
     /** Intent que abre la aplicación (acceso directo, lanzador de Optimo). La dirección distinta de cada una da una tarea distinta. */
     fun intentAbrir(c: Context, x: AppInstalada): Intent =
         Intent(c, VentanaApp::class.java).setAction(ACCION).setData(Uri.parse("$ESQUEMA://${x.id}"))
