@@ -55,6 +55,7 @@ return JSON.stringify(o);}catch(e){return '';}})()"""
     }
 
     private fun analizar(url: String, o: JSONObject): InfoPwa {
+        origenHost = RedSegura.hostDe(url)
         val titulo = o.optString("t")
         var tema = colorDe(o.optString("c"))
         val iconos = ArrayList<Pair<String, Int>>()
@@ -121,9 +122,13 @@ return JSON.stringify(o);}catch(e){return '';}})()"""
         return try { Color.parseColor(s.trim()) or (0xFF shl 24) } catch (e: Exception) { 0 }
     }
 
+    /** Host de la página que se está analizando: una dirección local solo se pide si la propia página también es local. */
+    @Volatile private var origenHost = ""
+
     private fun abrir(url: String, max: Int): ByteArray {
         var destino = url
         for (salto in 0..3) {
+            if (!RedSegura.permitido(RedSegura.hostDe(destino), origenHost)) throw java.io.IOException("red local")
             val c = URL(destino).openConnection() as HttpURLConnection
             c.connectTimeout = 8000
             c.readTimeout = 8000
