@@ -118,6 +118,15 @@ class VentanaApp : Activity() {
         }
     }
 
+    /**
+     * Cámara, micrófono y ubicación solo para la página que se está viendo en la aplicación (origen exacto, sin equivalencia «www»)
+     * y solo si esa página está dentro del ámbito de la aplicación. Un iframe de otro origen no recibe permisos.
+     */
+    private fun origenAutorizado(origen: String): Boolean {
+        val actual = web.url ?: return false
+        return AppsInstaladas.origenExacto(actual, origen) && AppsInstaladas.dentroDelAmbito(app.ambito, actual)
+    }
+
     private fun Build_ok(): Boolean = android.os.Build.VERSION.SDK_INT >= 23
 
     // ---------------------------------------------------------------- WebView
@@ -258,7 +267,7 @@ class VentanaApp : Activity() {
 
         override fun onPermissionRequest(r: PermissionRequest) {
             runOnUiThread {
-                if (!AppsInstaladas.mismoOrigen(app.ambito, r.origin.toString())) { r.deny(); return@runOnUiThread }
+                if (!origenAutorizado(r.origin.toString())) { r.deny(); return@runOnUiThread }
                 val necesarios = ArrayList<String>()
                 val dar = ArrayList<String>()
                 for (x in r.resources) when (x) {
@@ -274,7 +283,7 @@ class VentanaApp : Activity() {
 
         override fun onGeolocationPermissionsShowPrompt(origen: String, cb: GeolocationPermissions.Callback) {
             runOnUiThread {
-                if (!AppsInstaladas.mismoOrigen(app.ambito, origen)) { cb.invoke(origen, false, false); return@runOnUiThread }
+                if (!origenAutorizado(origen)) { cb.invoke(origen, false, false); return@runOnUiThread }
                 val p = Manifest.permission.ACCESS_FINE_LOCATION
                 if (checkSelfPermission(p) == PackageManager.PERMISSION_GRANTED) cb.invoke(origen, true, false)
                 else pedirPermisos(listOf(p), { cb.invoke(origen, true, false) }) { cb.invoke(origen, false, false) }
