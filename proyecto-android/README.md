@@ -1170,3 +1170,12 @@ Sin compilar ni probar todavía (sobre 1.51.0). Cierra los pendientes de pestañ
 ## 1.70.7
 
 - **Abrir .zip con Optimo:** Optimo aparece en «Abrir con» para archivos .zip (gestor de archivos, descargas…) y abre la hoja de «Instalar aplicación», igual que «Instalar desde un archivo» en Menú › Aplicaciones instaladas. Nada se instala sin pulsar Instalar. Un zip sin index.html da el aviso habitual.
+
+## 1.70.8 — Tras la auditoría externa de 1.70.7
+
+- **Permisos de cámara, micrófono y ubicación en aplicaciones:** ahora exigen el mismo origen exacto (esquema, host y puerto; «www» sigue equivaliendo). La navegación dentro de la aplicación no cambia.
+- **Manifiestos e iconos de aplicaciones web:** no se piden direcciones de la red local si la página que los declara es de internet (también en cada redirección). Páginas de tu red local siguen funcionando.
+- **Carátulas multimedia:** igual; las redirecciones se comprueban una a una. Un servidor multimedia de casa sigue mostrando su carátula.
+- **YouTube:** `youtube-nocookie.com` se reconoce solo como dominio exacto o subdominio.
+- **Almacenamiento cifrado:** si falla el renombrado del archivo temporal, ya no se sobrescribe el original a medias (reemplazo atómico, o se conserva lo anterior).
+- Sin cambios a propósito: cookies de terceros de las apps, CORS de las apps locales, HTTP en claro, listas con redirecciones (ver PENDIENTES).
