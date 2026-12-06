@@ -261,7 +261,7 @@ object InstalarApp {
             Thread {
                 var b: Bitmap? = null
                 for (u in info.iconos.take(3)) {
-                    b = if (u.startsWith("/")) PaquetesLocales.leerIcono(u) else Pwa.descargarIcono(u)
+                    b = if (u.startsWith("/")) PaquetesLocales.leerIcono(u) else Pwa.descargarIcono(u, info.pagina)
                     if (b != null) break
                 }
                 act.runOnUiThread {
