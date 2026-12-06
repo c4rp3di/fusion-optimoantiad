@@ -414,12 +414,30 @@ class ServicioSegundoPlano : Service() {
 
     /** Descarga y decodifica una imagen (tope de 2 MB, reducida a ~512 px); null si no es 200, es demasiado grande o no es una imagen. */
     private fun descargarImagen(url: String): Bitmap? {
-        val c = URL(url).openConnection() as HttpURLConnection
+        // Las redirecciones se siguen a mano (máx. 4) para comprobar cada destino: una carátula pública no puede llevar a la red local.
+        var destino = url
+        var cx: HttpURLConnection? = null
+        for (salto in 0..4) {
+            if (!RedSegura.permitido(RedSegura.hostDe(destino), hostPagina)) return null
+            val x = URL(destino).openConnection() as HttpURLConnection
+            x.connectTimeout = 6000
+            x.readTimeout = 8000
+            x.instanceFollowRedirects = false
+            x.setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android 14) Optimo")
+            val cod = x.responseCode
+            if (cod in 300..399) {
+                val sig = x.getHeaderField("Location")
+                try { x.disconnect() } catch (e: Exception) { }
+                if (sig == null) return null
+                destino = URL(URL(destino), sig).toString()
+                if (!destino.startsWith("https://") && !destino.startsWith("http://")) return null
+                continue
+            }
+            cx = x
+            break
+        }
+        val c: HttpURLConnection = cx ?: return null
         try {
-            c.connectTimeout = 6000
-            c.readTimeout = 8000
-            c.instanceFollowRedirects = true
-            c.setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android 14) Optimo")
             if (c.responseCode != 200) return null
             val limite = 2 * 1024 * 1024
             val salida = ByteArrayOutputStream()
@@ -483,8 +501,13 @@ class ServicioSegundoPlano : Service() {
         @Volatile
         private var instancia: ServicioSegundoPlano? = null
 
+        /** Host de la página que suena: una carátula local solo se pide si la página también es local (servidor multimedia de casa). */
+        @Volatile
+        private var hostPagina: String = ""
+
         /** Título, artista, imagen, posición y duración (ms, -1 si se desconocen) de lo que suena. Siempre en el hilo principal. */
-        fun metadatos(titulo: String, artista: String, imagen: String, alternativa: String, posicion: Long, duracion: Long) {
+        fun metadatos(titulo: String, artista: String, imagen: String, alternativa: String, posicion: Long, duracion: Long, pagina: String = "") {
+            hostPagina = RedSegura.hostDe(pagina)
             instancia?.nuevosMetadatos(titulo, artista, imagen, alternativa, posicion, duracion)
         }
 
