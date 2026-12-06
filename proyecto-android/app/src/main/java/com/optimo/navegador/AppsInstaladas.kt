@@ -190,6 +190,24 @@ object AppsInstaladas {
         }
     }
 
+    /** Mismo origen web exacto: esquema, host (sin equivalencia «www») y puerto efectivo. */
+    fun origenExacto(a: String, b: String): Boolean {
+        return try {
+            val x = Uri.parse(a)
+            val y = Uri.parse(b)
+            val ex = x.scheme?.lowercase() ?: return false
+            val ey = y.scheme?.lowercase() ?: return false
+            if (ex != ey || (ex != "https" && ex != "http")) return false
+            val hx = (x.host ?: return false).lowercase()
+            val hy = (y.host ?: return false).lowercase()
+            val px = if (x.port >= 0) x.port else if (ex == "https") 443 else 80
+            val py = if (y.port >= 0) y.port else if (ey == "https") 443 else 80
+            hx == hy && px == py
+        } catch (e: Exception) {
+            false
+        }
+    }
+
     /**
      * ¿[url] es del mismo origen que [ambito] (esquema, host —sin «www.»— y puerto)? Se usa para conceder cámara, micrófono y ubicación:
      * la ruta no cuenta (el permiso del WebView es por origen), pero otro esquema o puerto sí es otro origen.
