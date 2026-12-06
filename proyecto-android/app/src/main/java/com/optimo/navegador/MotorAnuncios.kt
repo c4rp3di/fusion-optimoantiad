@@ -235,7 +235,7 @@ class MotorAnuncios(contexto: Context, private val ajustes: Ajustes) {
     // ---------------------------------------------------------------- página
 
     private fun esYoutube(h: String): Boolean =
-        h == "youtube.com" || h.endsWith(".youtube.com") || h.endsWith("youtube-nocookie.com")
+        h == "youtube.com" || h.endsWith(".youtube.com") || h == "youtube-nocookie.com" || h.endsWith(".youtube-nocookie.com")
 
     /** Script combinado de las técnicas de página [tecnicas] para el sitio [sitio] («*» o un dominio); null si no hay. */
     private fun guion(tecnicas: Set<String>, sitio: String): String? {
