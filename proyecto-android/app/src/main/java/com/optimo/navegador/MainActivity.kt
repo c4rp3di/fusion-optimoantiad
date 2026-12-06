@@ -546,7 +546,7 @@ class MainActivity : Activity() {
                     val o = org.json.JSONObject(s)
                     ServicioSegundoPlano.metadatos(
                         o.optString("t"), o.optString("a"), o.optString("i"), o.optString("j"),
-                        o.optLong("p", -1L), o.optLong("d", -1L)
+                        o.optLong("p", -1L), o.optLong("d", -1L), p.url
                     )
                 }
             } catch (e: Exception) {
