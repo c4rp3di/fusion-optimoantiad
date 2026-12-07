@@ -6,11 +6,9 @@ import android.os.Looper
 import android.widget.LinearLayout
 
 /** Lo que el panel de bloqueo necesita de MainActivity. */
-interface AnfitrionBloqueo {
+interface AnfitrionBloqueo : ConAviso, ConAnuncios {
     fun actualizarListas(forzarCompilar: Boolean)
     fun aplicarTecnicas()
-    fun reinstalarAnuncios()
-    fun avisar(texto: String)
     fun volverAProteccion()
 }
 
