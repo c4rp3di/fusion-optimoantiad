@@ -328,3 +328,7 @@ Pestaña «Auditoría» del panel de DevTools; ver README 1.15.0. Pendiente:
 ## Auditoría externa 1.70.7 (valorada en 1.70.8)
 
 - No aplicado: cookies de terceros de PWA (muchas apps lo necesitan; valorar interruptor por app), CORS abierto de apps locales (id aleatorio inadivinable; riesgo mínimo), listas con redirecciones (URL elegida por el usuario; HttpURLConnection ya no baja de https a http), ejecutores de BlobApp (una hebra por ventana), cleartext global (deliberado).
+
+## Apuntado en 1.71.0
+- Siguiente extracción acordada: aplicaciones web locales y archivos del dispositivo (~260 líneas) a su propio archivo, una vez compilada esta versión. Después: copia de seguridad, seguridad (SSL y http), lectura y voz, y guardar/restaurar la sesión de pestañas.
+- Otros métodos repetidos en 3 anfitriones (`pestana`, `cerradas`, `activar`, `reglasDe`, `nuevoDialogo`, `abrirCentro`) no se han unificado: ahorran poco y añadirían interfaces; hacerlo solo si aparecen más anfitriones que los usen.
