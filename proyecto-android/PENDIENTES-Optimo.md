@@ -332,3 +332,8 @@ Pestaña «Auditoría» del panel de DevTools; ver README 1.15.0. Pendiente:
 ## Apuntado en 1.71.0
 - Siguiente extracción acordada: aplicaciones web locales y archivos del dispositivo (~260 líneas) a su propio archivo, una vez compilada esta versión. Después: copia de seguridad, seguridad (SSL y http), lectura y voz, y guardar/restaurar la sesión de pestañas.
 - Otros métodos repetidos en 3 anfitriones (`pestana`, `cerradas`, `activar`, `reglasDe`, `nuevoDialogo`, `abrirCentro`) no se han unificado: ahorran poco y añadirían interfaces; hacerlo solo si aparecen más anfitriones que los usen.
+
+## Apuntado en 1.72.0
+- «Ver sin protección» es por sitio, no por pestaña; si se quiere solo la pestaña habría que guardar la pausa en la `Pestana` y consultarla en los mismos puntos.
+- Las reglas propias se comprueban en el propio script (al ejecutarse), el resto al decidir; las cookies de terceros se aplican al recargar.
+- Guardar vídeo: los manifiestos HLS/DASH no se pueden bajar como un archivo; haría falta un descargador de segmentos.
