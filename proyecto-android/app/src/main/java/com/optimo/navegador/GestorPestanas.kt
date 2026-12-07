@@ -6,7 +6,7 @@ import android.os.Looper
 import android.widget.LinearLayout
 
 /** Lo que el gestor de pestañas necesita de MainActivity. */
-interface AnfitrionPestanas {
+interface AnfitrionPestanas : ConAviso, ConCopia, ConCompartir {
     fun pestanas(): List<Pestana>
     fun actual(): Pestana?
     fun titulo(p: Pestana): String
@@ -40,9 +40,6 @@ interface AnfitrionPestanas {
 
     /** Milisegundos desde que se usó la pestaña. */
     fun usoHace(p: Pestana): Long
-    fun compartir(url: String)
-    fun copiar(url: String)
-    fun avisar(texto: String)
 }
 
 /**
