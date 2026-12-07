@@ -12,14 +12,13 @@ import android.webkit.WebChromeClient
 import android.webkit.WebView
 
 /** Lo que el cliente de Chrome de las páginas necesita de MainActivity. */
-interface AnfitrionChrome {
+interface AnfitrionChrome : ConAviso {
     fun mensajeLectura(p: Pestana, texto: String)
 
     /** True si el mensaje de la consola es del agente de desarrollo (ya lo recoge él: no se duplica). */
     fun esMensajeDelAgente(msg: String): Boolean
     fun progresoCambiado(p: Pestana)
     fun contarEmergente(p: Pestana)
-    fun avisar(texto: String)
 
     /** Crea la pestaña de una ventana emergente abierta desde [p]; null si no se pudo. */
     fun crearPestanaEmergente(p: Pestana, libre: Boolean): Pestana?
