@@ -7,14 +7,12 @@ import org.json.JSONObject
 import org.json.JSONTokener
 
 /** Lo que el selector de elementos necesita de MainActivity. */
-interface AnfitrionElementos {
+interface AnfitrionElementos : ConAviso, ConAnuncios {
     fun scriptElemento(x: Float, y: Float, nivel: Int): String
     fun escala(web: WebView): Float
     fun aplicarReglas(web: WebView, host: String)
     fun aplicarCss(web: WebView, css: String)
-    fun reinstalarAnuncios()
     fun editarCss(titulo: String, inicial: String, pista: String, conAyuda: Boolean, alGuardar: (String) -> Unit)
-    fun avisar(texto: String)
     fun avisarConAccion(texto: String, boton: String, accion: () -> Unit)
 }
 
