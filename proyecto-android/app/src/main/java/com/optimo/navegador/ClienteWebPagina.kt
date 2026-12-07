@@ -14,7 +14,7 @@ import android.webkit.WebView
 import android.webkit.WebViewClient
 
 /** Lo que el cliente web de las páginas necesita de MainActivity (navegación, bloqueo, descargas de medios, certificados, historial). */
-interface AnfitrionWeb {
+interface AnfitrionWeb : ConAviso {
     fun paleta(): Paleta
     fun uaEscritorio(): String
     fun controlMedios(): ControlMedios
@@ -52,9 +52,6 @@ interface AnfitrionWeb {
     fun devAlNavegar(p: Pestana)
     fun devAlCargada(p: Pestana)
     fun agregarHistorial(titulo: String, url: String)
-
-    /** Aviso breve al usuario. */
-    fun avisar(texto: String)
 }
 
 /**
