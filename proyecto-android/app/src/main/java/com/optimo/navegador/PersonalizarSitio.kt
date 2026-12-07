@@ -9,17 +9,15 @@ import android.widget.LinearLayout
 import android.widget.TextView
 
 /** Lo que Personalizar este sitio necesita de MainActivity. */
-interface AnfitrionSitio {
+interface AnfitrionSitio : ConAviso, ConAnuncios {
     /** Prepara la navegación con los ajustes del sitio y recarga la página. */
     fun recargar(p: Pestana, sitio: String)
     fun aplicarTexto()
-    fun reinstalarAnuncios()
     fun elegirElemento(p: Pestana)
     fun quitarCapa(p: Pestana)
     fun reglasDe(sitio: String)
     fun editarCss(p: Pestana, sitio: String)
     fun datosDelSitio(sitio: String)
-    fun avisar(texto: String)
 }
 
 /**
