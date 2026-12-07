@@ -14,7 +14,8 @@ interface AnfitrionProteccionSitio : ConAviso, ConAnuncios {
 }
 
 /**
- * Protección de cada sitio: pausar el bloqueo de anuncios en un dominio (y sus subdominios) hasta que se reanude o durante un tiempo,
+ * Protección de cada sitio: «Ver sin protección» = pausar en un dominio (y sus subdominios) todo el bloqueo (anuncios, técnicas, reglas propias,
+ * emergentes y redirecciones, cookies de terceros) hasta que se reanude o durante un tiempo,
  * y activar o quitar técnicas de bloqueo solo en un sitio. El almacenamiento está en [Ajustes]; aquí vive la lógica, el temporizador
  * que reanuda solo y los diálogos.
  */
@@ -39,7 +40,7 @@ class ProteccionSitio(private val ajustes: Ajustes, private val g: AnfitrionProt
 
         /** Para las pantallas que cambian la pausa por su cuenta: pregunta cuánto tiempo y la aplica; [alTerminar] al elegir. */
         fun elegirDuracion(act: Activity, paleta: Paleta, ajustes: Ajustes, host: String, alTerminar: () -> Unit) {
-            Dialogos.elegir(act, paleta, false, "Pausar el bloqueo en $host", DURACIONES.map { it.first }, -1) { i ->
+            Dialogos.elegir(act, paleta, false, "Ver $host sin protección", DURACIONES.map { it.first }, -1) { i ->
                 val ms = DURACIONES[i].second
                 if (ms == 0L) ajustes.pausarBloqueoEn(host, true) else ajustes.pausarBloqueoHasta(host, System.currentTimeMillis() + ms)
                 instancia?.programar()
@@ -78,7 +79,7 @@ class ProteccionSitio(private val ajustes: Ajustes, private val g: AnfitrionProt
         if (caducados.isNotEmpty()) {
             g.reinstalarAnuncios()
             g.recargarPestanas { u -> val h = hostDeUrl(u); h.isNotEmpty() && caducados.any { h == it || h.endsWith(".$it") } }
-            g.avisar("Bloqueo reanudado en " + caducados.joinToString(", "))
+            g.avisar("Protección reanudada en " + caducados.joinToString(", "))
         }
         programar()
     }
@@ -100,15 +101,15 @@ class ProteccionSitio(private val ajustes: Ajustes, private val g: AnfitrionProt
         if (host.isEmpty()) return
         if (ajustes.bloqueoPausadoEn(host)) {
             ajustes.pausarBloqueoEn(host, false)
-            aplicar(host, "Bloqueo reanudado en $host. Recargando…", alTerminar)
+            aplicar(host, "Protección reanudada en $host. Recargando…", alTerminar)
             return
         }
         g.opciones(
-            "Pausar el bloqueo en $host",
+            "Ver $host sin protección",
             DURACIONES.map { d ->
                 Pair<String, () -> Unit>(d.first, {
                     if (d.second == 0L) ajustes.pausarBloqueoEn(host, true) else ajustes.pausarBloqueoHasta(host, System.currentTimeMillis() + d.second)
-                    aplicar(host, "Bloqueo pausado en $host (" + d.first.replaceFirstChar { c -> c.lowercase() } + "). Recargando…", alTerminar)
+                    aplicar(host, "Sin protección en $host (" + d.first.replaceFirstChar { c -> c.lowercase() } + "). Recargando…", alTerminar)
                 })
             }
         )
@@ -125,14 +126,14 @@ class ProteccionSitio(private val ajustes: Ajustes, private val g: AnfitrionProt
         val items = ArrayList<Pair<String, () -> Unit>>()
         for (sitio in sitios) {
             val resto = ajustes.restantePausa(sitio)
-            items.add(Pair<String, () -> Unit>("Reanudar el bloqueo en $sitio" + (if (resto > 0L) " (" + textoRestante(resto) + ")" else ""), {
+            items.add(Pair<String, () -> Unit>("Reanudar la protección en $sitio" + (if (resto > 0L) " (" + textoRestante(resto) + ")" else ""), {
                 ajustes.pausarBloqueoEn(sitio, false)
                 programar()
                 g.reinstalarAnuncios()
-                g.avisar("Bloqueo reanudado en $sitio. Recarga sus pestañas")
+                g.avisar("Protección reanudada en $sitio. Recarga sus pestañas")
                 mostrarPausados()
             }))
         }
-        g.opciones("Bloqueo pausado en estos sitios", items)
+        g.opciones("Sitios vistos sin protección", items)
     }
 }
