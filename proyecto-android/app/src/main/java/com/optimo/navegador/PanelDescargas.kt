@@ -11,16 +11,13 @@ import android.widget.LinearLayout
 import android.widget.TextView
 
 /** Lo que el panel de descargas necesita de MainActivity. */
-interface AnfitrionDescargas {
+interface AnfitrionDescargas : ConAviso, ConCopia, ConMenu {
     /** Abre la carpeta Descargas en tu gestor de archivos. */
     fun abrirCarpeta()
 
     /** Vuelve a descargar [r] con su mismo nombre. */
     fun reintentar(r: RegistroDescarga)
     fun abrirEnPestana(url: String)
-    fun copiar(texto: String)
-    fun avisar(texto: String)
-    fun volverAlMenu()
 
     /** La descarga de una aplicación web que se está guardando ahora (no pasa por el gestor del sistema), o null. */
     fun progresoBlob(): ProgresoBlob?
