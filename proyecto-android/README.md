@@ -1184,3 +1184,10 @@ Sin compilar ni probar todavía (sobre 1.51.0). Cierra los pendientes de pestañ
 
 - **PWA, manifiestos e iconos:** el host de origen deja de ser una variable global compartida (condición de carrera entre análisis simultáneos) y se pasa como argumento a cada descarga.
 - **Permisos de cámara, micrófono y ubicación en aplicaciones:** solo para la página que se está viendo, con origen exacto (sin equivalencia «www») y dentro del ámbito; un iframe de otro origen no recibe permisos. La navegación no cambia.
+
+## 1.71.0 — Anfitrión común (menos código repetido en MainActivity)
+
+- **`AnfitrionComun.kt`**: cinco interfaces pequeñas (`ConAviso`, `ConCopia`, `ConMenu`, `ConAnuncios`, `ConCompartir`) con lo que casi todos los «anfitriones» (las interfaces con las que cada pantalla o control pide cosas a `MainActivity`) necesitaban por igual: `avisar`, `copiar`, `volverAlMenu`, `reinstalarAnuncios` y `compartir`.
+- `MainActivity` las implementa **una sola vez** (objeto `comun`) y cada anfitrión las recibe por delegación (`object : AnfitrionX, ConAviso by comun`). 18 interfaces declaran ahora `: ConAviso, …` en lugar de repetir los métodos, y se han quitado 38 métodos repetidos de los 18 objetos de la actividad (de 4.660 a 4.632 líneas, y unas 40 menos en las interfaces). Al crear un anfitrión nuevo ya no hay que repetirlos.
+- Mismo comportamiento: se comprobó que los 38 métodos quitados tenían exactamente el mismo cuerpo en todos los objetos, que cada objeto sigue cumpliendo toda su interfaz (propia más heredada) y que `comun` se declara antes que los objetos que lo usan.
+- El Kotlin, sin compilar ni probar en el móvil. No debería notarse nada: es un cambio de estructura.
