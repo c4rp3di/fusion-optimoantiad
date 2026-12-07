@@ -6,12 +6,9 @@ import android.os.Handler
 import android.os.Looper
 
 /** Lo que la protección por sitio necesita de la actividad: volver a instalar los scripts, recargar pestañas, avisar y mostrar listas. */
-interface AnfitrionProteccionSitio {
-    fun reinstalarAnuncios()
-
+interface AnfitrionProteccionSitio : ConAviso, ConAnuncios {
     /** Recarga las pestañas con página cuya dirección cumpla [condicion]. */
     fun recargarPestanas(condicion: (String) -> Boolean)
-    fun avisar(texto: String)
     fun opciones(titulo: String, items: List<Pair<String, () -> Unit>>)
     fun abrirCentro()
 }
