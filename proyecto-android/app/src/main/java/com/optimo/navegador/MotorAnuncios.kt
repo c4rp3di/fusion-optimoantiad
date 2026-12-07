@@ -268,11 +268,17 @@ class MotorAnuncios(contexto: Context, private val ajustes: Ajustes) {
         for (s in ReglasUsuario.selectoresPara(host)) lista.put(s + "{display:none!important}")
         for (c in ReglasUsuario.cssPara(host)) lista.put(c)
         if (lista.length() == 0) return null
-        return CSS_USUARIO_JS.replace("__LISTA__", lista.toString())
+        // «Ver sin protección»: en los sitios pausados las reglas del usuario tampoco se aplican (se comprueba al ejecutar, también en subdominios).
+        val js = CSS_USUARIO_JS.replace("__LISTA__", lista.toString())
+        val pausa = JSONArray()
+        for (h in ajustes.sitiosPausados()) pausa.put(h)
+        if (pausa.length() == 0) return js
+        return "(function(){var P=$pausa,h0=location.hostname;for(var i0=0;i0<P.length;i0++){if(h0===P[i0]||h0.endsWith('.'+P[i0]))return;}\n$js\n})();"
     }
 
     /** Aplica ya en la página abierta lo guardado para [host] (las visitas futuras lo hacen los scripts de inicio). */
     fun aplicarAhora(web: WebView, host: String) {
+        if (ajustes.bloqueoPausadoEn(host)) return
         val js = guionUsuario(host) ?: return
         web.evaluateJavascript(js, null)
     }
