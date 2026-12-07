@@ -258,7 +258,7 @@ class CentroProteccion(
             val host = ReglasUsuario.clave(Omnibox.hostDe(p.url))
             hoja.seccion("En esta página · " + host)
             if (!p.privada && activo) {
-                hoja.interruptor("Bloqueo en este sitio", "Quítalo si el sitio no funciona bien", g.estado(p) != EstadoEscudo.PAUSADO) {
+                hoja.interruptor("Protección en este sitio", "Apágala un rato para ver la página tal cual (anuncios, reglas, emergentes y cookies)", g.estado(p) != EstadoEscudo.PAUSADO) {
                     g.alternarPausa(p) { repintar() }
                     repintar()
                 }
@@ -289,7 +289,7 @@ class CentroProteccion(
         hoja.fila("Técnicas contra anuncios", "Scripts sustitutos, vídeo vacío, rutas, huecos") { ir(Destino.TECNICAS) }
         hoja.fila("Reglas de sitios y anuncios", "Ocultar elementos, estilos y excepciones", ReglasUsuario.total.toString()) { ir(Destino.REGLAS) }
         hoja.fila("Mis dominios bloqueados", null, ReglasUsuario.listaDominios().size.toString()) { ir(Destino.DOMINIOS) }
-        hoja.fila("Sitios con el bloqueo pausado", null, ajustes.sitiosPausados().size.toString()) { ir(Destino.PAUSADOS) }
+        hoja.fila("Sitios vistos sin protección", null, ajustes.sitiosPausados().size.toString()) { ir(Destino.PAUSADOS) }
 
         // ---- emergentes
         hoja.seccion("Ventanas emergentes y redirecciones")
