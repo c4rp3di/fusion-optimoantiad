@@ -14,16 +14,12 @@ class InfoSitio(val host: String) {
 }
 
 /** Lo que el centro de privacidad necesita de MainActivity (pantallas que siguen allí y avisos). */
-interface AnfitrionPrivacidad {
+interface AnfitrionPrivacidad : ConAviso, ConCopia, ConMenu, ConAnuncios {
     fun pestana(): Pestana?
-    fun avisar(texto: String)
-    fun copiar(texto: String)
-    fun volverAlMenu()
     fun paginasGuardadas()
     fun listasEnlaces()
     fun reglasDe(sitio: String)
     fun almacenamientoDe(p: Pestana)
-    fun reinstalarAnuncios()
     fun borrarSesionGuardada()
 
     /** Sitios (sin «www.») de las pestañas normales abiertas. */
