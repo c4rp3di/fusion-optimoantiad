@@ -1578,7 +1578,7 @@ class MainActivity : Activity() {
         aplicarOscuro(w, oscuroPara(hostWeb))
         w.settings.blockNetworkImage = imagenesBloqueadas(w, hostWeb)
         w.settings.textZoom = ajustes.textoZoomEfectivo(hostWeb)
-        gestorCookies(w).setAcceptThirdPartyCookies(w, ajustes.cookiesTercerosEn(hostWeb))
+        gestorCookies(w).setAcceptThirdPartyCookies(w, ajustes.bloqueoPausadoEn(hostWeb) || ajustes.cookiesTercerosEn(hostWeb))
     }
 
     private fun aplicarOscuro(w: WebView, oscuro: Boolean) {
@@ -1637,7 +1637,7 @@ class MainActivity : Activity() {
         aplicarOscuro(w, oscuroPara(h))
         w.settings.blockNetworkImage = imagenesBloqueadas(w, h)
         w.settings.textZoom = ajustes.textoZoomEfectivo(h)
-        gestorCookies(w).setAcceptThirdPartyCookies(w, ajustes.cookiesTercerosEn(h))
+        gestorCookies(w).setAcceptThirdPartyCookies(w, ajustes.bloqueoPausadoEn(h) || ajustes.cookiesTercerosEn(h))
     }
 
     /** Gestor de cookies del perfil al que pertenece el WebView (el privado tiene el suyo). */
@@ -2490,6 +2490,14 @@ class MainActivity : Activity() {
                 val medio = p?.medioDetectado
                 if (p != null && medio != null) controlMedios.elegirApp(medio, null, p, p.web?.settings?.userAgentString, p.titulo)
             }
+            AccionMenu.GUARDAR_MEDIO -> {
+                val medio = p?.medioDetectado
+                if (p == null || medio == null || !EnlacesArchivo.esDescargable(medio) || ReproductorExterno.esManifiesto(medio) || ReproductorExterno.esMagnet(medio)) {
+                    toast("No hay un vídeo que se pueda guardar como archivo en esta página")
+                } else {
+                    controlDescargas.descargar(EnlacesArchivo.destino(medio), p.web?.settings?.userAgentString, null, null, p.privada)
+                }
+            }
             AccionMenu.ABRIR_MEGA -> if (p != null) controlMedios.elegirApp(p.url, null, p, null, p.titulo)
             AccionMenu.PAGINAS_GUARDADAS -> abrirGuardados(PantallaGuardados.PAGINAS)
             AccionMenu.APPS_LOCALES -> abrirGuardados(PantallaGuardados.APPS)
@@ -2572,6 +2580,8 @@ class MainActivity : Activity() {
         if (android.os.SystemClock.uptimeMillis() - q.nacidoMs > 15000L) return false
         val host = (uri.host ?: "").lowercase()
         if (host.isEmpty()) return false
+        // «Ver sin protección»: no se cierra nada en los sitios pausados (la emergente cuenta con el sitio de la pestaña que la abrió o con el suyo).
+        if (proteccionSitio.pausadoEn(q.url) || ajustes.bloqueoPausadoEn(host)) return false
         val anuncio = ajustes.bloquearAnuncios && AdBlock.bloquea(host)
         val esperado = q.enlaceEsperado
         val otroSitio = esperado != null && !mismoSitio(host, esperado)
@@ -2594,6 +2604,7 @@ class MainActivity : Activity() {
         val host = (uri.host ?: "").lowercase()
         if (host.isEmpty()) return false
         val actualHost = Omnibox.hostDe(p.url).lowercase()
+        if (ajustes.bloqueoPausadoEn(actualHost)) return false // «Ver sin protección»
         // El modo del sitio (si lo tiene) manda: «permitir todas» deja pasar; recomendado y estricto bloquean aunque el ajuste general no.
         val modoSitio = ajustes.emergentesEn(actualHost)
         if (modoSitio == 2) return false
