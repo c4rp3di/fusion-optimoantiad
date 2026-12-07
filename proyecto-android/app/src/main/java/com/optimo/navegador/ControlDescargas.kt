@@ -14,7 +14,7 @@ import androidx.webkit.WebViewFeature
 import org.json.JSONObject
 
 /** Lo que el control de descargas necesita de MainActivity. */
-interface AnfitrionControlDescargas {
+interface AnfitrionControlDescargas : ConAviso, ConCopia, ConMenu {
     /** True si ese host puede descargarse sin cifrar (lo autorizó el usuario o es local). */
     fun httpPermitido(host: String): Boolean
 
@@ -25,10 +25,7 @@ interface AnfitrionControlDescargas {
     fun permisoAlmacenamiento(reintentar: () -> Unit): Boolean
     fun paginaActual(): String
     fun appActual(): Pestana?
-    fun avisar(texto: String)
     fun abrirEnPestana(url: String)
-    fun copiar(texto: String)
-    fun volverAlMenu()
 }
 
 /** Descarga de una aplicación web en curso: nombre, bytes guardados y total (0 si la página no lo dijo). */
