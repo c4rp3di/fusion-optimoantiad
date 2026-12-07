@@ -12,11 +12,8 @@ import android.widget.LinearLayout
 import kotlin.math.abs
 
 /** Lo que la interfaz del rastreador necesita de MainActivity. */
-interface AnfitrionRastreador {
-    fun avisar(texto: String)
+interface AnfitrionRastreador : ConAviso, ConCopia, ConCompartir {
     fun avisarConAccion(texto: String, boton: String, accion: () -> Unit)
-    fun copiar(texto: String)
-    fun compartir(texto: String)
     fun nuevaPestana(url: String, privada: Boolean)
     fun opciones(titulo: String, items: List<Pair<String, () -> Unit>>)
     fun pedirTexto(titulo: String, inicial: String, alAceptar: (String) -> Unit)
