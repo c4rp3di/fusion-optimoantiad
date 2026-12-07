@@ -9,7 +9,7 @@ enum class AccionMenu(val cierra: Boolean = true) {
     NUEVA, PRIVADA, MARCADORES, HISTORIAL, DESCARGAS, COMPARTIR, COPIAR_DIRECCION, IR_INICIO,
     PROTECCION_PAGINA, CENTRO, PRIVACIDAD, ASPECTO, OCULTAR_ELEMENTO, QUITAR_CAPA, PESTANAS,
     BUSCAR_PAGINA, LEER, ESCRITORIO(false), PANTALLA, GUARDAR_SIN_CONEXION, EXPORTAR_PAGINA, BUSCAR_ENLACES, RASTREAR, VER_RASTREO,
-    CARGAR_IMAGENES, PERSONALIZAR, HERRAMIENTAS, REPRODUCIR_MEDIO, ABRIR_MEGA,
+    CARGAR_IMAGENES, PERSONALIZAR, HERRAMIENTAS, REPRODUCIR_MEDIO, GUARDAR_MEDIO, ABRIR_MEGA,
     PAGINAS_GUARDADAS, APPS_LOCALES, LISTAS_ENLACES, REABRIR, CERRAR_TODAS, SALIR,
     MEDIA, SEGUNDO_PLANO, LECTURA_VOZ,
     BARRA, INICIO_AJUSTES, OSCURECER(false), AHORRO(false),
@@ -284,6 +284,8 @@ class MenuLateral(
         val http = p.url.startsWith("http")
         hoja.fila("Buscar en la página", icono = "🔎") { hacer(AccionMenu.BUSCAR_PAGINA) }
         if (g.hayMedio(p)) hoja.fila("Reproducir vídeo en otra app…", "Hay un vídeo en esta página", icono = "▶") { hacer(AccionMenu.REPRODUCIR_MEDIO) }
+        val medioGuardable = p.medioDetectado?.let { EnlacesArchivo.esDescargable(it) && !ReproductorExterno.esManifiesto(it) && !ReproductorExterno.esMagnet(it) } == true
+        if (medioGuardable) hoja.fila("Guardar el vídeo en el dispositivo", "El archivo que se reproduciría", icono = "⬇") { hacer(AccionMenu.GUARDAR_MEDIO) }
         if (g.hayMega(p)) hoja.fila("Abrir enlace de Mega en otra app…", icono = "▶") { hacer(AccionMenu.ABRIR_MEGA) }
         if (conPagina && http) hoja.fila("Modo lectura", icono = "📖") { hacer(AccionMenu.LEER) }
         hoja.interruptor("Versión de escritorio", null, g.escritorio(p)) { hacer(AccionMenu.ESCRITORIO) }
