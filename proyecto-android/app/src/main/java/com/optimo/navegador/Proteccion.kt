@@ -36,7 +36,7 @@ enum class Destino {
 }
 
 /** Lo que el panel del escudo y el centro de protección necesitan de MainActivity. */
-interface AnfitrionProteccion {
+interface AnfitrionProteccion : ConAviso, ConMenu {
     fun estado(p: Pestana): EstadoEscudo
     fun fijarBloqueoGlobal(activo: Boolean)
     fun fijarCookiesTerceros(activas: Boolean)
@@ -56,10 +56,8 @@ interface AnfitrionProteccion {
     /** Pregunta si permitir [dominio] solo en el sitio de [p] o en todos, y recarga. */
     fun permitirDominio(p: Pestana, dominio: String)
     fun abrirCentro()
-    fun volverAlMenu()
     fun pestanaActual(): Pestana?
     fun abrir(destino: Destino)
-    fun avisar(texto: String)
     fun confirmar(titulo: String, mensaje: String, boton: String, accion: () -> Unit)
 }
 
