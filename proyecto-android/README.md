@@ -1191,3 +1191,10 @@ Sin compilar ni probar todavía (sobre 1.51.0). Cierra los pendientes de pestañ
 - `MainActivity` las implementa **una sola vez** (objeto `comun`) y cada anfitrión las recibe por delegación (`object : AnfitrionX, ConAviso by comun`). 18 interfaces declaran ahora `: ConAviso, …` en lugar de repetir los métodos, y se han quitado 38 métodos repetidos de los 18 objetos de la actividad (de 4.660 a 4.632 líneas, y unas 40 menos en las interfaces). Al crear un anfitrión nuevo ya no hay que repetirlos.
 - Mismo comportamiento: se comprobó que los 38 métodos quitados tenían exactamente el mismo cuerpo en todos los objetos, que cada objeto sigue cumpliendo toda su interfaz (propia más heredada) y que `comun` se declara antes que los objetos que lo usan.
 - El Kotlin, sin compilar ni probar en el móvil. No debería notarse nada: es un cambio de estructura.
+
+## 1.72.0 — Ver sin protección y guardar el vídeo detectado
+
+- **Ver sin protección** (antes «pausar el bloqueo»): la pausa por sitio, con 15 min / 1 h / 24 h / hasta reanudar y reanudación automática, ahora detiene **todo** en ese sitio y sus subdominios: bloqueo de peticiones, técnicas de página, reglas propias (ocultar elementos y CSS), cierre de emergentes, bloqueo de redirecciones automáticas y la regla de cookies de terceros (se aceptan). La pausa es del **sitio** (todas sus pestañas se recargan). Al caducar o reanudar se recarga y todo vuelve.
+- Los textos pasan a «Ver sin protección» / «Protección reanudada». Lo que no se toca: imágenes, modo oscuro, escritorio y la protección de red local (seguridad del navegador, no del sitio).
+- **Guardar el vídeo detectado**: en Menú › Esta página, bajo «Reproducir vídeo en otra app…», aparece «Guardar el vídeo en el dispositivo» con el archivo que se reproduciría (misma descarga que «Guardar en el dispositivo» de los enlaces). No sale para magnets ni manifiestos (.m3u8/.mpd), que son listas de trozos y no un archivo. También en el buscador del menú y como botón opcional de la barra.
+- Sin compilar ni probar en el móvil.
