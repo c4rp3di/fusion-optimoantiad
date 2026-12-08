@@ -1539,6 +1539,11 @@ class MainActivity : Activity() {
         w.setWebViewClient(ClienteWebPagina(p, ajustes, anfitrionWeb))
         w.setWebChromeClient(ClienteChromeWeb(p, ajustes, anfitrionChrome))
         w.setDownloadListener { url, ua, disposicion, mime, longitud ->
+            if (url.startsWith("data:", true)) {
+                // Enlaces <a download href="data:..."> (también en el visor de .html sin JavaScript): se decodifican y se guardan en Descargas.
+                controlDescargas.descargarData(url, disposicion, mime, p.privada)
+                return@setDownloadListener
+            }
             if (url.startsWith("blob:")) {
                 // Las descargas blob: solo se admiten en una aplicación web local (puente restringido a su origen).
                 if (p.appWeb) controlDescargas.descargarBlob(w, url, disposicion, mime) else toast("Este tipo de descarga no es compatible")
