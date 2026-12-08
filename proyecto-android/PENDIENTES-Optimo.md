@@ -337,3 +337,9 @@ Pestaña «Auditoría» del panel de DevTools; ver README 1.15.0. Pendiente:
 - «Ver sin protección» es por sitio, no por pestaña; si se quiere solo la pestaña habría que guardar la pausa en la `Pestana` y consultarla en los mismos puntos.
 - Las reglas propias se comprueban en el propio script (al ejecutarse), el resto al decidir; las cookies de terceros se aplican al recargar.
 - Guardar vídeo: los manifiestos HLS/DASH no se pueden bajar como un archivo; haría falta un descargador de segmentos.
+
+## Apuntado en 1.73.0
+- Guardar vídeos por trozos: falta HLS cifrado AES-128 (descifrar con `javax.crypto`), HLS con `#EXT-X-BYTERANGE`, elegir la pista de audio por idioma, subtítulos, y reanudar una descarga interrumpida (ahora se empieza de nuevo).
+- Con varios periodos en un `.mpd` solo se baja el más largo.
+- Solo una descarga de vídeo por trozos a la vez.
+- La unión de pistas se ha escrito sin poder probarla: si falla en un vídeo real, apuntar el formato (códecs de la lista) para ajustarla.
