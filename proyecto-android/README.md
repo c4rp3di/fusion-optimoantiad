@@ -1198,3 +1198,13 @@ Sin compilar ni probar todavía (sobre 1.51.0). Cierra los pendientes de pestañ
 - Los textos pasan a «Ver sin protección» / «Protección reanudada». Lo que no se toca: imágenes, modo oscuro, escritorio y la protección de red local (seguridad del navegador, no del sitio).
 - **Guardar el vídeo detectado**: en Menú › Esta página, bajo «Reproducir vídeo en otra app…», aparece «Guardar el vídeo en el dispositivo» con el archivo que se reproduciría (misma descarga que «Guardar en el dispositivo» de los enlaces). No sale para magnets ni manifiestos (.m3u8/.mpd), que son listas de trozos y no un archivo. También en el buscador del menú y como botón opcional de la barra.
 - Sin compilar ni probar en el móvil.
+
+## 1.73.0 — Guardar vídeos de listas m3u8 y mpd (HLS y DASH)
+
+- «Guardar el vídeo en el dispositivo» (Menú › Esta página) ahora también sirve cuando lo detectado es una lista `.m3u8` o `.mpd`: se lee la lista, se elige la calidad (con tamaño aproximado) y se baja en segundo plano con una notificación de progreso y botón Cancelar. Los trozos se unen en un solo archivo (mp4) que queda en Descargas y en la lista de Descargas.
+- Archivos nuevos: `FlujoMedios.kt` (lectura de listas HLS y DASH: plantillas con `$Number$`/`$Time$`, líneas de tiempo, listas de segmentos, archivo único), `RedFlujo.kt` (peticiones con las mismas cabeceras que la página —agente, Referer, Origin y cookies del sitio de la lista—, redirecciones comprobadas, sin red local, reintentos y reanudación), `ServicioDescargaFlujo.kt` (trabajo, servicio en primer plano de tipo «sincronización de datos» y unión de pistas con MediaExtractor/MediaMuxer, sin recodificar y sin librerías) y `DescargaFlujo.kt` (elegir calidad y lanzar).
+- Audio y vídeo separados (lo habitual en DASH y en algunos HLS): se bajan las dos pistas y se unen; si la unión falla se guardan por separado. HLS de un solo flujo en `.ts` se intenta pasar a mp4 y, si no, se guarda el `.ts`.
+- Se rechazan con un mensaje claro: directos, DRM (`ContentProtection`), HLS cifrado (AES-128) y HLS con rangos de bytes. Si el servidor responde 403/404/410 se avisa de que la dirección puede haber caducado.
+- Antes de empezar se comprueba que hay espacio (≈2,3 veces el tamaño estimado: pistas temporales, unión y copia final).
+- Manifiesto: permiso `FOREGROUND_SERVICE_DATA_SYNC` y servicio `ServicioDescargaFlujo`.
+- Sin compilar ni probar en el móvil. Es la parte más delicada de Optimo: puede fallar según cómo empaquete cada web sus listas.
