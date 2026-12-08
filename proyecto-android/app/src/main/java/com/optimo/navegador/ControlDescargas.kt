@@ -139,6 +139,7 @@ class ControlDescargas(
     // ---------------------------------------------------------------- aplicación web local: descargas blob:
 
     private val ejecutor: java.util.concurrent.ExecutorService = java.util.concurrent.Executors.newSingleThreadExecutor()
+    private val MAX_DATA = 20L * 1024 * 1024
     private var descargaBlob: EscritorDescarga? = null
     private var tokenBlob: String? = null
     @Volatile private var totalBlob: Long = 0L
@@ -171,6 +172,70 @@ class ControlDescargas(
             }
         } catch (e: Exception) {
             // Sin puente: la aplicación funciona igual, solo fallan las descargas blob:.
+        }
+    }
+
+    /**
+     * Descarga de una URL `data:` (p. ej. `<a download href="data:application/zip;base64,...">`): se decodifica aquí y se escribe en
+     * Descargas con [EscritorDescarga], sin red. Respeta «Confirmar antes de descargar». Máximo 20 MB.
+     */
+    fun descargarData(url: String, disposicion: String?, mime: String?, privada: Boolean, nombreElegido: String? = null) {
+        val coma = url.indexOf(',')
+        if (!url.startsWith("data:", true) || coma < 0) {
+            g.avisar("Este tipo de descarga no es compatible")
+            return
+        }
+        val cabecera = url.substring(5, coma)
+        val esBase64 = cabecera.endsWith(";base64", true)
+        val tipo = cabecera.substringBefore(';').trim().lowercase().ifEmpty { null } ?: mime?.ifEmpty { null } ?: "application/octet-stream"
+        val estimado = if (esBase64) (url.length - coma - 1L) * 3L / 4L else (url.length - coma - 1L)
+        if (estimado > MAX_DATA) {
+            g.avisar("El archivo es demasiado grande (máximo 20 MB)")
+            return
+        }
+        val nombreBase = if (disposicion != null && disposicion.contains("filename", true)) URLUtil.guessFileName(url, disposicion, tipo) else "descarga"
+        if (nombreElegido == null && ajustes.descargaConfirmar) {
+            confirmarDescarga(act, paleta, privada, nombreBase, "este documento", tipo, estimado) { n ->
+                descargarData(url, disposicion, mime, privada, n)
+            }
+            return
+        }
+        if (!g.permisoAlmacenamiento { descargarData(url, disposicion, mime, privada, nombreElegido) }) return
+        val nombre = nombreElegido ?: nombreBase
+        ejecutor.execute {
+            var esc: EscritorDescarga? = null
+            val ok = try {
+                val carga = url.substring(coma + 1)
+                val bytes = if (esBase64) {
+                    android.util.Base64.decode(if (carga.contains('%')) Uri.decode(carga) else carga, android.util.Base64.DEFAULT)
+                } else {
+                    Uri.decode(carga).toByteArray(Charsets.UTF_8)
+                }
+                if (bytes.size > MAX_DATA) {
+                    false
+                } else {
+                    val e = EscritorDescarga(act, nombre, tipo)
+                    esc = e
+                    if (!e.abrir()) {
+                        false
+                    } else {
+                        e.escribir(bytes)
+                        e.cerrar()
+                    }
+                }
+            } catch (e: Exception) {
+                esc?.abortar()
+                false
+            }
+            act.runOnUiThread {
+                val e = esc
+                if (ok && e != null) {
+                    if (!privada) registrarLocal(e, "Página del dispositivo")
+                    g.avisar("Descargado en Descargas: " + e.nombre)
+                } else {
+                    g.avisar("No se pudo guardar el archivo")
+                }
+            }
         }
     }
 
@@ -251,10 +316,10 @@ class ControlDescargas(
     }
 
     /** Anota en la lista de Descargas un archivo guardado desde una aplicación web local. */
-    private fun registrarLocal(esc: EscritorDescarga) {
+    private fun registrarLocal(esc: EscritorDescarga, origenFijo: String? = null) {
         if (!ajustes.descargaRecordar) return
         val app = g.appActual()
-        val origen = "Aplicación web" + (if (app != null && app.appNombre.isNotEmpty()) " · " + app.appNombre.take(30) else "")
+        val origen = origenFijo ?: ("Aplicación web" + (if (app != null && app.appNombre.isNotEmpty()) " · " + app.appNombre.take(30) else ""))
         val ahora = System.currentTimeMillis()
         try {
             if (Build.VERSION.SDK_INT >= 29) {
