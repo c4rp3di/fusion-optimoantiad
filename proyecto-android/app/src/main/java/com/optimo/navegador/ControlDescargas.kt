@@ -42,6 +42,14 @@ class ControlDescargas(
     private val ajustes: Ajustes,
     private val g: AnfitrionControlDescargas
 ) {
+    // ---------------------------------------------------------------- vídeo por trozos (m3u8 / mpd)
+
+    private val flujo by lazy { DescargaFlujo(act, paleta, ajustes, g) }
+
+    /** Guarda el vídeo de una lista .m3u8 o .mpd: baja los trozos, los une y lo deja en Descargas. */
+    fun descargarFlujo(url: String, ua: String?, referer: String?, privada: Boolean, titulo: String) =
+        flujo.iniciar(url, ua, referer, privada, titulo)
+
     // ---------------------------------------------------------------- descargas normales
 
     fun descargar(
