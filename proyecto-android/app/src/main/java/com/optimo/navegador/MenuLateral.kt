@@ -284,8 +284,8 @@ class MenuLateral(
         val http = p.url.startsWith("http")
         hoja.fila("Buscar en la página", icono = "🔎") { hacer(AccionMenu.BUSCAR_PAGINA) }
         if (g.hayMedio(p)) hoja.fila("Reproducir vídeo en otra app…", "Hay un vídeo en esta página", icono = "▶") { hacer(AccionMenu.REPRODUCIR_MEDIO) }
-        val medioGuardable = p.medioDetectado?.let { EnlacesArchivo.esDescargable(it) && !ReproductorExterno.esManifiesto(it) && !ReproductorExterno.esMagnet(it) } == true
-        if (medioGuardable) hoja.fila("Guardar el vídeo en el dispositivo", "El archivo que se reproduciría", icono = "⬇") { hacer(AccionMenu.GUARDAR_MEDIO) }
+        val medioGuardable = p.medioDetectado?.let { EnlacesArchivo.esDescargable(it) && !ReproductorExterno.esMagnet(it) } == true
+        if (medioGuardable) hoja.fila("Guardar el vídeo en el dispositivo", (if (ReproductorExterno.esManifiesto(p.medioDetectado ?: "")) "Se bajan los trozos y se unen en un archivo" else "El archivo que se reproduciría"), icono = "⬇") { hacer(AccionMenu.GUARDAR_MEDIO) }
         if (g.hayMega(p)) hoja.fila("Abrir enlace de Mega en otra app…", icono = "▶") { hacer(AccionMenu.ABRIR_MEGA) }
         if (conPagina && http) hoja.fila("Modo lectura", icono = "📖") { hacer(AccionMenu.LEER) }
         hoja.interruptor("Versión de escritorio", null, g.escritorio(p)) { hacer(AccionMenu.ESCRITORIO) }
