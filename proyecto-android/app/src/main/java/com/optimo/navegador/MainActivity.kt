@@ -2492,8 +2492,10 @@ class MainActivity : Activity() {
             }
             AccionMenu.GUARDAR_MEDIO -> {
                 val medio = p?.medioDetectado
-                if (p == null || medio == null || !EnlacesArchivo.esDescargable(medio) || ReproductorExterno.esManifiesto(medio) || ReproductorExterno.esMagnet(medio)) {
-                    toast("No hay un vídeo que se pueda guardar como archivo en esta página")
+                if (p == null || medio == null || !EnlacesArchivo.esDescargable(medio) || ReproductorExterno.esMagnet(medio)) {
+                    toast("No hay un vídeo que se pueda guardar en esta página")
+                } else if (ReproductorExterno.esManifiesto(medio)) {
+                    controlDescargas.descargarFlujo(medio, p.web?.settings?.userAgentString, p.url, p.privada, p.titulo)
                 } else {
                     controlDescargas.descargar(EnlacesArchivo.destino(medio), p.web?.settings?.userAgentString, null, null, p.privada)
                 }
