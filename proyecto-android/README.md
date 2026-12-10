@@ -1208,3 +1208,11 @@ Sin compilar ni probar todavía (sobre 1.51.0). Cierra los pendientes de pestañ
 - Antes de empezar se comprueba que hay espacio (≈2,3 veces el tamaño estimado: pistas temporales, unión y copia final).
 - Manifiesto: permiso `FOREGROUND_SERVICE_DATA_SYNC` y servicio `ServicioDescargaFlujo`.
 - Sin compilar ni probar en el móvil. Es la parte más delicada de Optimo: puede fallar según cómo empaquete cada web sus listas.
+
+## 1.74.0 — Archivos locales y aplicaciones web fuera de MainActivity
+
+- **`ControlLocales.kt`** reúne el código de los archivos .html del dispositivo («abrir con Optimo») y de las aplicaciones web locales, que estaba en `MainActivity` (–421 líneas, de 4.651 a 4.230): elegir cómo abrirlos (copia temporal o guardada, con o sin scripts), registrar y localizar las copias, identificar copias idénticas por su huella, mantener la carpeta de copias, los límites de tamaño y número, y los marcadores de archivos locales (abrir, quitar, limpiar los huérfanos).
+- Es el mismo código: solo cambian las dependencias con la actividad (`contentResolver`, `cacheDir`, `filesDir`, `packageName`, `runOnUiThread`, avisos, diálogos, crear y activar pestañas), que pasan por `AnfitrionControlLocales` (6 métodos más el aviso, que recibe del anfitrión común `comun`).
+- Las 17 llamadas desde `MainActivity` y desde los demás anfitriones (marcadores, Guardados, Privacidad…) pasan a `controlLocales.…`.
+- Comprobado: archivos equilibrados, ningún miembro movido queda citado en `MainActivity`, ningún miembro de `MainActivity` queda citado en el archivo nuevo, el anfitrión implementa todo su interfaz y `comun` se declara antes que él.
+- El Kotlin, sin compilar ni probar en el móvil. Por probar: abrir un .html desde el gestor de archivos («abrir con Optimo») con la copia temporal y con la guardada; abrir dos veces el mismo archivo (debe reconocer la copia idéntica); una aplicación web guardada y su marcador; quitar un marcador de archivo local; y que al reiniciar Optimo no quedan copias huérfanas.
