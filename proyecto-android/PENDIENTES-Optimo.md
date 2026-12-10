@@ -343,3 +343,7 @@ Pestaña «Auditoría» del panel de DevTools; ver README 1.15.0. Pendiente:
 - Con varios periodos en un `.mpd` solo se baja el más largo.
 - Solo una descarga de vídeo por trozos a la vez.
 - La unión de pistas se ha escrito sin poder probarla: si falla en un vídeo real, apuntar el formato (códecs de la lista) para ajustarla.
+
+## Apuntado en 1.74.0
+- Siguiente en la lista: copia de seguridad (~100 líneas), seguridad SSL y http (~90), lectura y voz (~80) y guardar/restaurar la sesión de pestañas (~100); uno por versión.
+- `ControlLocales.kt` mezcla dos temas (archivos del dispositivo y marcadores de archivos locales); si crece, separar los marcadores locales.
