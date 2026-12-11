@@ -1216,3 +1216,8 @@ Sin compilar ni probar todavía (sobre 1.51.0). Cierra los pendientes de pestañ
 - Las 17 llamadas desde `MainActivity` y desde los demás anfitriones (marcadores, Guardados, Privacidad…) pasan a `controlLocales.…`.
 - Comprobado: archivos equilibrados, ningún miembro movido queda citado en `MainActivity`, ningún miembro de `MainActivity` queda citado en el archivo nuevo, el anfitrión implementa todo su interfaz y `comun` se declara antes que él.
 - El Kotlin, sin compilar ni probar en el móvil. Por probar: abrir un .html desde el gestor de archivos («abrir con Optimo») con la copia temporal y con la guardada; abrir dos veces el mismo archivo (debe reconocer la copia idéntica); una aplicación web guardada y su marcador; quitar un marcador de archivo local; y que al reiniciar Optimo no quedan copias huérfanas.
+
+## 1.74.1 — Corrección de compilación
+
+- La extracción de la 1.74.0 dañó, al redirigir las llamadas a `controlLocales`, la declaración `override fun abrirMarcadorLocal(url)` del anfitrión de las páginas web (le puso el prefijo en el nombre) y dejó su cuerpo llamando a `this@MainActivity.abrirMarcadorLocal`, que ya no existe. Declaración y llamada corregidas: `override fun abrirMarcadorLocal(url: String) = controlLocales.abrirMarcadorLocal(url)`. Los otros tres errores del registro (`controlLocales` sin resolver, método que «no sobrescribe nada» y el problema de tipos recursivo) eran consecuencia de ese.
+- Comprobaciones nuevas en cada extracción: que ninguna declaración `override fun` lleve un nombre calificado, que todo `this@MainActivity.X` apunte a un miembro que exista y que los 21 objetos anfitrión cumplan su interfaz (sin métodos que falten ni sobren).
