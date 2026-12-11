@@ -2708,7 +2708,7 @@ class MainActivity : Activity() {
 
         override fun abrirAspecto(pagina: String) = this@MainActivity.abrirAspecto(pagina)
         override fun abrirCentro() = this@MainActivity.abrirCentro()
-        override fun controlLocales.abrirMarcadorLocal(url: String) = this@MainActivity.abrirMarcadorLocal(url)
+        override fun abrirMarcadorLocal(url: String) = controlLocales.abrirMarcadorLocal(url)
         override fun abrirAppInstalada(id: String) {
             val x = AppsInstaladas.obtener(id)
             if (x != null) startActivity(AppsInstaladas.intentAbrir(this@MainActivity, x))
