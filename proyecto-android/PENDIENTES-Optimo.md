@@ -351,3 +351,10 @@ Pestaña «Auditoría» del panel de DevTools; ver README 1.15.0. Pendiente:
 ## Apuntado en 1.75.0
 - Siguientes extracciones: seguridad SSL y http (~90 líneas), lectura y voz (~80) y guardar/restaurar la sesión de pestañas (~100), una por versión.
 - La batería de comprobaciones estáticas usada en cada extracción (equilibrio, líneas sueltas, `this@MainActivity`, anfitriones completos, clases sin resolver) podría guardarse en `pruebas/` como script reutilizable.
+
+## Apuntado en 1.76.0
+- Si la voz sigue sin sonar tras esta versión, el aviso dirá el motivo; si no sale ninguno, mirar `adb logcat | grep -i -E "tts|texttospeech|optimo"` (puede ser un motor de voz roto o la consola de la página sobrescrita).
+- La voz no pide el foco de audio: si suena un vídeo a la vez, se solapan. Valorar `AudioFocus` con «ducking».
+- La voz se detiene al cambiar de pestaña solo si la página navega; al pasar a otra pestaña sigue hablando (es lo que hace hoy).
+- Siguientes extracciones: seguridad SSL y http (~90 líneas) y guardar/restaurar la sesión de pestañas (~100), una por versión. «Lectura y voz» ya está.
+
