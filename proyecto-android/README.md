@@ -1236,3 +1236,10 @@ Sin compilar ni probar todavía (sobre 1.51.0). Cierra los pendientes de pestañ
 - Sin cambios de comportamiento en lo demás. Comprobado con `pruebas/estatica/verificar.py` (23 anfitriones completos, sin clases sin resolver). El Kotlin, sin compilar ni probar en el móvil.
 - **Por probar:** 🔊 en una página en español y en otra en inglés; «Probar la voz» en Ajustes › Lectura y voz; con el volumen multimedia a cero (debe avisar); con el motor de voz desactivado o sin datos del idioma (debe avisar y no quedarse en ⏹); salir del modo lectura y cambiar de página mientras habla (debe callar).
 
+## 1.76.1 — El 🔊 del modo lectura vuelve a funcionar
+
+- **Causa (vista en un logcat):** con el agente de las herramientas de desarrollo activo («captura desde el inicio», o el panel abierto en esa página), `console.log` reenvía cada mensaje a la consola nativa con una marca delante (`\u2063clave\u2063…`, la que usa `esMensajeDelAgente` para no duplicar). `ClienteChromeWeb.onConsoleMessage` buscaba `optimo-lectura:` **al principio** del mensaje, así que con la marca puesta no coincidía: el 🔊 no llegaba a la app (y tampoco ✕ ni las preferencias de la vista). Antes de la 1.76.0 pasaba igual; el aviso de errores del motor no podía ayudar porque la orden nunca llegaba al lector.
+- **Arreglo:** se quita la marca (si la hay) antes de comparar. Un solo cambio, en `ClienteChromeWeb.kt`.
+- **Efectos secundarios que desaparecen:** al salir con ✕, `p.lectura` se quedaba en `true` (la pestaña no se suspendía y el primer «atrás» se gastaba en cerrar una vista ya cerrada), y los cambios de tamaño, fondo, letra e interlineado no se guardaban.
+- **Por probar:** con «captura desde el inicio» activada y desactivada: 🔊 lee y pasa a ⏹, ⏹ calla, ✕ cierra y «atrás» vuelve a ir a la página anterior, y A+/Aa/◐ se recuerdan al reabrir el modo lectura.
+
