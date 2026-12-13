@@ -156,8 +156,6 @@ class MainActivity : Activity() {
 
     private lateinit var paleta: Paleta
     private lateinit var ajustes: Ajustes
-    private val lector = LectorVoz(this)
-    private var pestanaVoz: Pestana? = null
     private lateinit var anuncios: MotorAnuncios
     private lateinit var silenciador: Silenciador
     private val manejadorPrincipal = Handler(Looper.getMainLooper())
@@ -597,7 +595,7 @@ class MainActivity : Activity() {
             ExcepcionesSsl.olvidarSesion()
             limpieza.olvidarSsl()
         }
-        lector.cerrar()
+        controlLectura.cerrar()
         ServicioSegundoPlano.manejador = null
         quitarEscuchaAudio()
         manejadorSonando.removeCallbacks(tareaSonando)
@@ -917,7 +915,7 @@ class MainActivity : Activity() {
             { actual?.web }, { actual }, { w -> gestorCookies(w) }, { nuevoDialogoNativo() },
             { t -> toast(t) }, { t -> copiar(t) }, { reinstalarDev() },
             { modo, a, b -> reglaDevTools(modo, a, b) },
-            { actual?.let { abrirModoLectura(it) } },
+            { actual?.let { controlLectura.abrir(it) } },
             { actual?.let { if (!it.privada) proteccionSitio.alternar(it.url) } },
             { val q = actual; q != null && !q.privada && ajustes.bloquearAnuncios && !proteccionSitio.pausadoEn(q.url) },
             { dominio, todos -> permitirDominioDevTools(dominio, todos) }
@@ -1799,7 +1797,7 @@ class MainActivity : Activity() {
      * ya terminó de cargar y es una web normal.
      */
     private fun elegibleSuspension(p: Pestana): Boolean =
-        p !== actual && p !== sonando && p !== pestanaVoz && !p.privada && !p.inicio && !p.sinConexion && !p.appWeb && !p.lectura && !p.suena &&
+        p !== actual && p !== sonando && !controlLectura.leyendoVozDe(p) && !p.privada && !p.inicio && !p.sinConexion && !p.appWeb && !p.lectura && !p.suena &&
             !p.eligiendo && !p.oculta && p.web != null && p.progreso >= 100 && p.url.startsWith("http") &&
             !ajustes.noSuspenderEn(Omnibox.hostDe(p.url))
 
@@ -2470,7 +2468,7 @@ class MainActivity : Activity() {
             AccionMenu.CENTRO -> abrirCentro()
             AccionMenu.PRIVACIDAD -> abrirPrivacidad()
             AccionMenu.BUSCAR_PAGINA -> mostrarBusqueda()
-            AccionMenu.LEER -> if (p != null) abrirModoLectura(p)
+            AccionMenu.LEER -> if (p != null) controlLectura.abrir(p)
             AccionMenu.ESCRITORIO -> alternarEscritorio()
             AccionMenu.PANTALLA -> entrarPaginaCompleta()
             AccionMenu.GUARDAR_SIN_CONEXION -> if (p != null) guardarSinConexion(p)
@@ -2723,12 +2721,7 @@ class MainActivity : Activity() {
         override fun quitarVista(v: WebView) = contenedor.removeView(v)
         override fun nuevoDialogo(): DialogoHoja = this@MainActivity.nuevoDialogo()
 
-        override fun detenerLecturaDe(p: Pestana) {
-            if (pestanaVoz === p) {
-                lector.parar()
-                pestanaVoz = null
-            }
-        }
+        override fun detenerLecturaDe(p: Pestana) = controlLectura.alNavegar(p)
 
         override fun agenteAlEmpezar(w: WebView) = agenteDev.alEmpezar(w)
         override fun silenciadorAlEmpezar(w: WebView, silenciada: Boolean) = silenciador.alEmpezar(w, silenciada)
@@ -2747,7 +2740,7 @@ class MainActivity : Activity() {
     }
 
     private val anfitrionChrome = object : AnfitrionChrome, ConAviso by comun {
-        override fun mensajeLectura(p: Pestana, texto: String) = alMensajeLectura(p, texto)
+        override fun mensajeLectura(p: Pestana, texto: String) = controlLectura.alMensaje(p, texto)
 
         override fun esMensajeDelAgente(msg: String): Boolean =
             msg.startsWith(agenteDev.marca) || msg.take(40).contains(agenteDev.nonce)
@@ -2830,6 +2823,10 @@ class MainActivity : Activity() {
 
     private val controlMedios by lazy { ControlMedios(this, paleta, ajustes, anfitrionControlMedios) }
 
+    private val anfitrionControlLectura = object : AnfitrionControlLectura, ConAviso by comun {}
+
+    private val controlLectura by lazy { ControlLectura(this, ajustes, paleta, anfitrionControlLectura) }
+
     private val anfitrionMultimedia = object : AnfitrionMultimedia, ConMenu by comun {
         override fun descripcionMedia(magnet: Boolean): String = controlMedios.descripcionModo(magnet)
         override fun elegirModoMedia(magnet: Boolean) = controlMedios.elegirModo(magnet)
@@ -2846,24 +2843,8 @@ class MainActivity : Activity() {
 
         override fun abrirBateria() = abrirAjustesBateria()
 
-        override fun probarVoz() {
-            configurarVoz()
-            lector.alTerminar = { }
-            lector.leer("Hola. Así suena la lectura en voz alta de Optimo.", "")
-        }
-
-        override fun abrirAjustesVoz() {
-            try {
-                startActivity(Intent("com.android.settings.TTS_SETTINGS"))
-            } catch (e: Exception) {
-                try {
-                    startActivity(Intent(android.provider.Settings.ACTION_SETTINGS))
-                } catch (e2: Exception) {
-                    toast("No se pudieron abrir los ajustes de voz")
-                }
-            }
-        }
-
+        override fun probarVoz() = controlLectura.probarVoz()
+        override fun abrirAjustesVoz() = controlLectura.abrirAjustesVoz()
     }
 
     private fun abrirAjustesBateria() {
@@ -3743,10 +3724,6 @@ class MainActivity : Activity() {
         override fun datosDelSitio(sitio: String) = abrirPrivacidad(CentroPrivacidad.SITIO, sitio)
     }
 
-    // ---------------------------------------------------------------- ajustes de lectura y voz
-
-    private fun factor(v: Int): String = String.format(java.util.Locale.getDefault(), "%.1f×", v / 100.0)
-
     // ---------------------------------------------------------------- excepciones de bloqueo (permitir dominios)
 
     private fun hostDePagina(url: String): String {
@@ -3817,91 +3794,6 @@ class MainActivity : Activity() {
     }
 
     // ---------------------------------------------------------------- capas que tapan la página (muros anti-bloqueador, modales)
-
-    // ---------------------------------------------------------------- modo lectura
-
-    private fun abrirModoLectura(p: Pestana) {
-        val w = p.web
-        if (w == null || p.inicio) {
-            toast("Abre primero una página")
-            return
-        }
-        w.evaluateJavascript(Lectura.guion(this, ajustes, paleta.oscuro)) { r ->
-            val v = (r ?: "").trim('"')
-            if (v == "ok") {
-                p.lectura = true
-            } else if (v == "cerrado") {
-                p.lectura = false
-            } else if (v == "vacio") {
-                toast("Esta página no parece un artículo")
-            } else {
-                toast("No se pudo abrir el modo lectura")
-            }
-        }
-    }
-
-    /** Mensajes «optimo-lectura:…» que envía la vista de lectura por la consola de la página. */
-    private fun alMensajeLectura(p: Pestana, m: String) {
-        if (m.startsWith("prefs:")) {
-            Lectura.guardarPrefs(ajustes, m.substring(6))
-        } else if (m == "cerrar") {
-            p.lectura = false
-            if (pestanaVoz === p) {
-                lector.parar()
-                pestanaVoz = null
-            }
-        } else if (m == "voz" && p.lectura) {
-            alternarVoz(p)
-        }
-    }
-
-    /** Pone al lector la velocidad y el tono de Ajustes y los avisos de fin y de fallo. */
-    private fun configurarVoz() {
-        lector.velocidad = ajustes.vozVelocidad / 100f
-        lector.tono = ajustes.vozTono / 100f
-        lector.alFallo = { motivo -> toast(motivo) }
-        lector.alTerminar = {
-            val q = pestanaVoz
-            pestanaVoz = null
-            if (q != null) marcarVoz(q, false)
-        }
-    }
-
-    private fun marcarVoz(p: Pestana, activa: Boolean) {
-        p.web?.evaluateJavascript("window.__optimoLectura&&window.__optimoLectura.voz(" + activa + ")", null)
-    }
-
-    private fun alternarVoz(p: Pestana) {
-        if (lector.hablando && pestanaVoz === p) {
-            lector.parar()
-            pestanaVoz = null
-            marcarVoz(p, false)
-            return
-        }
-        val w = p.web ?: return
-        w.evaluateJavascript("window.__optimoLectura?window.__optimoLectura.texto():''") { crudo ->
-            var texto = ""
-            var idioma = ""
-            try {
-                val v = org.json.JSONTokener(crudo ?: "null").nextValue()
-                if (v is String && v.isNotEmpty()) {
-                    val o = org.json.JSONObject(v)
-                    texto = o.optString("texto")
-                    idioma = o.optString("lang")
-                }
-            } catch (e: Exception) {
-                texto = ""
-            }
-            if (texto.isEmpty()) {
-                toast("No hay texto para leer")
-            } else {
-                pestanaVoz = p
-                configurarVoz()
-                lector.leer(texto, idioma)
-                marcarVoz(p, true)
-            }
-        }
-    }
 
     // ---------------------------------------------------------------- descargas, externos, intents
 
