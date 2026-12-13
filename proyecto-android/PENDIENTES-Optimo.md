@@ -362,3 +362,11 @@ Pestaña «Auditoría» del panel de DevTools; ver README 1.15.0. Pendiente:
 - Los mensajes `optimo-lectura:…` también quedan registrados en la consola de las herramientas de desarrollo (el agente los recoge antes de reenviarlos). Se podrían filtrar en `agente.js`.
 - El canal de la vista de lectura es la consola de la página; si una web sustituye `console.log`, dejaría de funcionar. Alternativa más robusta: `WebMessageListener` (androidx.webkit) para estos mensajes.
 
+## Apuntado en 1.77.0
+- Sin pausa/reanudar de la voz: ⏹ para y al volver a pulsar empieza desde el principio. Con la posición guardada (bloque y palabra) se podría reanudar donde quedó.
+- Arrancar la lectura desde lo que se ve en pantalla (el primer bloque visible) en lugar de desde el título; hoy hay que tocar una palabra una vez que lee.
+- Controles de voz con la pantalla apagada (notificación): la voz sigue sin servicio propio.
+- Los bloques sin texto (imágenes, tablas sin `p`) y el texto suelto fuera de bloques no se leen, como hasta ahora. Una tabla se lee celda a celda solo si sus celdas llevan `p`.
+- Una lista anidada se lee en el orden del documento: el texto que va *después* de una sublista dentro del mismo `li` se lee antes que ella.
+- Si algún motor da posiciones de palabra desfasadas, habrá que ajustarlas por motor (`onRangeStart` es de cada motor).
+
