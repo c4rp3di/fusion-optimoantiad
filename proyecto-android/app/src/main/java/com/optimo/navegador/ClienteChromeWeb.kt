@@ -46,8 +46,15 @@ class ClienteChromeWeb(private val p: Pestana, private val ajustes: Ajustes, pri
         override fun onConsoleMessage(m: ConsoleMessage?): Boolean {
             if (m == null) return false
             val msg = m.message() ?: return false
-            if (msg.startsWith("optimo-lectura:")) {
-                g.mensajeLectura(p, msg.substring(15))
+            // Con el agente de desarrollo activo, console.log reenvía cada mensaje con una marca delante («\u2063clave\u2063texto»):
+            // sin quitarla, los mensajes de la vista de lectura (voz, cerrar, preferencias) no se reconocían.
+            var directo = msg
+            if (directo.startsWith("\u2063")) {
+                val fin = directo.indexOf('\u2063', 1)
+                if (fin > 0) directo = directo.substring(fin + 1)
+            }
+            if (directo.startsWith("optimo-lectura:")) {
+                g.mensajeLectura(p, directo.substring(15))
                 return true
             }
             // Lo que ya tiene el agente (marcado con el valor aleatorio) no se duplica.
