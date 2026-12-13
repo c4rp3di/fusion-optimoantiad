@@ -98,11 +98,20 @@ class LectorVoz(private val ctx: Context) {
     var velocidad: Float = 1f
     var tono: Float = 1f
 
+    // Por dónde va la lectura (bloque y posición en él): sirve para seguir donde se dejó tras una pausa.
+    private var bloqueActual = 0
+    private var posicionActual = 0
+
+    /** Bloque y posición de la última palabra (o trozo) que el motor empezó a decir. */
+    fun punto(): Pair<Int, Int> = Pair(bloqueActual, posicionActual)
+
     fun leer(texto: String, idioma: String) = leerBloques(listOf(texto), 0, 0, idioma)
 
     /** Lee desde el bloque [desde], a partir del carácter [posicion] de ese bloque, hasta el final. */
     fun leerBloques(bloques: List<String>, desde: Int, posicion: Int, idioma: String) {
         parar()
+        bloqueActual = desde
+        posicionActual = posicion
         val max = minOf(TextToSpeech.getMaxSpeechInputLength() - 100, 3000)
         val trozos = ArrayList<Trozo>()
         for (i in desde until bloques.size) {
@@ -165,7 +174,11 @@ class LectorVoz(private val ctx: Context) {
                 val n = numero(utteranceId, g) ?: return
                 principal.post {
                     val tz = if (g == generacion) plan?.trozos?.getOrNull(n) else null
-                    if (tz != null) alBloque?.invoke(tz.bloque)
+                    if (tz != null) {
+                        bloqueActual = tz.bloque
+                        posicionActual = tz.base
+                        alBloque?.invoke(tz.bloque)
+                    }
                 }
             }
 
@@ -173,7 +186,11 @@ class LectorVoz(private val ctx: Context) {
                 val n = numero(utteranceId, g) ?: return
                 principal.post {
                     val tz = if (g == generacion) plan?.trozos?.getOrNull(n) else null
-                    if (tz != null) alPalabra?.invoke(tz.bloque, tz.base + start, tz.base + end)
+                    if (tz != null) {
+                        bloqueActual = tz.bloque
+                        posicionActual = tz.base + start
+                        alPalabra?.invoke(tz.bloque, tz.base + start, tz.base + end)
+                    }
                 }
             }
 
