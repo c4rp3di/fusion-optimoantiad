@@ -347,3 +347,7 @@ Pestaña «Auditoría» del panel de DevTools; ver README 1.15.0. Pendiente:
 ## Apuntado en 1.74.0
 - Siguiente en la lista: copia de seguridad (~100 líneas), seguridad SSL y http (~90), lectura y voz (~80) y guardar/restaurar la sesión de pestañas (~100); uno por versión.
 - `ControlLocales.kt` mezcla dos temas (archivos del dispositivo y marcadores de archivos locales); si crece, separar los marcadores locales.
+
+## Apuntado en 1.75.0
+- Siguientes extracciones: seguridad SSL y http (~90 líneas), lectura y voz (~80) y guardar/restaurar la sesión de pestañas (~100), una por versión.
+- La batería de comprobaciones estáticas usada en cada extracción (equilibrio, líneas sueltas, `this@MainActivity`, anfitriones completos, clases sin resolver) podría guardarse en `pruebas/` como script reutilizable.
