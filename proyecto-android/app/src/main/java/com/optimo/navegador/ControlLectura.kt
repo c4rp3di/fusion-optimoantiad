@@ -26,7 +26,12 @@ class ControlLectura(
     private var bloques: List<String> = emptyList()
     private var idioma = ""
 
-    /** ¿Se está leyendo en voz alta esta pestaña? (no se suspende mientras tanto). */
+    // En pausa: se conserva dónde se dejó (bloque y posición) para seguir desde ahí.
+    private var enPausa = false
+    private var pausaBloque = 0
+    private var pausaPosicion = 0
+
+    /** ¿Se está leyendo en voz alta esta pestaña, o está en pausa? (no se suspende mientras tanto). */
     fun leyendoVozDe(p: Pestana): Boolean = pestanaVoz === p
 
     /** Libera el motor de síntesis (al destruirse la actividad). */
@@ -37,6 +42,7 @@ class ControlLectura(
         if (pestanaVoz === p) {
             lector.parar()
             pestanaVoz = null
+            enPausa = false
         }
     }
 
@@ -81,9 +87,10 @@ class ControlLectura(
 
     fun probarVoz() {
         val q = pestanaVoz
-        if (q != null) { // si se estaba leyendo una página, se deja de marcar
+        if (q != null) { // si se estaba leyendo una página (o en pausa), se deja de marcar
             pestanaVoz = null
-            marcarVoz(q, false)
+            enPausa = false
+            marcarVoz(q, ESTADO_PARADA)
         }
         configurarVoz()
         lector.alTerminar = { }
@@ -116,7 +123,8 @@ class ControlLectura(
         lector.alTerminar = {
             val q = pestanaVoz
             pestanaVoz = null
-            if (q != null) marcarVoz(q, false)
+            enPausa = false
+            if (q != null) marcarVoz(q, ESTADO_PARADA)
         }
     }
 
@@ -134,21 +142,32 @@ class ControlLectura(
         pestanaVoz?.web?.evaluateJavascript(js, null)
     }
 
-    private fun marcarVoz(p: Pestana, activa: Boolean) {
-        p.web?.evaluateJavascript("window.__optimoLectura&&window.__optimoLectura.voz(" + activa + ")", null)
+    /** [estado]: 0 parada, 1 leyendo, 2 en pausa (cambia el botón de la vista de lectura). */
+    private fun marcarVoz(p: Pestana, estado: Int) {
+        p.web?.evaluateJavascript("window.__optimoLectura&&window.__optimoLectura.voz(" + estado + ")", null)
     }
 
+    /** El botón de la voz: lee, pausa o sigue donde se dejó. */
     private fun alternarVoz(p: Pestana) {
-        if (lector.hablando && pestanaVoz === p) {
+        if (pestanaVoz === p && lector.hablando) {
+            val punto = lector.punto()
+            pausaBloque = punto.first
+            pausaPosicion = punto.second
             lector.parar()
-            pestanaVoz = null
-            marcarVoz(p, false)
+            enPausa = true
+            marcarVoz(p, ESTADO_PAUSA)
+            return
+        }
+        if (pestanaVoz === p && enPausa) {
+            leerDesde(p, pausaBloque, pausaPosicion)
             return
         }
         val w = p.web ?: return
         w.evaluateJavascript("window.__optimoLectura?window.__optimoLectura.bloques():''") { crudo ->
             val lista = ArrayList<String>()
             var lang = ""
+            var bloqueIni = 0
+            var posIni = 0
             try {
                 val v = org.json.JSONTokener(crudo ?: "null").nextValue()
                 if (v is String && v.isNotEmpty()) {
@@ -156,6 +175,12 @@ class ControlLectura(
                     lang = o.optString("lang")
                     val arr = o.optJSONArray("bloques")
                     if (arr != null) for (i in 0 until arr.length()) lista.add(arr.optString(i))
+                    // Empieza por lo que se ve en pantalla (primer bloque a la vista), no siempre por el título.
+                    val ini = o.optJSONArray("inicio")
+                    if (ini != null) {
+                        bloqueIni = ini.optInt(0, 0)
+                        posIni = ini.optInt(1, 0)
+                    }
                 }
             } catch (e: Exception) {
                 lista.clear()
@@ -165,7 +190,11 @@ class ControlLectura(
             } else {
                 bloques = lista
                 idioma = lang
-                leerDesde(p, 0, 0)
+                if (bloqueIni !in lista.indices) {
+                    bloqueIni = 0
+                    posIni = 0
+                }
+                leerDesde(p, bloqueIni, posIni)
             }
         }
     }
@@ -173,9 +202,16 @@ class ControlLectura(
     /** Lee la pestaña desde el carácter [posicion] del bloque [bloque] (0, 0 = desde el principio). */
     private fun leerDesde(p: Pestana, bloque: Int, posicion: Int) {
         pestanaVoz = p
+        enPausa = false
         configurarVoz()
         avisarSiSinVolumen()
         lector.leerBloques(bloques, bloque, posicion, idioma)
-        marcarVoz(p, true)
+        marcarVoz(p, ESTADO_LEYENDO)
+    }
+
+    private companion object {
+        const val ESTADO_PARADA = 0
+        const val ESTADO_LEYENDO = 1
+        const val ESTADO_PAUSA = 2
     }
 }
