@@ -130,6 +130,18 @@ class LectorVoz(private val ctx: Context) {
             override fun onError(utteranceId: String?) {
                 terminar()
             }
+
+            /** Antes un fallo del motor (voz sin descargar, sin red…) acababa en silencio: ahora dice el motivo. */
+            override fun onError(utteranceId: String?, errorCode: Int) {
+                if (!hablando) return // ya se había parado a propósito
+                fallar(
+                    when (errorCode) {
+                        -9 -> "Falta descargar los datos de la voz: instálalos en «Voz e idioma» de Ajustes de Android" // ERROR_NOT_INSTALLED_YET
+                        -6, -7 -> "La voz elegida necesita conexión a internet" // ERROR_NETWORK, ERROR_NETWORK_TIMEOUT
+                        else -> "La voz falló (código " + errorCode + "). Prueba otro motor en «Voz e idioma» de Ajustes de Android"
+                    }
+                )
+            }
         })
         for (i in trozos.indices) {
             val r = t.speak(trozos[i], TextToSpeech.QUEUE_ADD, null, if (i == trozos.size - 1) "ultimo" else "p$i")
