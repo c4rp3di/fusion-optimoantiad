@@ -1252,3 +1252,12 @@ Sin compilar ni probar todavía (sobre 1.51.0). Cierra los pendientes de pestañ
 - **Prueba:** `pruebas/lectura/probar_voz.py` (Chromium con Playwright) comprueba bloques, marca de palabra, toque, desplazamiento y que no se lea nada dos veces: 16 comprobaciones OK. El Kotlin, sin compilar ni probar en el móvil.
 - **Por probar en el móvil:** que tu motor de voz envía palabras (se verá la marca moverse); tocar una palabra en medio de un párrafo largo y al principio de otro; tocar un enlace mientras lee (debe abrirlo); velocidad alta; saltar varias veces seguidas; salir con ✕ mientras lee; leer un artículo muy largo (centenares de párrafos).
 
+## 1.78.0 — Pausa y «seguir», lectura desde lo que se ve, y tablas
+
+- **Pausa y seguir:** el botón de voz ya no solo para. Tiene tres estados: 🔊 (parada), ⏸ (leyendo: pausa) y ▶ (en pausa: sigue **donde se dejó**, desde la palabra que sonaba). En pausa la marca de la palabra se conserva, y tocar otra palabra sigue desde ella. `LectorVoz.punto()` guarda bloque y posición de la última palabra que empezó el motor; `ControlLectura` lo guarda al pausar. Salir con ✕, cambiar de página o terminar el artículo vuelve a «parada».
+- **Empieza por lo que se ve:** al pulsar 🔊 la lectura arranca en el primer bloque visible y, si ese bloque empieza fuera de pantalla, en la primera palabra cuya línea se ve entera (`inicioVisible` en `lectura.js`). Sin desplazar sigue empezando por el título.
+- **Tablas:** las celdas (`td`, `th`) se leen y se marcan como cualquier otro bloque; antes una tabla sin párrafos dentro no sonaba.
+- **Prueba:** `pruebas/lectura/probar_voz.py` ya cubre estados del botón, pausa con marca conservada, toque en pausa, inicio con y sin desplazamiento y tablas (25 comprobaciones OK en Chromium). El Kotlin, sin compilar ni probar en el móvil.
+- **Por probar:** ⏸ y ▶ siguen exactamente donde estaba (también con velocidad alta); desplazar el artículo y pulsar 🔊 (debe empezar por lo visible); tocar una palabra en pausa (sigue desde ella, sin quedarse en ▶); cambiar de página en pausa; leer una tabla.
+- **Decisión:** la voz con la pantalla apagada y los controles en la notificación quedan fuera. `ServicioSegundoPlano` está pensado para el audio y vídeo de la página (sondea sus metadatos, pausa sus medios y se cierra solo tras ~60 s sin ellos); meter ahí la voz sin poder probarlo en el móvil arriesgaba romper lo que ya funciona. Pendiente de un servicio propio para la voz.
+
