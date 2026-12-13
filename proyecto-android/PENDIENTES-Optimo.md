@@ -370,3 +370,11 @@ Pestaña «Auditoría» del panel de DevTools; ver README 1.15.0. Pendiente:
 - Una lista anidada se lee en el orden del documento: el texto que va *después* de una sublista dentro del mismo `li` se lee antes que ella.
 - Si algún motor da posiciones de palabra desfasadas, habrá que ajustarlas por motor (`onRangeStart` es de cada motor).
 
+## Resuelto en 1.78.0 (de lo apuntado en 1.77.0)
+- Pausa/reanudar de la voz, arranque desde lo visible y lectura de tablas.
+
+## Sigue pendiente
+- Voz con la pantalla apagada y controles en la notificación: necesita un servicio propio (ver README 1.78.0). Hasta entonces la voz puede cortarse cuando Android duerme la app.
+- Lista anidada: el texto que va *después* de una sublista dentro del mismo `li` se lee antes que ella.
+- Si algún motor da posiciones de palabra desfasadas, ajustar por motor.
+
