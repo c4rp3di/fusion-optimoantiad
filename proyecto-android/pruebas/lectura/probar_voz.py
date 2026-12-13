@@ -10,6 +10,7 @@ HTML = ('<html lang="es"><head><meta charset=utf-8><meta name="viewport" content
         '<blockquote><p>Cita dentro de un bloque de cita. ' + L + '</p></blockquote>'
         '<ul><li>Primer punto de la lista<ul><li>Subpunto anidado uno</li></ul></li><li>Segundo punto</li></ul>'
         '<p>Línea uno<br>línea dos tras salto.</p>'
+        '<table><tr><th>Cabecera A</th><th>Cabecera B</th></tr><tr><td>Celda uno</td><td>Celda dos</td></tr></table>'
         + ('<p>' + L * 3 + '</p>') * 6 + '</article></body></html>')
 fallos = []
 def ok(c, m):
@@ -80,6 +81,41 @@ with sync_playwright() as pw:
     pg.evaluate(f"window.__optimoLectura.bloque({ultimo})")
     vis = pg.evaluate("""()=>{ const e=document.querySelector('[data-optimo=lectura]').shadowRoot.querySelector('.leyendo'); const r=e.getBoundingClientRect(); return r.top>=0 && r.bottom<=innerHeight; }""")
     ok(vis, "el último bloque se desplaza a la vista")
+    # ---- 1.78: estados del botón, pausa, inicio desde lo visible y tablas
+    ok(all(any(c in x for x in bl) for c in ["Cabecera A", "Cabecera B", "Celda uno", "Celda dos"]), "las celdas de tabla se leen: " + str([x for x in bl if "Celda" in x or "Cabecera" in x]))
+    def boton():
+        return pg.evaluate("(()=>{const b=document.querySelector('[data-optimo=lectura]').shadowRoot.querySelector('.bar button:last-child'); return [b.textContent,b.title]})()")
+    pg.evaluate("window.__optimoLectura.voz(false)")
+    ok(boton()[0] == "🔊", "parada: 🔊 " + str(boton()))
+    pg.evaluate("window.__optimoLectura.voz(1)")
+    ok(boton()[0] == "⏸", "leyendo: ⏸ " + str(boton()))
+    pg.evaluate(f"window.__optimoLectura.palabra({i},{ini},{fin})")
+    pg.evaluate("window.__optimoLectura.voz(2)")
+    marcas = pg.evaluate("[...document.querySelector('[data-optimo=lectura]').shadowRoot.querySelectorAll('.pal')].filter(x=>x.style.display!=='none').length")
+    ok(boton()[0] == "▶" and marcas == 1, "en pausa: ▶ y la marca se conserva " + str(boton()) + " marcas=" + str(marcas))
+    msgs.clear(); pg.mouse.click(pos[0], pos[1]); pg.wait_for_timeout(150)
+    ok(len([m for m in msgs if "optimo-lectura:ir:" in m]) == 1, "en pausa también se puede tocar una palabra")
+    pg.evaluate("window.__optimoLectura.voz(0)")
+    marcas = pg.evaluate("[...document.querySelector('[data-optimo=lectura]').shadowRoot.querySelectorAll('.pal')].filter(x=>x.style.display!=='none').length")
+    ok(boton()[0] == "🔊" and marcas == 0, "parada: se quitan las marcas")
+    # inicio: arriba del todo -> título; desplazado -> primer bloque a la vista
+    pg.evaluate("document.querySelector('[data-optimo=lectura]').shadowRoot.querySelector('.lect').scrollTop=0")
+    ini0 = json.loads(pg.evaluate("window.__optimoLectura.bloques()"))["inicio"]
+    ok(ini0 == [0, 0], "sin desplazar empieza por el título " + str(ini0))
+    pg.evaluate("document.querySelector('[data-optimo=lectura]').shadowRoot.querySelector('.lect').scrollTop=1500")
+    d2 = json.loads(pg.evaluate("window.__optimoLectura.bloques()"))
+    bi, po = d2["inicio"]
+    ok(bi > 0, "desplazado empieza en un bloque posterior: " + str(d2["inicio"]))
+    # la palabra de inicio está realmente en pantalla (no por encima de la barra) y es la primera que se ve entera
+    visible = pg.evaluate("""([bi,po])=>{ window.__optimoLectura.palabra(bi,po,po+1);
+        const raiz=document.querySelector('[data-optimo=lectura]').shadowRoot;
+        const p=[...raiz.querySelectorAll('.pal')].find(x=>x.style.display!=='none'); const r=p.getBoundingClientRect();
+        window.__optimoLectura.voz(0); return [r.top, innerHeight]; }""", [bi, po])
+    ok(58 <= visible[0] < visible[1], "la palabra de inicio está en pantalla: top=" + str(round(visible[0])))
+    # al final del artículo sigue habiendo inicio válido
+    pg.evaluate("document.querySelector('[data-optimo=lectura]').shadowRoot.querySelector('.lect').scrollTop=99999")
+    bi3, po3 = json.loads(pg.evaluate("window.__optimoLectura.bloques()"))["inicio"]
+    ok(0 <= bi3 < len(bl) and 0 <= po3 <= len(bl[bi3]), "al final del artículo el inicio es válido " + str([bi3, po3]))
     b.close()
 print("RESULTADO:", "TODO OK" if not fallos else str(len(fallos)) + " fallos")
 sys.exit(1 if fallos else 0)
