@@ -86,8 +86,6 @@ class MainActivity : Activity() {
         private const val REQ_UBICACION = 103
         private const val REQ_ALMACENAMIENTO = 104
         private const val REQ_NOTIFICACIONES = 105
-        private const val REQ_EXPORTAR = 106
-        private const val REQ_IMPORTAR = 107
         private const val REQ_EXPORTAR_ENLACES = 108
         private const val MAX_PESTANAS = 20
         private const val MAX_CERRADAS = 10
@@ -675,12 +673,12 @@ class MainActivity : Activity() {
             val cb = selectorArchivos
             selectorArchivos = null
             cb?.onReceiveValue(WebChromeClient.FileChooserParams.parseResult(resultCode, data))
-        } else if (requestCode == REQ_EXPORTAR && resultCode == RESULT_OK) {
+        } else if (requestCode == ControlCopia.REQ_EXPORTAR && resultCode == RESULT_OK) {
             val uri = data?.data
-            if (uri != null) escribirCopia(uri)
-        } else if (requestCode == REQ_IMPORTAR && resultCode == RESULT_OK) {
+            if (uri != null) controlCopia.escribir(uri)
+        } else if (requestCode == ControlCopia.REQ_IMPORTAR && resultCode == RESULT_OK) {
             val uri = data?.data
-            if (uri != null) leerCopia(uri)
+            if (uri != null) controlCopia.leer(uri)
         } else if (requestCode == REQ_EXPORTAR_ENLACES) {
             val contenido = enlacesPorExportar
             enlacesPorExportar = null
@@ -1275,7 +1273,7 @@ class MainActivity : Activity() {
                 Destino.EMERGENTES_MODO -> elegirModoEmergentes()
                 Destino.EMERGENTES_SITIOS -> editarSitiosEmergentes()
                 Destino.PRIVACIDAD -> abrirPrivacidad()
-                Destino.COPIA -> mostrarCopiaSeguridad()
+                Destino.COPIA -> controlCopia.mostrar()
                 Destino.CERTIFICADOS -> abrirPrivacidad(CentroPrivacidad.CERTIFICADOS)
                 Destino.PERMISOS -> abrirPrivacidad(CentroPrivacidad.SITIOS, "", CentroPrivacidad.F_PERMISOS)
                 Destino.BARRA -> abrirAspecto(PanelAspecto.BARRA)
@@ -2544,7 +2542,7 @@ class MainActivity : Activity() {
                 reinstalarDev()
                 toast("Recarga las páginas abiertas para aplicarlo")
             }
-            AccionMenu.COPIA -> mostrarCopiaSeguridad()
+            AccionMenu.COPIA -> controlCopia.mostrar()
             AccionMenu.ACERCA -> acercaDe()
             AccionMenu.BUSCADOR -> abrirBuscador()
         }
@@ -3297,114 +3295,6 @@ class MainActivity : Activity() {
 
     // ---------------------------------------------------------------- copia de seguridad
 
-    private fun mostrarCopiaSeguridad() {
-        val items = ArrayList<Pair<String, () -> Unit>>()
-        items.add(Pair<String, () -> Unit>("Exportar a un archivo…", { confirmarExportar() }))
-        items.add(Pair<String, () -> Unit>("Importar desde un archivo…", { elegirArchivoCopia() }))
-        opciones("Copia de seguridad\nMarcadores, reglas de sitios y anuncios, y ajustes. No incluye historial, cookies ni permisos de sitios.", items)
-    }
-
-    private fun confirmarExportar() {
-        nuevoDialogo()
-            .setTitle("Exportar copia")
-            .setMessage(
-                "El archivo se guarda SIN cifrar (texto legible) con tus marcadores, reglas y ajustes. " +
-                    "Guárdalo en un sitio privado y no lo compartas. No incluye historial, cookies, contraseñas ni permisos."
-            )
-            .setPositiveButton("Exportar") { _, _ ->
-                val i = Intent(Intent.ACTION_CREATE_DOCUMENT)
-                i.addCategory(Intent.CATEGORY_OPENABLE)
-                i.type = "application/json"
-                i.putExtra(
-                    Intent.EXTRA_TITLE,
-                    "optimo-copia-" + java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US).format(java.util.Date()) + ".json"
-                )
-                try {
-                    startActivityForResult(i, REQ_EXPORTAR)
-                } catch (e: Exception) {
-                    toast("Este móvil no tiene selector de archivos")
-                }
-            }
-            .setNegativeButton("Cancelar", null)
-            .show()
-    }
-
-    private fun elegirArchivoCopia() {
-        val i = Intent(Intent.ACTION_OPEN_DOCUMENT)
-        i.addCategory(Intent.CATEGORY_OPENABLE)
-        i.type = "*/*"
-        try {
-            startActivityForResult(i, REQ_IMPORTAR)
-        } catch (e: Exception) {
-            toast("Este móvil no tiene selector de archivos")
-        }
-    }
-
-    private fun escribirCopia(uri: Uri) {
-        try {
-            val j = JSONObject()
-            j.put("optimo", 1)
-            j.put("fecha", System.currentTimeMillis())
-            j.put("ajustes", ajustes.exportarJson())
-            j.put("marcadores", marcadores.exportarJson())
-            j.put("reglas", ReglasUsuario.exportarJson())
-            val bytes = j.toString(2).toByteArray(Charsets.UTF_8)
-            val salida = contentResolver.openOutputStream(uri, "wt") ?: throw java.io.IOException("sin salida")
-            salida.use { it.write(bytes) }
-            toast("Copia guardada (" + (bytes.size / 1024 + 1) + " KB)")
-        } catch (e: Exception) {
-            toast("No se pudo guardar la copia")
-        }
-    }
-
-    /** Lee y valida la copia (máx. 5 MB) y pide confirmación antes de aplicarla. */
-    private fun leerCopia(uri: Uri) {
-        val j: JSONObject? = try {
-            val entrada = contentResolver.openInputStream(uri) ?: throw java.io.IOException("sin entrada")
-            val buf = java.io.ByteArrayOutputStream()
-            entrada.use { f ->
-                val b = ByteArray(8192)
-                while (true) {
-                    val n = f.read(b)
-                    if (n < 0) break
-                    buf.write(b, 0, n)
-                    if (buf.size() > 5 * 1024 * 1024) throw java.io.IOException("demasiado grande")
-                }
-            }
-            JSONObject(buf.toString("UTF-8"))
-        } catch (e: Exception) {
-            null
-        }
-        if (j == null || j.optInt("optimo", 0) != 1) {
-            toast("No es una copia válida de Optimo")
-            return
-        }
-        val nM = j.optJSONObject("marcadores")?.optJSONArray("marcadores")?.length() ?: 0
-        val r = j.optJSONObject("reglas")
-        val nR = (r?.optJSONArray("ocultar")?.length() ?: 0) + (r?.optJSONArray("estilos")?.length() ?: 0) +
-            (r?.optJSONArray("dominios")?.length() ?: 0)
-        val nA = j.optJSONObject("ajustes")?.optJSONArray("valores")?.length() ?: 0
-        nuevoDialogo()
-            .setTitle("Importar copia")
-            .setMessage(
-                "La copia tiene " + nM + " marcadores, " + nR + " reglas y " + nA + " ajustes.\n\n" +
-                    "Marcadores y reglas se AÑADEN a los que ya tienes (no se borra nada ni se duplican los repetidos). " +
-                    "Los ajustes de la copia sustituyen a los actuales. Importa solo copias que hayas hecho tú."
-            )
-            .setPositiveButton("Importar") { _, _ ->
-                try {
-                    val ra = ajustes.importarJson(j.optJSONObject("ajustes") ?: JSONObject())
-                    val rm = marcadores.importarJson(j.optJSONObject("marcadores") ?: JSONObject())
-                    val rr = ReglasUsuario.importarJson(j.optJSONObject("reglas") ?: JSONObject())
-                    toast("Importado: " + rm.second + " marcadores, " + rr + " reglas, " + ra + " ajustes. Reinicia Optimo para aplicarlo todo")
-                } catch (e: Exception) {
-                    toast("No se pudo importar la copia")
-                }
-            }
-            .setNegativeButton("Cancelar", null)
-            .show()
-    }
-
     // ---------------------------------------------------------------- privacidad y datos guardados
 
 
@@ -4072,6 +3962,13 @@ class MainActivity : Activity() {
         override fun nuevoDialogo(): DialogoHoja = this@MainActivity.nuevoDialogo()
         override fun opciones(titulo: String?, items: List<Pair<String, () -> Unit>>) = this@MainActivity.opciones(titulo, items)
     }
+
+    private val anfitrionControlCopia = object : AnfitrionControlCopia, ConAviso by comun {
+        override fun opciones(titulo: String?, items: List<Pair<String, () -> Unit>>) = this@MainActivity.opciones(titulo, items)
+        override fun nuevoDialogo(): DialogoHoja = this@MainActivity.nuevoDialogo()
+    }
+
+    private val controlCopia by lazy { ControlCopia(this, ajustes, marcadores, anfitrionControlCopia) }
 
     private val controlLocales by lazy { ControlLocales(this, paleta, ajustes, marcadores, anfitrionControlLocales) }
 
