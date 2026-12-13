@@ -22,6 +22,10 @@ class ControlLectura(
     private val lector = LectorVoz(act)
     private var pestanaVoz: Pestana? = null
 
+    /** Texto de cada bloque de la vista de lectura y su idioma (lo que se está leyendo; los índices son los de la vista). */
+    private var bloques: List<String> = emptyList()
+    private var idioma = ""
+
     /** ¿Se está leyendo en voz alta esta pestaña? (no se suspende mientras tanto). */
     fun leyendoVozDe(p: Pestana): Boolean = pestanaVoz === p
 
@@ -66,10 +70,21 @@ class ControlLectura(
         } else if (m == "voz" && p.lectura) {
             // Solo si la vista de lectura está abierta de verdad: una página cualquiera no puede hacer hablar a la app.
             alternarVoz(p)
+        } else if (m.startsWith("ir:") && p.lectura && pestanaVoz === p) {
+            // «ir:<bloque>:<posición>»: se tocó una palabra mientras se lee; se sigue desde ella.
+            val partes = m.split(':')
+            val b = partes.getOrNull(1)?.toIntOrNull()
+            val o = partes.getOrNull(2)?.toIntOrNull()
+            if (b != null && o != null && b in bloques.indices && o >= 0) leerDesde(p, b, o)
         }
     }
 
     fun probarVoz() {
+        val q = pestanaVoz
+        if (q != null) { // si se estaba leyendo una página, se deja de marcar
+            pestanaVoz = null
+            marcarVoz(q, false)
+        }
         configurarVoz()
         lector.alTerminar = { }
         avisarSiSinVolumen()
@@ -93,6 +108,11 @@ class ControlLectura(
         lector.velocidad = ajustes.vozVelocidad / 100f
         lector.tono = ajustes.vozTono / 100f
         lector.alFallo = { motivo -> g.avisar(motivo) }
+        // Marca en la página el bloque y la palabra que se están leyendo (solo con la vista de lectura de esa pestaña).
+        lector.alBloque = { i -> ejecutarEnVoz("window.__optimoLectura&&window.__optimoLectura.bloque(" + i + ")") }
+        lector.alPalabra = { i, ini, fin ->
+            ejecutarEnVoz("window.__optimoLectura&&window.__optimoLectura.palabra(" + i + "," + ini + "," + fin + ")")
+        }
         lector.alTerminar = {
             val q = pestanaVoz
             pestanaVoz = null
@@ -110,6 +130,10 @@ class ControlLectura(
         }
     }
 
+    private fun ejecutarEnVoz(js: String) {
+        pestanaVoz?.web?.evaluateJavascript(js, null)
+    }
+
     private fun marcarVoz(p: Pestana, activa: Boolean) {
         p.web?.evaluateJavascript("window.__optimoLectura&&window.__optimoLectura.voz(" + activa + ")", null)
     }
@@ -122,28 +146,36 @@ class ControlLectura(
             return
         }
         val w = p.web ?: return
-        w.evaluateJavascript("window.__optimoLectura?window.__optimoLectura.texto():''") { crudo ->
-            var texto = ""
-            var idioma = ""
+        w.evaluateJavascript("window.__optimoLectura?window.__optimoLectura.bloques():''") { crudo ->
+            val lista = ArrayList<String>()
+            var lang = ""
             try {
                 val v = org.json.JSONTokener(crudo ?: "null").nextValue()
                 if (v is String && v.isNotEmpty()) {
                     val o = org.json.JSONObject(v)
-                    texto = o.optString("texto")
-                    idioma = o.optString("lang")
+                    lang = o.optString("lang")
+                    val arr = o.optJSONArray("bloques")
+                    if (arr != null) for (i in 0 until arr.length()) lista.add(arr.optString(i))
                 }
             } catch (e: Exception) {
-                texto = ""
+                lista.clear()
             }
-            if (texto.isEmpty()) {
+            if (lista.isEmpty()) {
                 g.avisar("No hay texto para leer")
             } else {
-                pestanaVoz = p
-                configurarVoz()
-                avisarSiSinVolumen()
-                lector.leer(texto, idioma)
-                marcarVoz(p, true)
+                bloques = lista
+                idioma = lang
+                leerDesde(p, 0, 0)
             }
         }
+    }
+
+    /** Lee la pestaña desde el carácter [posicion] del bloque [bloque] (0, 0 = desde el principio). */
+    private fun leerDesde(p: Pestana, bloque: Int, posicion: Int) {
+        pestanaVoz = p
+        configurarVoz()
+        avisarSiSinVolumen()
+        lector.leerBloques(bloques, bloque, posicion, idioma)
+        marcarVoz(p, true)
     }
 }
