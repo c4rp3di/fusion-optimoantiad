@@ -358,3 +358,7 @@ Pestaña «Auditoría» del panel de DevTools; ver README 1.15.0. Pendiente:
 - La voz se detiene al cambiar de pestaña solo si la página navega; al pasar a otra pestaña sigue hablando (es lo que hace hoy).
 - Siguientes extracciones: seguridad SSL y http (~90 líneas) y guardar/restaurar la sesión de pestañas (~100), una por versión. «Lectura y voz» ya está.
 
+## Apuntado en 1.76.1
+- Los mensajes `optimo-lectura:…` también quedan registrados en la consola de las herramientas de desarrollo (el agente los recoge antes de reenviarlos). Se podrían filtrar en `agente.js`.
+- El canal de la vista de lectura es la consola de la página; si una web sustituye `console.log`, dejaría de funcionar. Alternativa más robusta: `WebMessageListener` (androidx.webkit) para estos mensajes.
+
