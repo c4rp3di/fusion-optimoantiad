@@ -239,6 +239,92 @@ class ControlDescargas(
         }
     }
 
+    // ---------------------------------------------------------------- páginas web normales: descargas blob: con confirmación (1.78.0)
+
+    /** Descarga `blob:` anunciada por el script de una página (llega antes que el aviso del WebView); [proxy] responde a ese marco. */
+    private class PendienteWeb(val url: String, val nombre: String, val origen: String, val proxy: androidx.webkit.JavaScriptReplyProxy, val ms: Long)
+
+    private val pendientesWeb = ArrayList<PendienteWeb>()
+    @Volatile private var blobWeb = false
+    private var blobWebPrivada = false
+    private var blobWebOrigen = ""
+
+    /** Instala en una pestaña normal el script y el puente de descargas blob:; nada se guarda sin que el usuario lo confirme. */
+    fun instalarPuenteWeb(w: WebView) {
+        if (!soportaPuente || !soportaInicio) return
+        try {
+            WebViewCompat.addDocumentStartJavaScript(w, AppLocal.GUION_WEB, setOf("*"))
+            WebViewCompat.addWebMessageListener(w, AppLocal.NOMBRE_PUENTE, setOf("*")) { _, mensaje, origen, _, respuesta ->
+                alMensajeWeb(origen, mensaje.data, respuesta)
+            }
+        } catch (e: Exception) {
+            // Sin puente: la web funciona igual, solo fallan las descargas blob:.
+        }
+    }
+
+    private fun alMensajeWeb(origen: Uri, texto: String?, respuesta: androidx.webkit.JavaScriptReplyProxy) {
+        val j = try { JSONObject(texto ?: return) } catch (e: Exception) { return }
+        if (j.optString("a") == "pedir") {
+            val u = j.optString("u")
+            if (!u.startsWith("blob:") || u.length > 2000) return
+            val ahora = android.os.SystemClock.uptimeMillis()
+            pendientesWeb.removeAll { ahora - it.ms > 60000L || it.url == u }
+            while (pendientesWeb.size >= 8) pendientesWeb.removeAt(0)
+            val host = origen.host?.removePrefix("www.").orEmpty()
+            val sitio = if (host.isNotEmpty()) host else "una página web"
+            pendientesWeb.add(PendienteWeb(u, j.optString("n").take(200), sitio, respuesta, ahora))
+            return
+        }
+        alMensaje(origen, texto, respuesta)
+    }
+
+    /** Una página web normal pide guardar un `blob:`: se pregunta (nombre y origen) y solo entonces se pasa el archivo, con un token de un solo uso. */
+    fun descargarBlobWeb(w: WebView, url: String, disposicion: String?, mime: String?, privada: Boolean, intento: Int = 0) {
+        if (!soportaPuente) {
+            g.avisar("Este WebView no admite estas descargas; actualiza Android System WebView")
+            return
+        }
+        val ahora = android.os.SystemClock.uptimeMillis()
+        pendientesWeb.removeAll { ahora - it.ms > 60000L }
+        val pen = pendientesWeb.firstOrNull { it.url == url }
+        if (pen == null) {
+            // El aviso de la página puede llegar unos milisegundos después que el del WebView.
+            if (intento < 4) w.postDelayed({ descargarBlobWeb(w, url, disposicion, mime, privada, intento + 1) }, 300L)
+            else g.avisar("Este tipo de descarga no es compatible")
+            return
+        }
+        if (tokenBlob != null || descargaBlob != null) {
+            g.avisar("Ya hay una descarga en curso")
+            return
+        }
+        val tipo = mime?.ifEmpty { null } ?: "application/octet-stream"
+        val sugerido = if (pen.nombre.isNotEmpty()) pen.nombre
+            else if (disposicion != null && disposicion.contains("filename", true)) URLUtil.guessFileName(url, disposicion, tipo)
+            else "descarga"
+        confirmarDescarga(act, paleta, privada, sugerido, pen.origen, tipo) { nombre ->
+            if (tokenBlob != null || descargaBlob != null) {
+                g.avisar("Ya hay una descarga en curso")
+                return@confirmarDescarga
+            }
+            if (!g.permisoAlmacenamiento { descargarBlobWeb(w, url, disposicion, mime, privada) }) return@confirmarDescarga
+            val token = java.util.UUID.randomUUID().toString()
+            tokenBlob = token
+            blobWeb = true
+            blobWebPrivada = privada
+            blobWebOrigen = pen.origen
+            pendientesWeb.remove(pen)
+            // Si el marco no empieza a mandar datos en 30 s, se olvida el intento.
+            w.postDelayed({ if (tokenBlob == token && descargaBlob == null) { tokenBlob = null; blobWeb = false } }, 30000L)
+            try {
+                pen.proxy.postMessage(JSONObject().put("go", 1).put("t", token).put("u", url).put("n", nombre).toString())
+            } catch (e: Exception) {
+                tokenBlob = null
+                blobWeb = false
+                g.avisar("No se pudo iniciar la descarga")
+            }
+        }
+    }
+
     fun descargarBlob(w: WebView, url: String, disposicion: String?, mime: String?) {
         if (!soportaPuente) {
             g.avisar("Este WebView no admite descargas de la aplicación; actualiza Android System WebView")
@@ -261,13 +347,16 @@ class ControlDescargas(
         val esc = descargaBlob
         descargaBlob = null
         tokenBlob = null
+        blobWeb = false
         if (esc != null) ejecutor.execute { esc.abortar() }
         g.avisar(mensaje)
     }
 
     /** Mensajes de la página durante una descarga blob: solo de un origen de aplicación web y solo con el token de la descarga en curso. */
     private fun alMensaje(origen: Uri, texto: String?, respuesta: androidx.webkit.JavaScriptReplyProxy) {
-        if (origen.scheme != "https" || !AppLocal.esHostApp(origen.host?.lowercase())) return
+        // Aplicación web local: solo de su origen. Página web normal (1.78.0): vale el token de un solo uso, que solo conoce el marco al que se mandó.
+        val esApp = origen.scheme == "https" && AppLocal.esHostApp(origen.host?.lowercase())
+        if (!esApp && !blobWeb) return
         val j = try { JSONObject(texto ?: return) } catch (e: Exception) { return }
         val token = tokenBlob ?: return
         if (j.optString("t") != token) return
@@ -301,12 +390,16 @@ class ControlDescargas(
             }
             "fin" -> {
                 val esc = descargaBlob ?: return
+                val eraWeb = blobWeb
+                val eraPrivada = blobWebPrivada
+                val origenWeb = blobWebOrigen
                 descargaBlob = null
                 tokenBlob = null
+                blobWeb = false
                 ejecutor.execute {
                     val ok = esc.cerrar()
                     act.runOnUiThread {
-                        if (ok) registrarLocal(esc)
+                        if (ok && !(eraWeb && eraPrivada)) registrarLocal(esc, if (eraWeb) origenWeb else null)
                         g.avisar(if (ok) "Descargado en Descargas: " + esc.nombre else "No se pudo guardar el archivo")
                     }
                 }
