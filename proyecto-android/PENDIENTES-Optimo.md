@@ -1,6 +1,6 @@
 # Pendientes de Optimo y Optimo Play
 
-Estado a **1.78.0**. Reescrito a partir del diario por versiones (conservado en `docs/historial-pendientes.md`) y contrastado con el código.
+Estado a **1.79.0**. Reescrito a partir del diario por versiones (conservado en `docs/historial-pendientes.md`) y contrastado con el código.
 El historial de lo hecho está en el README. Cuatro bloques: **1** por probar en el móvil, **2** pendiente, **3** decidido no hacer, **4** retirado por estar hecho.
 Mientras no haya SDK en el entorno de trabajo, el Kotlin se comprueba con `pruebas/estatica/verificar.py` y el JS con Playwright (`pruebas/`); nada de eso sustituye a compilar y probar en el móvil.
 
@@ -30,6 +30,12 @@ Tacha lo que ya hayas visto funcionar. Si algo falla, el apartado entre parénte
 - [ ] Memoria: con ~400 MB de proyectos, que el WebView no se reinicia (`onRenderProcessGone`) al abrir o guardar; si pasa, guardar solo el proyecto cambiado.
 - [ ] Aplicaciones instaladas: la lista «A probar» del README 1.63.0.
 
+**Descargas `blob:` en webs normales (1.78.1)**
+- [ ] Colab → `files.download(...)` y GitHub → menú «Raw file content» › Download: sale la hoja «Descargar archivo» (sitio y nombre editable) y el archivo queda en Descargas, con aviso y apunte en la lista.
+- [ ] Cancelar la hoja: no se escribe nada. Dos descargas seguidas: la segunda dice «Ya hay una descarga en curso» hasta acabar la primera.
+- [ ] Descarga desde un iframe (se confirma con el sitio del marco, no el de la página). Pestaña privada: se guarda pero no se anota en la lista.
+- [ ] Que en webs sin descargas blob: no cambia nada (páginas con muchos scripts, vídeo, mapas, editores que usan `createObjectURL`); si alguna se comporta raro, ver «Protección y privacidad».
+
 **Navegación y lectura**
 - [ ] Modo lectura en una web sin `viewport` y en modo escritorio (letra legible, zoom recuperado), artículo con `<span>`, foro con texto en `div`; escritorio en una web responsive y con una regla de sitio.
 - [ ] Deshacer tras ocultar: el elemento reaparece y la regla desaparece de Reglas.
@@ -56,7 +62,7 @@ Tacha lo que ya hayas visto funcionar. Si algo falla, el apartado entre parénte
 - Quedan 16 `nuevoDialogo()` y 1 `ListView` en `MainActivity` por pasar a `Dialogos`/hojas propias. `nuevoDialogoNativo` se queda mientras lo usen las herramientas de desarrollo (decisión tomada).
 - Estado de pantalla completa y de permisos pendientes (`vistaCompleta`, `callbackCompleta`, `pantallaCompleta`) a un objeto propio.
 - Almacenamiento de pausas y técnicas por sitio sigue en `Ajustes`; moverlo a `ProteccionSitio.kt`. `ControlLocales.kt` mezcla archivos del dispositivo y marcadores locales: separarlos si crece.
-- **API obsoleta:** `onBackPressed` y `startActivityForResult` (2 sitios). Con `targetSdk` 36 (Android 16) `onBackPressed` deja de llamarse y se rompería el «atrás» de la app; hoy, con 34, no. **Release sin R8** (`minifyEnabled false`): reduciría el APK, pero necesita reglas `keep` para los `@JavascriptInterface`.
+- **API obsoleta:** `onBackPressed` y `startActivityForResult` (2 sitios). Con `targetSdk` 36 (Android 16) `onBackPressed` deja de llamarse y se rompería el «atrás» de la app; hoy, con 34, no. **Release sin R8** (`minifyEnabled false`): reduciría el APK. No hace falta `keep` por `@JavascriptInterface` (la app no usa `addJavascriptInterface`, a propósito: ninguna página puede llamar a la app; solo `addWebMessageListener` acotado a `*.optimo-local.invalid`) y no hay reflexión en el código; aun así, probar un release con R8 en el móvil antes de darlo por bueno.
 
 ### Lectura y voz
 - **Voz con la pantalla apagada** y controles en la notificación: necesita un servicio propio. `ServicioSegundoPlano` está atado al audio de la página (sondea metadatos, pausa sus medios, se cierra a los ~60 s). Hasta entonces Android puede cortar la voz al dormir la app.
@@ -72,6 +78,7 @@ Tacha lo que ya hayas visto funcionar. Si algo falla, el apartado entre parénte
 - «Ocultar en todos los sitios» (selector global; hoy las reglas son por sitio); marcar en la página la capa elegida antes de ocultarla; «Ver sin protección» por pestaña y no por sitio.
 - Las técnicas de bloqueo por sitio solo se ven en el Centro de privacidad (no en el panel global ni en «Reglas de este sitio»). Las pausas con caducidad no se reanudan con la app cerrada (se comprueban al abrirla).
 - Certificados: mostrar la cadena completa y la huella de la clave pública (SPKI), que sobrevive a renovaciones.
+- **Descargas `blob:` en todas las webs (1.78.1):** el script `GUION_WEB` engancha `URL.createObjectURL`, `revokeObjectURL` y `a.click()` al inicio de **todos** los documentos y marcos de las pestañas normales, y el puente `optimoDescarga` está abierto a cualquier origen (lo protegen la confirmación y un token de un solo uso que solo conoce el marco que anunció la descarga). Si una web detecta la función modificada o se rompe, valorar un interruptor en Ajustes o excluir sitios; la alternativa más acotada era activarlo por sitio al fallar (descartada a favor de la confirmación). Los blobs recordados cuentan memoria hasta 128 MB por blob (máx. 4).
 - Detección de sonido: no ve WebRTC puro ni `AudioWorklet` sin `connect` al destino; posible falso positivo con ruido casi inaudible (umbral 3/128).
 
 ### Rastreador y enlaces
@@ -82,7 +89,7 @@ Tacha lo que ya hayas visto funcionar. Si algo falla, el apartado entre parénte
 
 ### Descargas, vídeo y archivos
 - Guardar vídeo: HLS cifrado AES-128 (`javax.crypto`), `#EXT-X-BYTERANGE` (hoy da error), pista de audio por idioma, subtítulos, reanudar una descarga interrumpida; con varios periodos en un `.mpd` solo baja el más largo; solo una descarga por trozos a la vez.
-- Descargas: pausar/reanudar (exigiría descargador propio), renombrar y mostrar la carpeta exacta, incluir las blob en la lista y su progreso.
+- Descargas: pausar/reanudar (exigiría descargador propio), renombrar y mostrar la carpeta exacta, 
 - Visor de PDF: zoom con nitidez, buscar texto, imprimir/compartir; abrir `.docx`/`.odt`; guardar página capturando el DOM completo.
 - Aplicaciones web: registro de apps en la copia (descartado de momento, ver bloque 3); `window.opener` para inicios de sesión con ventana emergente; modo oscuro y ajustes de sitio propios dentro de la ventana; excluir sus orígenes de «Borrar cookies y datos de sitios»; límite de 20 MB configurable.
 - Marcadores: arrastrar para reordenar, exportar/importar una carpeta, enlaces rotos o duplicados, favicon real; guardar el `.html` local en la copia de marcadores y que ☆ salga marcada al reabrir.
@@ -104,4 +111,4 @@ Tacha lo que ya hayas visto funcionar. Si algo falla, el apartado entre parénte
 - **Límites de la auditoría que no se arreglan desde Optimo:** fingerprinting, WebRTC con VPN, datos locales en texto plano y firma del APK (clave de Fusion). El aviso del WebView mide días desde la última actualización instalada, no si hay una versión nueva.
 
 ## 4. Retirado por estar hecho (para que puedas comprobarlo)
-Extracción de `ClienteWeb` y `ClienteChrome` (`ClienteWebPagina.kt`, `ClienteChromeWeb.kt`), elementos y capas (`ElementosPagina.kt`, `CapasPagina.kt`, con «Probar sin guardar»), descargas, medios, archivos locales, copia y lectura (`ControlDescargas/Medios/Locales/Copia/Lectura.kt`); oferta de Optimo Play y exclusión de YouTube; Wi-Fi `FULL`, cierre del servicio a los ~60 s en pausa y scripts de vigilancia de anuncios; rastreador (fases 1 y 2, perfiles, reanudar, tamaño por HEAD, miniaturas, sitemaps, cerrado en 1.57); miniaturas de pestañas (persistentes desde 1.50), arrastrar, fijar y agrupar pestañas (1.52); escritorio por pestaña en la sesión; Deshacer tras ocultar; pausa con caducidad y técnicas por sitio; service workers locales, blob en apps, última página y recarga al reemplazar; confirmar descarga con tamaño; pantallas de Lectura y voz y Ajustes de medios en panel propio (`PanelMultimedia`); batería de comprobaciones estáticas en `pruebas/estatica/`; pausa y seguir de la voz, arranque desde lo visible y tablas (1.78.0).
+Descargas `blob:` en webs normales con confirmación (1.78.1; prueba en `pruebas/lectura/probar_descarga_web.py`), extracción de `ClienteWeb` y `ClienteChrome` (`ClienteWebPagina.kt`, `ClienteChromeWeb.kt`), elementos y capas (`ElementosPagina.kt`, `CapasPagina.kt`, con «Probar sin guardar»), descargas, medios, archivos locales, copia y lectura (`ControlDescargas/Medios/Locales/Copia/Lectura.kt`); oferta de Optimo Play y exclusión de YouTube; Wi-Fi `FULL`, cierre del servicio a los ~60 s en pausa y scripts de vigilancia de anuncios; rastreador (fases 1 y 2, perfiles, reanudar, tamaño por HEAD, miniaturas, sitemaps, cerrado en 1.57); miniaturas de pestañas (persistentes desde 1.50), arrastrar, fijar y agrupar pestañas (1.52); escritorio por pestaña en la sesión; Deshacer tras ocultar; pausa con caducidad y técnicas por sitio; service workers locales, blob en apps, última página y recarga al reemplazar; confirmar descarga con tamaño; pantallas de Lectura y voz y Ajustes de medios en panel propio (`PanelMultimedia`); batería de comprobaciones estáticas en `pruebas/estatica/`; pausa y seguir de la voz, arranque desde lo visible y tablas (1.78.0).
