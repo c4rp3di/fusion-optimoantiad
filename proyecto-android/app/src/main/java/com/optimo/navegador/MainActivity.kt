@@ -1541,8 +1541,8 @@ class MainActivity : Activity() {
                 return@setDownloadListener
             }
             if (url.startsWith("blob:")) {
-                // Las descargas blob: solo se admiten en una aplicación web local (puente restringido a su origen).
-                if (p.appWeb) controlDescargas.descargarBlob(w, url, disposicion, mime) else toast("Este tipo de descarga no es compatible")
+                // Descargas blob:: en una aplicación web local, directas; en una web normal, tras confirmar (1.78.0).
+                if (p.appWeb) controlDescargas.descargarBlob(w, url, disposicion, mime) else controlDescargas.descargarBlobWeb(w, url, disposicion, mime, p.privada)
                 return@setDownloadListener
             }
             val descargaNormal = { controlDescargas.descargar(url, ua, disposicion, mime, p.privada, null, longitud) }
@@ -1564,7 +1564,12 @@ class MainActivity : Activity() {
         w.setOnTouchListener { v, ev -> alTocar(v as WebView, p, ev) }
         w.setOnLongClickListener { v -> menuContextual(v as WebView, p) }
         aplicarAjustesWeb(w)
-        if (p.appWeb) controlDescargas.instalarPuente(w) else anuncios.instalar(w)
+        if (p.appWeb) {
+            controlDescargas.instalarPuente(w)
+        } else {
+            anuncios.instalar(w)
+            controlDescargas.instalarPuenteWeb(w)
+        }
         agenteDev.instalar(w)
         silenciador.instalar(w, p.silenciada)
         silenciador.instalarDetector(w)
