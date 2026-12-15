@@ -391,6 +391,24 @@ class PanelAspecto(
         hoja.agregar(cabT)
         hoja.deslizador(Ajustes.TOQUE_MIN_MS, Ajustes.TOQUE_MAX_MS, 50, ajustes.toquePeriodoMs, { v -> numeroT.text = v.toString() + " ms" }, { v -> ajustes.toquePeriodoMs = v })
         hoja.nota("Menos milisegundos = el aviso se cierra antes, pero gasta algo más de batería en los sitios con reglas de toque. Sin reglas, no hace nada. Por defecto 250 ms.")
+        hoja.seccion("Mantener activa")
+        val cabM = LinearLayout(act)
+        cabM.orientation = LinearLayout.HORIZONTAL
+        cabM.setPadding(dpi(4), dpi(10), dpi(4), 0)
+        val etiquetaM = TextView(act)
+        etiquetaM.text = "Cuánto tiempo, tras salir de Optimo"
+        etiquetaM.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f)
+        etiquetaM.setTextColor(paleta.texto)
+        cabM.addView(etiquetaM, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        val numeroM = TextView(act)
+        numeroM.text = Ajustes.textoMantener(Ajustes.MANTENER_MIN[ajustes.mantenerIdx])
+        numeroM.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f)
+        numeroM.setTextColor(paleta.acento)
+        numeroM.typeface = android.graphics.Typeface.DEFAULT_BOLD
+        cabM.addView(numeroM)
+        hoja.agregar(cabM)
+        hoja.deslizador(0, Ajustes.MANTENER_MIN.size - 1, 1, ajustes.mantenerIdx, { v -> numeroM.text = Ajustes.textoMantener(Ajustes.MANTENER_MIN[v]) }, { v -> ajustes.mantenerIdx = v })
+        hoja.nota("Las pestañas de los sitios con «Mantener activa» se paran solas pasado este tiempo desde que sales de Optimo o bloqueas la pantalla (de 5 min a 12 h, o sin límite). Se cuenta desde cada salida. Por defecto 2 h. Sin límite, solo se paran con el botón «Parar» o al volver a Optimo.")
     }
 
     private fun dpi(v: Int): Int = (v * act.resources.displayMetrics.density + 0.5f).toInt()
