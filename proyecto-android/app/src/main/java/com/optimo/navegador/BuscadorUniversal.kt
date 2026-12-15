@@ -271,6 +271,19 @@ class BuscadorUniversal(
                 acc("Copiar el script", false) { g.copiar(r.js) }
             )))
         }
+        for (r in ReglasUsuario.listaUrls()) {
+            if (!coincide(p, r.sitio + " " + r.patron, "url bloqueada")) continue
+            salida.add(ResultadoBusqueda(t, r.sitio, "Bloquear «" + r.patron + "»" + (if (r.activa) "" else " (pausada)"), listOf(
+                acc("Editar reglas de este sitio", false) { g.editarRegla(r.sitio) },
+                acc("Copiar el trozo de URL", false) { g.copiar(r.patron) }
+            )))
+        }
+        for (r in ReglasUsuario.listaToques()) {
+            if (!coincide(p, r.host + " " + r.texto + " " + r.selector, "toque automatico")) continue
+            salida.add(ResultadoBusqueda(t, r.host, "Toque automático: " + (if (r.texto.isNotEmpty()) "«" + r.texto + "»" else r.selector), listOf(
+                acc("Editar reglas de este sitio", false) { g.editarRegla(r.host) }
+            )))
+        }
         for (d in ReglasUsuario.listaDominios()) {
             if (!coincide(p, d, "dominio bloqueado")) continue
             salida.add(ResultadoBusqueda(t, d, "Dominio bloqueado por ti", listOf(
