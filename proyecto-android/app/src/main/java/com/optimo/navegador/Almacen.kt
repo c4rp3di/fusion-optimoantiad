@@ -633,6 +633,96 @@ class Ajustes(contexto: Context) {
         quitarTecnicasDe(h)
     }
 
+    // ---------------------------------------------------------------- compartir los ajustes de un solo sitio
+
+    /** Grupos de claves que se excluyen entre sí en un sitio (solo una de cada grupo puede estar puesta). */
+    private val GRUPOS_SITIO = listOf(
+        listOf("escritorio_sitios"), listOf("oscuro_si", "oscuro_no"), listOf("emergentes_ok", "emergentes_est", "emergentes_rec"),
+        listOf("cookies3_si", "cookies3_no"), listOf("imagenes_si", "imagenes_no"), listOf("no_suspender")
+    )
+
+    /**
+     * Ajustes propios del sitio [host] (clave exacta) para compartirlos: escritorio, oscuro, emergentes, cookies de terceros, imágenes,
+     * suspensión, tamaño del texto y técnicas de bloqueo. La pausa del bloqueo no entra (caduca).
+     */
+    fun exportarSitioJson(host: String): org.json.JSONObject {
+        val h = claveSitio(host)
+        val o = org.json.JSONObject()
+        val claves = org.json.JSONArray()
+        for (k in CLAVES_SITIO) if (conjunto(k).contains(h)) claves.put(k)
+        o.put("claves", claves)
+        val z = conjunto("texto_zoom_sitios").firstOrNull { it.startsWith("$h|") }?.substringAfter('|')?.toIntOrNull()
+        if (z != null) o.put("texto_zoom", z.coerceIn(50, 200))
+        val t = org.json.JSONArray()
+        for (e in entradasTecnicas()) {
+            val p = e.split('|')
+            if (p.size == 3 && p[0] == h) t.put(org.json.JSONArray().put(p[1]).put(if (p[2] == "1") 1 else 0))
+        }
+        o.put("tecnicas", t)
+        return o
+    }
+
+    /** Cuántos ajustes trae [j] (el objeto «ajustes» de un archivo de sitio), sin aplicarlos. */
+    fun contarSitioJson(j: org.json.JSONObject): Int {
+        var n = 0
+        val pedidas = clavesSitioDe(j)
+        for (g in GRUPOS_SITIO) if (g.any { pedidas.contains(it) }) n++
+        if (j.has("texto_zoom")) n++
+        n += tecnicasSitioDe(j).size
+        return n
+    }
+
+    private fun clavesSitioDe(j: org.json.JSONObject): Set<String> {
+        val r = HashSet<String>()
+        val a = j.optJSONArray("claves") ?: return r
+        for (i in 0 until minOf(a.length(), 30)) {
+            val k = a.optString(i)
+            if (CLAVES_SITIO.contains(k)) r.add(k)
+        }
+        return r
+    }
+
+    private fun tecnicasSitioDe(j: org.json.JSONObject): List<Pair<String, Int>> {
+        val r = ArrayList<Pair<String, Int>>()
+        val a = j.optJSONArray("tecnicas") ?: return r
+        val validas = MotorAnuncios.TECNICAS.map { it.id }
+        for (i in 0 until minOf(a.length(), 50)) {
+            val x = a.optJSONArray(i) ?: continue
+            val id = x.optString(0)
+            val v = x.optInt(1, -1)
+            if (validas.contains(id) && (v == 0 || v == 1)) r.add(Pair(id, v))
+        }
+        return r
+    }
+
+    /**
+     * Aplica al sitio [host] los ajustes de [j]. No pisa lo que el sitio ya tenga propio: de cada grupo (oscuro, emergentes…), del tamaño
+     * del texto y de cada técnica solo se pone lo que aún no está decidido en este móvil. Devuelve cuántos se aplicaron.
+     */
+    fun importarSitioJson(host: String, j: org.json.JSONObject): Int {
+        val h = claveSitio(host)
+        if (h.isEmpty()) return 0
+        var n = 0
+        val pedidas = clavesSitioDe(j)
+        for (g in GRUPOS_SITIO) {
+            val nueva = g.firstOrNull { pedidas.contains(it) } ?: continue
+            if (g.any { conjunto(it).contains(h) }) continue
+            ponerEnConjunto(nueva, h)
+            if (conjunto(nueva).contains(h)) n++
+        }
+        if (j.has("texto_zoom") && !sitiosConTextoZoom().contains(h)) {
+            fijarTextoZoomEn(h, j.optInt("texto_zoom").coerceIn(50, 200))
+            n++
+        }
+        for ((id, v) in tecnicasSitioDe(j)) {
+            if (tecnicaSitio(id, h) == -1) {
+                fijarTecnicaSitio(id, h, v)
+                n++
+            }
+        }
+        return n
+    }
+
     /** Qué borrar al cerrar Optimo (suma de bits): 1 cookies y datos de sitios, 2 historial, 4 caché. */
     var borrarAlSalir: Int
         get() = sp.getInt("borrar_al_salir", 0).coerceIn(0, 7)
