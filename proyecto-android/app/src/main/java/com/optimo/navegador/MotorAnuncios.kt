@@ -9,6 +9,7 @@ import androidx.webkit.WebViewCompat
 import androidx.webkit.WebViewFeature
 import org.json.JSONArray
 import org.json.JSONObject
+import org.json.JSONTokener
 import java.io.ByteArrayInputStream
 import java.io.File
 import java.util.WeakHashMap
@@ -276,6 +277,51 @@ class MotorAnuncios(contexto: Context, private val ajustes: Ajustes) {
         return "(function(){var P=$pausa,h0=location.hostname;for(var i0=0;i0<P.length;i0++){if(h0===P[i0]||h0.endsWith('.'+P[i0]))return;}\n$js\n})();"
     }
 
+    /** «Ver sin protección»: en los sitios pausados el script no hace nada (se comprueba al ejecutar, también en subdominios). */
+    private fun conPausa(js: String): String {
+        val pausa = JSONArray()
+        for (h in ajustes.sitiosPausados()) pausa.put(h)
+        if (pausa.length() == 0) return js
+        return "(function(){var P=$pausa,h0=location.hostname;for(var i0=0;i0<P.length;i0++){if(h0===P[i0]||h0.endsWith('.'+P[i0]))return;}\n$js\n})();"
+    }
+
+    /**
+     * Script con los «Script propio» [codigos]. Cada uno va en su plantilla (`script_propio.js`): se ejecuta al terminar de leer la
+     * página, o antes con `// @run-at document-start`. Con [instalado] (visitas) lleva una marca contra duplicados y respeta la
+     * pausa del bloqueo; sin él (botón «Probar») se ejecuta siempre.
+     */
+    fun guionJs(codigos: List<String>, instalado: Boolean): String? {
+        if (codigos.isEmpty()) return null
+        val plantilla = leerTexto("script_propio.js")
+        if (plantilla.isBlank()) return null
+        val sb = StringBuilder()
+        for (c in codigos) {
+            val arranca = RX_RUNAT.find(c.take(3000))?.groupValues?.get(1) == "document-start"
+            val clave = if (instalado) JSONObject.quote("__optimoJs_" + c.hashCode()) else "''"
+            sb.append(plantilla.replace("__CLAVE__", clave).replace("__ARRANCAR__", arranca.toString()).replace("__CODIGO__", c)).append('\n')
+        }
+        return if (instalado) conPausa(sb.toString()) else sb.toString()
+    }
+
+    /**
+     * Prueba [js] en la página abierta sin guardarlo. Primero comprueba la sintaxis (un error de sintaxis no se puede capturar al
+     * ejecutar); [alTerminar] recibe el mensaje de error, o null si se ejecutó. Un fallo en tiempo de ejecución va a la consola de
+     * las herramientas de desarrollo.
+     */
+    fun probarJs(web: WebView, js: String, alTerminar: (String?) -> Unit) {
+        // Si la página prohíbe eval (CSP), la comprobación no puede hacerse y se ejecuta igualmente.
+        val comprobar = "(function(){try{new Function(" + JSONObject.quote(js) + ");return 'ok';}catch(e){return (e instanceof EvalError)?'ok':String(e&&e.message||e);}})()"
+        web.evaluateJavascript(comprobar) { crudo ->
+            val r = try { JSONTokener(crudo ?: "null").nextValue() as? String } catch (e: Exception) { null }
+            if (r != null && r != "ok") {
+                alTerminar(r)
+            } else {
+                guionJs(listOf(js), false)?.let { web.evaluateJavascript(it, null) }
+                alTerminar(null)
+            }
+        }
+    }
+
     /** Aplica ya en la página abierta lo guardado para [host] (las visitas futuras lo hacen los scripts de inicio). */
     fun aplicarAhora(web: WebView, host: String) {
         if (ajustes.bloqueoPausadoEn(host)) return
@@ -333,6 +379,13 @@ class MotorAnuncios(contexto: Context, private val ajustes: Ajustes) {
         // Reglas del usuario por sitio (ocultar elementos y estilos): valen aunque el bloqueo de anuncios esté desactivado.
         for (h in ReglasUsuario.hostsConReglas()) {
             val js = guionUsuario(h) ?: continue
+            try {
+                lista.add(WebViewCompat.addDocumentStartJavaScript(web, js, reglasDeOrigen(h)))
+            } catch (e: Exception) { }
+        }
+        // Scripts propios por sitio: el origen de cada sitio cubre también sus subdominios.
+        for (h in ReglasUsuario.hostsConReglas()) {
+            val js = guionJs(ReglasUsuario.jsDe(h), true) ?: continue
             try {
                 lista.add(WebViewCompat.addDocumentStartJavaScript(web, js, reglasDeOrigen(h)))
             } catch (e: Exception) { }
@@ -395,6 +448,7 @@ new MutationObserver(fix).observe(document.documentElement,{childList:true,subtr
             guion(reglas.tecnicasPara(host), host)?.let { web.evaluateJavascript(it, null) }
         }
         guionUsuario(host)?.let { web.evaluateJavascript(it, null) }
+        guionJs(ReglasUsuario.jsPara(host), true)?.let { web.evaluateJavascript(it, null) }
         if (FONDO_HOSTS.any { host == it || host.endsWith(".$it") }) {
             guionFondo()?.let { web.evaluateJavascript(it, null) }
         }
@@ -430,6 +484,9 @@ new MutationObserver(fix).observe(document.documentElement,{childList:true,subtr
 
         val CSS_GENERICO: String = SELECTORES.joinToString(",") +
             "{display:none!important;height:0!important;min-height:0!important;margin:0!important;padding:0!important}"
+
+        /** Cabecera de userscript que adelanta el arranque del script propio (`// @run-at document-start`). */
+        private val RX_RUNAT = Regex("""@run-at\s+(\S+)""")
 
         /**
          * Una hoja CSS por regla del usuario. Se usan hojas construibles (adoptedStyleSheets), que no bloquea la política CSP de las
