@@ -1707,6 +1707,14 @@ class PanelDev(
         if (nota != null && !e.bloqueado) base.append("Nota: ").append(nota).append("\n")
         val err = e.err
         if (err != null) base.append("Error: ").append(err).append("\n")
+        if (!e.bloqueado) {
+            val rg = ReglasUsuario.urlQueEncaja(e.url)
+            if (rg != null) {
+                base.append("\n⚠ La regla «Bloquear ").append(rg.patron).append("» (").append(rg.sitio).append(") encaja con esta URL, pero la petición no pasó por el bloqueo. ")
+                    .append("Si la regla es posterior a la carga, recarga la página (y vacía esta lista con la papelera). ")
+                    .append("Si aun así sale sin bloquear, la web la sirve desde su caché o service worker y Optimo no la ve salir a la red.\n")
+            }
+        }
         val acciones = ArrayList<Pair<String, () -> Unit>>()
         acciones.add("URL" to { copiar(e.url); avisar("URL copiada") })
         if (e.bloqueado) acciones.add("Permitir" to { preguntarPermitir(DevFormato.hostUrl(e.url)) })
