@@ -1,6 +1,6 @@
 # Pendientes de Optimo y Optimo Play
 
-Estado a **1.80.1**. Reescrito a partir del diario por versiones (conservado en `docs/historial-pendientes.md`) y contrastado con el código.
+Estado a **1.81.0**. Reescrito a partir del diario por versiones (conservado en `docs/historial-pendientes.md`) y contrastado con el código.
 El historial de lo hecho está en el README. Cuatro bloques: **1** por probar en el móvil, **2** pendiente, **3** decidido no hacer, **4** retirado por estar hecho.
 Mientras no haya SDK en el entorno de trabajo, el Kotlin se comprueba con `pruebas/estatica/verificar.py` y el JS con Playwright (`pruebas/`); nada de eso sustituye a compilar y probar en el móvil.
 
@@ -29,6 +29,15 @@ Tacha lo que ya hayas visto funcionar. Si algo falla, el apartado entre parénte
 - [ ] `shouldInterceptRequest` se llama para `*.optimo-local.invalid` sin DNS; `addWebMessageListener` acepta la regla; esos orígenes no activan Safe Browsing.
 - [ ] Memoria: con ~400 MB de proyectos, que el WebView no se reinicia (`onRenderProcessGone`) al abrir o guardar; si pasa, guardar solo el proyecto cambiado.
 - [ ] Aplicaciones instaladas: la lista «A probar» del README 1.63.0.
+
+**Compartir reglas de un sitio, accesos rápidos y escritorio (1.81.0)**
+- [ ] Reglas de este sitio › «Compartir reglas de este sitio»: con reglas de cada tipo y ajustes propios (Personalizar este sitio), guarda `optimo-sitio-….json`; abrirlo y ver que solo trae ese sitio (sin marcadores, sin dominios bloqueados). En un sitio sin nada, avisa y no guarda.
+- [ ] En otro móvil (o tras «Restablecer ajustes de este sitio» y quitar las reglas): «Importar reglas de un sitio…» muestra el resumen y el aviso de scripts/toques; al importar aparecen las reglas y los ajustes en «Personalizar este sitio». Recargar el sitio y comprobar que se aplican (ocultar, URL bloqueadas, toque, escritorio, texto).
+- [ ] Importar dos veces el mismo archivo: no duplica. Con un ajuste ya puesto en el sitio (p. ej. modo oscuro «nunca» frente a «siempre» del archivo), se queda el tuyo. Con CSS o script propio ya escrito, se queda el tuyo.
+- [ ] Un archivo con reglas de otro sitio dentro (editado a mano), una copia completa en «Importar reglas de un sitio» (debe mandar a Copia de seguridad) y un archivo de sitio en «Copia de seguridad › Importar» (debe tratarse como de sitio).
+- [ ] Aspecto › Accesos rápidos del menú: salen los nuevos; Personalizar, Desarrollo, Protección, Imágenes, Guardar, Rastrear, Reabrir, Compartir reglas y Copia funcionan desde el menú; Escritorio y Oscurecer cierran el menú y se ve el cambio. Una copia de seguridad hecha antes se importa igual.
+- [ ] Escritorio desde el menú: sale «Recordar en <sitio>»; al pulsarlo, abrir un enlace del sitio en pestaña nueva y reiniciar Optimo: sigue en escritorio. Lo mismo para volver a móvil en un sitio con regla de escritorio. En pestaña privada no sale el aviso.
+- [ ] Pendiente de decidir: compartir con la hoja de compartir del sistema (hace falta un `FileProvider`; hoy se guarda el archivo y se envía desde el gestor de archivos).
 
 **Bloquear URL y toque automático (1.80.1)**
 - [ ] Pestaña Red del panel › tocar una petición › «Bloquear»: propone el trozo de URL sin el hash (p. ej. `ConstraintsModal-`); guardar y recargar: la petición ya no sale (sale como bloqueada en Red). En «Reglas de este sitio» › «URL bloqueadas»: interruptor para pausarla y «Quitar». Vale aunque el bloqueo de anuncios esté desactivado; con «Ver sin protección» no actúa. Mirar si la web sigue funcionando sin ese archivo (si no, pausar la regla).
