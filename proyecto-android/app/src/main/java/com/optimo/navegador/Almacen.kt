@@ -453,15 +453,20 @@ class Ajustes(contexto: Context) {
         if (v) ponerEnConjunto("escritorio_sitios", host)
     }
 
-    /** Modo oscuro de páginas en un sitio: 0 según el ajuste general, 1 siempre, 2 nunca. */
+    /**
+     * Modo oscuro de páginas en un sitio: 0 según el ajuste general, 1 siempre, 2 nunca, 3 claro (experimental: la web recibe «claro»
+     * aunque el sistema esté en oscuro; el WebView de la pestaña se crea con un tema claro).
+     */
     fun modoOscuroEn(host: String): Int =
-        if (enConjunto("oscuro_si", host)) 1 else if (enConjunto("oscuro_no", host)) 2 else 0
+        if (enConjunto("oscuro_claro", host)) 3 else if (enConjunto("oscuro_si", host)) 1 else if (enConjunto("oscuro_no", host)) 2 else 0
 
     fun fijarModoOscuroEn(host: String, modo: Int) {
         quitarDeConjunto("oscuro_si", host)
         quitarDeConjunto("oscuro_no", host)
+        quitarDeConjunto("oscuro_claro", host)
         if (modo == 1) ponerEnConjunto("oscuro_si", host)
         if (modo == 2) ponerEnConjunto("oscuro_no", host)
+        if (modo == 3) ponerEnConjunto("oscuro_claro", host)
     }
 
     // ---------------------------------------------------------------- más ajustes por sitio (por defecto: «según ajustes»)
@@ -585,7 +590,7 @@ class Ajustes(contexto: Context) {
     private fun sitiosConTextoZoom(): List<String> = conjunto("texto_zoom_sitios").map { it.substringBefore('|') }
 
     private val CLAVES_SITIO = listOf(
-        "escritorio_sitios", "oscuro_si", "oscuro_no", "emergentes_ok", "emergentes_est", "emergentes_rec",
+        "escritorio_sitios", "oscuro_si", "oscuro_no", "oscuro_claro", "emergentes_ok", "emergentes_est", "emergentes_rec",
         "cookies3_si", "cookies3_no", "imagenes_si", "imagenes_no", "no_suspender"
     )
 
@@ -606,6 +611,7 @@ class Ajustes(contexto: Context) {
         if (en("escritorio_sitios")) l.add("Versión de escritorio")
         if (en("oscuro_si")) l.add("Modo oscuro: siempre")
         if (en("oscuro_no")) l.add("Modo oscuro: nunca")
+        if (en("oscuro_claro")) l.add("Modo oscuro: claro")
         if (en("emergentes_rec")) l.add("Emergentes: recomendado")
         if (en("emergentes_est")) l.add("Emergentes: estricto")
         if (en("emergentes_ok")) l.add("Emergentes: permitir todas")
@@ -637,7 +643,7 @@ class Ajustes(contexto: Context) {
 
     /** Grupos de claves que se excluyen entre sí en un sitio (solo una de cada grupo puede estar puesta). */
     private val GRUPOS_SITIO = listOf(
-        listOf("escritorio_sitios"), listOf("oscuro_si", "oscuro_no"), listOf("emergentes_ok", "emergentes_est", "emergentes_rec"),
+        listOf("escritorio_sitios"), listOf("oscuro_si", "oscuro_no", "oscuro_claro"), listOf("emergentes_ok", "emergentes_est", "emergentes_rec"),
         listOf("cookies3_si", "cookies3_no"), listOf("imagenes_si", "imagenes_no"), listOf("no_suspender")
     )
 
@@ -753,7 +759,7 @@ class Ajustes(contexto: Context) {
         "inicio_subtitulo" to "s", "inicio_tema" to "s", "inicio_titulo" to "s", "lectura_fuente" to "s", "lectura_tema" to "s",
         "enlaces_propio" to "s", "listas_propias" to "s", "motor" to "s",
         "bloqueo_pausado" to "ss", "tecnicas_sitio" to "ss", "emergentes_ok" to "ss", "listas_activas" to "ss",
-        "escritorio_sitios" to "ss", "oscuro_si" to "ss", "oscuro_no" to "ss",
+        "escritorio_sitios" to "ss", "oscuro_si" to "ss", "oscuro_no" to "ss", "oscuro_claro" to "ss",
         "emergentes_est" to "ss", "emergentes_rec" to "ss", "cookies3_si" to "ss", "cookies3_no" to "ss",
         "imagenes_si" to "ss", "imagenes_no" to "ss", "no_suspender" to "ss",
         "conservar_sitios" to "ss", "html_local_modo" to "i", "html_descargas" to "b", "texto_zoom" to "i", "forzar_zoom" to "b", "alto_contraste" to "b", "reducir_anim" to "b", "menu_rapidos" to "s", "descarga_confirmar" to "b", "descarga_wifi" to "b", "descarga_recordar" to "b", "texto_zoom_sitios" to "ss",
