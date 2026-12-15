@@ -167,7 +167,7 @@ class PanelAspecto(
         const val GESTOS = "gestos"
         const val ANADIR = "anadir_boton"
         const val MOVER = "mover_boton"
-        private val NOMBRES_OSCURO = listOf("auto", "siempre", "nunca")
+        private val NOMBRES_OSCURO = listOf("auto", "siempre", "nunca", "claro")
         private val NOMBRES_APPS_INICIO = listOf("aparte, en su sección", "junto a los accesos", "no mostrarlas")
         private val NOMBRES_ORIGEN = listOf("marcadores recientes", "lista propia", "predeterminados")
     }
@@ -269,9 +269,9 @@ class PanelAspecto(
                         g.quitarCapa()
                     }),
                     Triple("🌙", "Oscuro: " + NOMBRES_OSCURO[oscuro], {
-                        ajustes.fijarModoOscuroEn(host, (oscuro + 1) % 3)
+                        ajustes.fijarModoOscuroEn(host, (oscuro + 1) % NOMBRES_OSCURO.size)
                         g.aplicarOscurecer()
-                        g.avisar("Modo oscuro en " + host + ": " + NOMBRES_OSCURO[(oscuro + 1) % 3] + ". Se aplica al recargar")
+                        g.avisar("Modo oscuro en " + host + ": " + NOMBRES_OSCURO[(oscuro + 1) % NOMBRES_OSCURO.size] + ". Se aplica al recargar")
                         repintar()
                     }),
                     Triple("🙈", "Ocultos ($ocultos)", {
@@ -339,11 +339,13 @@ class PanelAspecto(
 
         // ---- visibilidad
         hoja.seccion("Visibilidad")
-        hoja.interruptor("Oscurecer páginas web", "Modo oscuro para las páginas que no lo tienen", ajustes.oscurecerPaginas) { v ->
-            ajustes.oscurecerPaginas = v
+        hoja.rotulo("Páginas web")
+        hoja.segmentos(listOf("Normal", "Oscurecer", "Claro"), ajustes.modoPaginas) { i ->
+            ajustes.modoPaginas = i
             g.aplicarOscurecer()
             repintar()
         }
+        hoja.nota("«Oscurecer» da modo oscuro a las webs que no lo tienen. «Claro» (experimental) pide a todas las webs su versión clara aunque el sistema esté en oscuro; cada sitio puede cambiarlo en Personalizar este sitio. Al cambiar a o desde «Claro», las pestañas abiertas ofrecen recargarse.")
         hoja.interruptor("Alto contraste", "Más diferencia entre texto y fondo", ajustes.altoContraste) { v ->
             ajustes.altoContraste = v
             g.aplicarVisibilidad()
