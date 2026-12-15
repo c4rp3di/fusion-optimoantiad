@@ -91,7 +91,7 @@ class MainActivity : Activity() {
         private const val MAX_CERRADAS = 10
         private val NOMBRES_AUDIO_PESTANAS = listOf("preguntar", "seguir sonando", "pausar")
         private val NOMBRES_AHORRO = listOf("desactivado", "siempre", "solo con datos móviles")
-        private val NOMBRES_OSCURO_SITIO = listOf("según ajustes", "siempre", "nunca")
+        private val NOMBRES_OSCURO_SITIO = listOf("según ajustes", "siempre", "nunca", "claro")
         private val NOMBRES_EMERGENTES_SITIO = listOf("según ajustes", "recomendado", "estricto", "permitir todas")
         private val NOMBRES_COOKIES_SITIO = listOf("según ajustes", "permitir", "bloquear")
         private val NOMBRES_IMAGENES_SITIO = listOf("según ajustes", "cargar siempre", "sin imágenes")
@@ -1504,7 +1504,7 @@ class MainActivity : Activity() {
         if (existente != null) return existente
         // Modo «Claro» del sitio (experimental): el WebView lee el tema de su contexto, y con uno claro las webs reciben prefers-color-scheme: light.
         val urlInicial = p.pendiente ?: p.url
-        val claro = urlInicial.startsWith("http") && ajustes.modoOscuroEn(Omnibox.hostDe(urlInicial).lowercase()) == 3
+        val claro = urlInicial.startsWith("http") && claroPara(Omnibox.hostDe(urlInicial).lowercase())
         p.temaClaro = claro
         val w = WebViewFondo(if (claro) android.view.ContextThemeWrapper(this, R.style.TemaWebClaro) else this)
         w.audioActivo = { audioReciente() }
@@ -1610,6 +1610,13 @@ class MainActivity : Activity() {
         }
     }
 
+    /** ¿Debe el WebView de [host] usar el tema claro (modo «Claro»)? La regla del sitio manda; sin regla, el ajuste general de Aspecto. */
+    private fun claroPara(host: String): Boolean = when (ajustes.modoOscuroEn(host)) {
+        3 -> true
+        1, 2 -> false
+        else -> ajustes.modoPaginas == 2
+    }
+
     /** Oscurecer páginas en [host]: la regla del sitio (siempre / nunca) manda sobre el ajuste general. */
     private fun oscuroPara(host: String): Boolean = when (ajustes.modoOscuroEn(host)) {
         1 -> true
@@ -1671,7 +1678,7 @@ class MainActivity : Activity() {
      */
     private fun revisarTemaClaro(p: Pestana, h: String) {
         if (h.isEmpty() || p.sinConexion || p.appWeb || p.lectura || p.inicio) return
-        val quiere = ajustes.modoOscuroEn(h) == 3
+        val quiere = claroPara(h)
         if (quiere == p.temaClaro || avisoTemaPara[p.id] == h) return
         avisoTemaPara[p.id] = h
         avisoAccion.mostrar(
@@ -1824,6 +1831,8 @@ class MainActivity : Activity() {
         }
         if (p.suspendida) restaurarSuspendida(p, w)
         w.onResume()
+        // Una pestaña abierta antes de cambiar el modo «Claro» (global o del sitio) ofrece recrearse al volver a ella.
+        if (p.cargada && p.url.startsWith("http")) revisarTemaClaro(p, Omnibox.hostDe(p.url).lowercase())
         if (!p.cargada) {
             p.cargada = true
             val pend = p.pendiente
@@ -2388,10 +2397,12 @@ class MainActivity : Activity() {
         override fun aplicarVisibilidad() = aplicarVisibilidadWeb()
 
         override fun aplicarOscurecer() {
+            avisoTemaPara.clear()
             for (q in pestanas) {
                 val w = q.web
                 if (w != null) aplicarAjustesWeb(w)
             }
+            actual?.let { q -> if (q.url.startsWith("http")) revisarTemaClaro(q, Omnibox.hostDe(q.url).lowercase()) }
         }
 
         override fun aplicarBarra() = this@MainActivity.aplicarBarra()
@@ -2591,11 +2602,15 @@ class MainActivity : Activity() {
             AccionMenu.PESTANAS -> mostrarPestanas()
             AccionMenu.INICIO_AJUSTES -> abrirAspecto(PanelAspecto.INICIO)
             AccionMenu.OSCURECER -> {
-                ajustes.oscurecerPaginas = !ajustes.oscurecerPaginas
+                // Interruptor entre «Normal» y «Oscurecer»; desde «Claro» pasa a «Oscurecer».
+                ajustes.modoPaginas = if (ajustes.modoPaginas == 1) 0 else 1
+                avisoTemaPara.clear()
                 for (q in pestanas) {
                     val w = q.web
                     if (w != null) aplicarAjustesWeb(w)
                 }
+                actual?.let { q -> if (q.url.startsWith("http")) revisarTemaClaro(q, Omnibox.hostDe(q.url).lowercase()) }
+                toast("Páginas web: " + listOf("normal", "oscurecer", "claro")[ajustes.modoPaginas])
             }
             AccionMenu.AHORRO -> {
                 ajustes.ahorroDatos = (ajustes.ahorroDatos + 1) % 3
@@ -3793,7 +3808,7 @@ class MainActivity : Activity() {
     private val anfitrionSitio = object : AnfitrionSitio, ConAviso by comun, ConAnuncios by comun {
         override fun recargar(p: Pestana, sitio: String) {
             val w = p.web
-            if (w != null && (ajustes.modoOscuroEn(sitio) == 3) != p.temaClaro && !p.sinConexion && !p.appWeb && !p.lectura && !p.inicio) {
+            if (w != null && claroPara(sitio) != p.temaClaro && !p.sinConexion && !p.appWeb && !p.lectura && !p.inicio) {
                 // El modo «Claro» cambió: el WebView se crea de nuevo con el tema que toca.
                 recrearWeb(p)
             } else if (w != null) {
