@@ -143,3 +143,8 @@ Descargas `blob:` en webs normales con confirmación (1.78.1; prueba en `pruebas
 
 - [ ] Pausar el bloqueo en el sitio (o «Ver sin protección»): el toque automático no actúa; al reanudar, vuelve a actuar.
 - [ ] Reglas de este sitio › Toques automáticos: el interruptor pausa/activa cada regla; persiste al reiniciar y en la copia de seguridad.
+
+## Estado a 1.80.4
+
+- [ ] Aspecto › Interfaz de Optimo › Toque automático: interruptor del aviso y deslizador de ms (100–2000); se guardan al reiniciar y el cambio se nota sin reiniciar.
+- [ ] Probar con Songsterr 100, 250 y 500 ms: cuánto se ve el aviso antes de cerrarse y si se nota en la batería.
