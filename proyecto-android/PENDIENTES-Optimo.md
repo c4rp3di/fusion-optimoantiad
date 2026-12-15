@@ -1,6 +1,6 @@
 # Pendientes de Optimo y Optimo Play
 
-Estado a **1.80.0**. Reescrito a partir del diario por versiones (conservado en `docs/historial-pendientes.md`) y contrastado con el código.
+Estado a **1.80.1**. Reescrito a partir del diario por versiones (conservado en `docs/historial-pendientes.md`) y contrastado con el código.
 El historial de lo hecho está en el README. Cuatro bloques: **1** por probar en el móvil, **2** pendiente, **3** decidido no hacer, **4** retirado por estar hecho.
 Mientras no haya SDK en el entorno de trabajo, el Kotlin se comprueba con `pruebas/estatica/verificar.py` y el JS con Playwright (`pruebas/`); nada de eso sustituye a compilar y probar en el móvil.
 
@@ -29,6 +29,13 @@ Tacha lo que ya hayas visto funcionar. Si algo falla, el apartado entre parénte
 - [ ] `shouldInterceptRequest` se llama para `*.optimo-local.invalid` sin DNS; `addWebMessageListener` acepta la regla; esos orígenes no activan Safe Browsing.
 - [ ] Memoria: con ~400 MB de proyectos, que el WebView no se reinicia (`onRenderProcessGone`) al abrir o guardar; si pasa, guardar solo el proyecto cambiado.
 - [ ] Aplicaciones instaladas: la lista «A probar» del README 1.63.0.
+
+**Bloquear URL y toque automático (1.80.1)**
+- [ ] Pestaña Red del panel › tocar una petición › «Bloquear»: propone el trozo de URL sin el hash (p. ej. `ConstraintsModal-`); guardar y recargar: la petición ya no sale (sale como bloqueada en Red). En «Reglas de este sitio» › «URL bloqueadas»: interruptor para pausarla y «Quitar». Vale aunque el bloqueo de anuncios esté desactivado; con «Ver sin protección» no actúa. Mirar si la web sigue funcionando sin ese archivo (si no, pausar la regla).
+- [ ] Elementos › seleccionar el enlace del aviso › Editar › «👆 Tocar automáticamente en este sitio…» › «Por texto»: al volver a abrir el aviso, sale «Toque automático» y el aviso se cierra solo (con el parpadeo de un instante). En «Reglas de este sitio» › «Toques automáticos» se quita.
+- [ ] El toque cae sobre el elemento correcto con la página normal, en versión de escritorio y con zoom (si cae desviado, es la conversión de coordenadas de `ToqueAuto.alResultado`). Si el aviso no se cierra, el toque se repite hasta 3 veces y para; vuelve a intentarlo la próxima vez que aparezca.
+- [ ] Sin reglas de toque para el sitio, no hay ningún coste (ni consulta por segundo). En segundo plano (app fuera de pantalla) no toca.
+- [ ] Copia de seguridad: exporta e importa las URL bloqueadas (con su interruptor) y los toques; el aviso de importar cuenta los toques.
 
 **Script propio por sitio (1.80.0)**
 - [ ] Personalizar este sitio › «Script propio»: escribir `document.querySelector('.modal')?.remove();` en una web con modal, «Probar sin guardar» (avisa si hay error de sintaxis), guardar y recargar: se ejecuta en cada visita y en subdominios.
@@ -73,6 +80,7 @@ Tacha lo que ya hayas visto funcionar. Si algo falla, el apartado entre parénte
 - **API obsoleta:** `onBackPressed` y `startActivityForResult` (2 sitios). Con `targetSdk` 36 (Android 16) `onBackPressed` deja de llamarse y se rompería el «atrás» de la app; hoy, con 34, no. **Release sin R8** (`minifyEnabled false`): reduciría el APK. No hace falta `keep` por `@JavascriptInterface` (la app no usa `addJavascriptInterface`, a propósito: ninguna página puede llamar a la app; solo `addWebMessageListener` acotado a `*.optimo-local.invalid`) y no hay reflexión en el código; aun así, probar un release con R8 en el móvil antes de darlo por bueno.
 
 ### Scripts por sitio
+- El toque automático solo toca elementos visibles y no tapados por otra capa (si algo los cubre, el toque caería en la capa); por texto (que contenga, sin mayúsculas) o por selector; no toca en la pestaña de inicio. Sondea una vez por segundo con la app en primer plano.
 - Hoy solo hay un «Script propio» por sitio, sin `@match`/`@include`/`@exclude`, sin `@require` y sin `GM_xmlhttpRequest` (a propósito: daría a un script red sin los controles de una web, incluida la red local). Si hace falta, un gestor con varios scripts y cabeceras sobre este mismo almacén; `GM_xmlhttpRequest` solo con límites (sin red local, origen declarado, confirmación).
 - Solo corre en la ventana principal (no en iframes) y no entra en las aplicaciones instaladas/locales.
 
