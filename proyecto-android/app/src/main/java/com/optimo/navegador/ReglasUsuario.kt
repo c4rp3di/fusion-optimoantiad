@@ -21,7 +21,7 @@ class ReglaUrl(val sitio: String, val patron: String, val activa: Boolean = true
  * Toque automático: en el sitio [host] (y subdominios), cuando aparece un elemento visible con [texto] (si no está vacío) que además
  * encaje con [selector] (si no está vacío), Optimo lo toca como un dedo de verdad (ver ToqueAuto).
  */
-class ReglaToque(val host: String, val texto: String, val selector: String)
+class ReglaToque(val host: String, val texto: String, val selector: String, val activa: Boolean = true)
 
 /** Excepción de bloqueo: en las páginas de [sitio] («*» = todas) se deja pasar [dominio] (y sus subdominios). */
 class ReglaPermiso(val sitio: String, val dominio: String)
@@ -203,12 +203,12 @@ object ReglasUsuario {
 
     fun listaToques(): List<ReglaToque> = toques
 
-    fun hayToques(): Boolean = toques.isNotEmpty()
+    fun hayToques(): Boolean = toques.any { it.activa }
 
     /** Reglas de toque que aplican a la página en [host] (las suyas y las de sus dominios padre). */
     fun toquesPara(host: String): List<ReglaToque> {
         val h = host.lowercase()
-        return toques.filter { h == it.host || h.endsWith("." + it.host) }
+        return toques.filter { it.activa && (h == it.host || h.endsWith("." + it.host)) }
     }
 
     /** Añade un toque automático en [host]: al menos uno de [texto] y [selector] ha de tener contenido. */
@@ -221,6 +221,11 @@ object ReglasUsuario {
         toques = toques + ReglaToque(h, t, s)
         guardar()
         return true
+    }
+
+    fun activarToque(r: ReglaToque, activa: Boolean) {
+        toques = toques.map { if (it === r) ReglaToque(r.host, r.texto, r.selector, activa) else it }
+        guardar()
     }
 
     fun quitarToque(r: ReglaToque) {
@@ -359,7 +364,7 @@ object ReglasUsuario {
             j.optJSONArray("toques")?.let {
                 for (i in 0 until it.length()) {
                     val x = it.getJSONObject(i)
-                    tj.add(ReglaToque(x.getString("host"), x.optString("texto"), x.optString("sel")))
+                    tj.add(ReglaToque(x.getString("host"), x.optString("texto"), x.optString("sel"), x.optBoolean("activa", true)))
                 }
             }
             val d = HashSet<String>()
@@ -399,7 +404,7 @@ object ReglasUsuario {
         for (r in urls) uj.put(JSONObject().put("sitio", r.sitio).put("patron", r.patron).put("activa", r.activa))
         j.put("urls", uj)
         val tj = JSONArray()
-        for (r in toques) tj.put(JSONObject().put("host", r.host).put("texto", r.texto).put("sel", r.selector))
+        for (r in toques) tj.put(JSONObject().put("host", r.host).put("texto", r.texto).put("sel", r.selector).put("activa", r.activa))
         j.put("toques", tj)
         val d = JSONArray()
         for (x in dominios.sorted()) d.put(x)
@@ -453,7 +458,11 @@ object ReglasUsuario {
         if (tj != null) {
             for (i in 0 until minOf(tj.length(), 300)) {
                 val x = tj.optJSONObject(i) ?: continue
-                if (agregarToque(x.optString("host"), x.optString("texto"), x.optString("sel"))) n++
+                val antesT = toques.size
+                if (agregarToque(x.optString("host"), x.optString("texto"), x.optString("sel"))) {
+                    n++
+                    if (!x.optBoolean("activa", true)) toques.getOrNull(antesT)?.let { activarToque(it, false) }
+                }
             }
         }
         val d = j.optJSONArray("dominios")
