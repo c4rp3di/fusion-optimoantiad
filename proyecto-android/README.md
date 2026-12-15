@@ -1351,3 +1351,9 @@ Para que una pestaña (p. ej. un cuaderno de Colab con una celda en marcha) siga
 - **Parar:** el botón de la notificación quita la opción en los sitios de las pestañas activas. Al volver a Optimo la notificación desaparece.
 - **No hace:** evitar que el sitio desconecte por inactividad en sus servidores (Colab), ni que Android cierre la app si falta memoria. No funciona en pestañas privadas, aplicaciones web locales ni páginas guardadas.
 - Manifiesto: permiso `FOREGROUND_SERVICE_SPECIAL_USE` y servicio `specialUse` con su descripción.
+
+## 1.82.1 — Duración de «Mantener activa»
+
+- **Aspecto › Interfaz de Optimo › Mantener activa:** deslizador con la duración tras salir de Optimo o bloquear la pantalla: 5, 10, 15, 30 min, 1, 2, 4, 8, 12 h o **Indefinido**. Por defecto 2 h.
+- Al agotarse, el servicio se cierra solo, la notificación desaparece y las pestañas vuelven a ocultarse con normalidad. Al volver a Optimo se cuenta de nuevo desde la siguiente salida.
+- Con «Indefinido» el bloqueo de CPU no tiene tope; solo se para con el botón «Parar» de la notificación o al volver a Optimo.
