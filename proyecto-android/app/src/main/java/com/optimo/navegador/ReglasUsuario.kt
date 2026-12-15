@@ -195,6 +195,12 @@ object ReglasUsuario {
         return false
     }
 
+    /** Primera regla «Bloquear URL» activa, de cualquier sitio, cuyo texto aparece en [url]; solo para explicarlo en las herramientas de desarrollo. */
+    fun urlQueEncaja(url: String): ReglaUrl? {
+        val bajo = url.lowercase()
+        return urls.firstOrNull { it.activa && bajo.contains(it.patron) }
+    }
+
     fun listaToques(): List<ReglaToque> = toques
 
     fun hayToques(): Boolean = toques.isNotEmpty()
