@@ -501,6 +501,16 @@
     if (!s) return JSON.stringify({ err: 'No se pudo construir un selector' });
     return JSON.stringify({ sel: s, n: c, tag: n.localName });
   }
+  // Datos para una regla de «Toque automático»: el texto del elemento (lo que se ve) y un selector estable.
+  function toqueInfo(i) {
+    var n = nodo(i);
+    if (!n || n.nodeType !== 1) return JSON.stringify({ err: 'Selecciona un elemento (no un nodo de texto)' });
+    if (n === document.documentElement || n === document.body) return JSON.stringify({ err: 'Elige un elemento concreto, no <html> ni <body>' });
+    var t = (n.textContent || n.value || n.getAttribute('aria-label') || '').replace(/\s+/g, ' ').trim();
+    var s = selEstable(n, false), c = cuentaSel(s);
+    if (c > 6) { s = selEstable(n, true); c = cuentaSel(s); }
+    return JSON.stringify({ texto: t.slice(0, 120), sel: s || '', n: c, tag: n.localName });
+  }
   function xpath(i) {
     var n = nodo(i);
     if (!n || n.nodeType !== 1) return '';
@@ -1227,7 +1237,7 @@
     consola: consola, red: redLista, detalleRed: redDetalle, limpiarConsola: limpiarConsola, limpiarRed: limpiarRed,
     hijos: hijos, camino: camino, info: info, estilos: estilos,
     attr: attr, html: html, texto: texto, borrar: borrar, estiloAdd: estiloAdd, css: css, cssActual: cssActual,
-    selGuardar: selGuardar, xpath: xpath, duplicar: duplicar, pausar: pausar,
+    selGuardar: selGuardar, toqueInfo: toqueInfo, xpath: xpath, duplicar: duplicar, pausar: pausar,
     guardable: guardable, olvidar: olvidar, deshacerEstilos: deshacerEstilos, ajustarPx: ajustarPx,
     resaltar: resaltar, quitarResalte: quitarResalte, elegir: elegir, elegido: elegido,
     ev: ev, almacen: almacen, almSet: almSet, almDel: almDel, almVer: almVer,
