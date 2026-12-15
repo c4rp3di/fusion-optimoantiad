@@ -160,6 +160,12 @@ class ListaPersistente(private val archivo: File, private val maximo: Int) {
 /** Ajustes del usuario en SharedPreferences. */
 class Ajustes(contexto: Context) {
 
+    companion object {
+        /** Límites (ms) del intervalo del toque automático. */
+        const val TOQUE_MIN_MS = 100
+        const val TOQUE_MAX_MS = 2000
+    }
+
     private val sp = contexto.getSharedPreferences("optimo_ajustes", Context.MODE_PRIVATE)
 
     var motor: String
@@ -927,11 +933,11 @@ class Ajustes(contexto: Context) {
             sp.edit().putBoolean("toque_aviso", v).apply()
         }
 
-    /** Toque automático rápido: mira 4 veces por segundo en lugar de 1 (más pronto, algo más de batería en sitios con reglas). */
-    var toqueRapido: Boolean
-        get() = sp.getBoolean("toque_rapido", true)
+    /** Cada cuántos milisegundos mira el toque automático si ha aparecido su elemento (menos = antes, algo más de batería en sitios con reglas). */
+    var toquePeriodoMs: Int
+        get() = sp.getInt("toque_periodo_ms", 250).coerceIn(Ajustes.TOQUE_MIN_MS, Ajustes.TOQUE_MAX_MS)
         set(v) {
-            sp.edit().putBoolean("toque_rapido", v).apply()
+            sp.edit().putInt("toque_periodo_ms", v.coerceIn(Ajustes.TOQUE_MIN_MS, Ajustes.TOQUE_MAX_MS)).apply()
         }
 
     /** Las webs de internet no pueden pedir nada a tu red local (router, NAS, localhost) desde dentro de la página. */
