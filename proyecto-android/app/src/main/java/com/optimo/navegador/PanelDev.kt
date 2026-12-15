@@ -1142,45 +1142,47 @@ class PanelDev(
     private fun menuEditar() {
         val id = seleccionado
         if (id <= 0) return
-        val etiquetas = listOf(
-            "🎨 Estilo rápido (sin teclear)…",
-            "★ Guardar estilo en este sitio…",
-            "★ Eliminar y recordar en este sitio…",
-            "Editar atributo…", "Añadir atributo…", "Editar HTML del elemento…", "Editar texto (nodo de texto)…",
-            "Añadir estilo en línea (escribir)…", "Eliminar elemento", "Copiar selector", "Copiar HTML", "Copiar XPath",
-            "Duplicar elemento", "Inyectar CSS en la página…"
-        )
-        elegirDeLista("Editar", etiquetas) { i ->
-            when (i) {
-                0 -> mostrarEstiloRapido(id)
-                1 -> guardarEstiloSitio(id)
-                2 -> guardarOcultarSitio(id)
-                3 -> editarAtributo(id)
-                4 -> pedirDos("Añadir atributo", "nombre", "valor") { n, v ->
+        val acciones: List<Pair<String, () -> Unit>> = listOf(
+            "🎨 Estilo rápido (sin teclear)…" to { mostrarEstiloRapido(id) },
+            "★ Guardar estilo en este sitio…" to { guardarEstiloSitio(id) },
+            "★ Eliminar y recordar en este sitio…" to { guardarOcultarSitio(id) },
+            "👆 Tocar automáticamente en este sitio…" to { guardarToqueSitio(id) },
+            "Editar atributo…" to { editarAtributo(id) },
+            "Añadir atributo…" to {
+                pedirDos("Añadir atributo", "nombre", "valor") { n, v ->
                     if (n.isNotBlank()) aplicarYRefrescar("attr($id, " + AgenteDev.lit(n.trim()) + ", " + AgenteDev.lit(v) + ")")
                 }
-                5 -> consultaObj("info($id)") { o ->
+            },
+            "Editar HTML del elemento…" to {
+                consultaObj("info($id)") { o ->
                     pedirTexto("Editar HTML", o.optString("html"), true) { t -> aplicarYRefrescar("html($id, " + AgenteDev.lit(t) + ")"); seleccionado = 0 }
                 }
-                6 -> consultaObj("info($id)") { o ->
+            },
+            "Editar texto (nodo de texto)…" to {
+                consultaObj("info($id)") { o ->
                     if (!o.has("texto")) {
                         avisar("Selecciona una fila de texto (entre comillas)")
                     } else {
                         pedirTexto("Editar texto", o.optString("texto"), true) { t -> aplicarYRefrescar("texto($id, " + AgenteDev.lit(t) + ")") }
                     }
                 }
-                7 -> pedirTexto("Añadir al style del elemento", "color: red;", false) { d -> aplicarYRefrescar("estiloAdd($id, " + AgenteDev.lit(d) + ")") }
-                8 -> dialogo().setTitle("Eliminar elemento").setMessage("Se quita de la página (hasta recargarla).")
+            },
+            "Añadir estilo en línea (escribir)…" to {
+                pedirTexto("Añadir al style del elemento", "color: red;", false) { d -> aplicarYRefrescar("estiloAdd($id, " + AgenteDev.lit(d) + ")") }
+            },
+            "Eliminar elemento" to {
+                dialogo().setTitle("Eliminar elemento").setMessage("Se quita de la página (hasta recargarla).")
                     .setPositiveButton("Eliminar") { _, _ -> seleccionado = 0; aplicarYRefrescar("borrar($id)") }
                     .setNeutralButton("Recordar en el sitio") { _, _ -> guardarOcultarSitio(id) }
                     .setNegativeButton("Cancelar", null).show()
-                9 -> consultaObj("info($id)") { o -> copiar(o.optString("sel")); avisar("Selector copiado") }
-                10 -> consultaObj("info($id)") { o -> copiar(o.optString("html")); avisar("HTML copiado") }
-                11 -> consulta("xpath($id)") { x -> if (x.isNullOrEmpty()) avisar("No se pudo calcular") else { copiar(x); avisar("XPath copiado") } }
-                12 -> aplicarYRefrescar("duplicar($id)")
-                else -> menuCssGlobal()
-            }
-        }
+            },
+            "Copiar selector" to { consultaObj("info($id)") { o -> copiar(o.optString("sel")); avisar("Selector copiado") } },
+            "Copiar HTML" to { consultaObj("info($id)") { o -> copiar(o.optString("html")); avisar("HTML copiado") } },
+            "Copiar XPath" to { consulta("xpath($id)") { x -> if (x.isNullOrEmpty()) avisar("No se pudo calcular") else { copiar(x); avisar("XPath copiado") } } },
+            "Duplicar elemento" to { aplicarYRefrescar("duplicar($id)") },
+            "Inyectar CSS en la página…" to { menuCssGlobal() }
+        )
+        elegirDeLista("Editar", acciones.map { it.first }) { i -> acciones[i].second() }
     }
 
     // --- reglas permanentes del sitio (las mismas de «Personalizar este sitio»)
@@ -1206,6 +1208,34 @@ class PanelDev(
                 }
                 .setNegativeButton("Cancelar", null)
                 .show()
+        }
+    }
+
+    /**
+     * «Toque automático» desde el elemento elegido: guarda una regla que hace que Optimo lo toque solo, como un dedo, cada vez que
+     * aparezca en este sitio. Por defecto se identifica por su texto visible (no cambia con las versiones de la web); si no tiene, por selector.
+     */
+    private fun guardarToqueSitio(id: Int) {
+        consultaObj("toqueInfo($id)") { o ->
+            if (o.has("err")) {
+                avisar(o.optString("err"))
+                return@consultaObj
+            }
+            val sel = o.optString("sel")
+            val e = campo("", true)
+            e.setText(o.optString("texto"))
+            val caja = FrameLayout(act)
+            caja.setPadding(dp(20), dp(8), dp(20), 0)
+            caja.addView(e, FrameLayout.LayoutParams(MATCH, WRAP))
+            val b = dialogo().setTitle("Tocar automáticamente en este sitio")
+                .setMessage(
+                    "Cuando aparezca un elemento visible cuyo texto contenga lo de abajo, Optimo lo tocará solo, como un dedo. " +
+                        "Sirve para avisos que solo se cierran con un toque real. Lo encuentras luego en «Reglas de este sitio»."
+                )
+                .setView(caja)
+                .setPositiveButton("Por texto") { _, _ -> avisar(reglaSitio("toque", e.text.toString(), "")) }
+            if (sel.isNotEmpty()) b.setNeutralButton("Por selector") { _, _ -> avisar(reglaSitio("toque", "", sel)) }
+            b.setNegativeButton("Cancelar", null).show()
         }
     }
 
@@ -1680,6 +1710,7 @@ class PanelDev(
         val acciones = ArrayList<Pair<String, () -> Unit>>()
         acciones.add("URL" to { copiar(e.url); avisar("URL copiada") })
         if (e.bloqueado) acciones.add("Permitir" to { preguntarPermitir(DevFormato.hostUrl(e.url)) })
+        else acciones.add("Bloquear" to { preguntarBloquearUrl(e.url) })
 
         if (e.sintetica) {
             base.append("\nSolo se conoce lo que ve la app: el agente no vio esta petición (p. ej. de un iframe o bloqueada antes de salir).\n")
@@ -1933,6 +1964,25 @@ class PanelDev(
     // ---------------------------------------------------------------- permitir dominios bloqueados
 
     /** Pregunta cómo permitir [host]: solo en el sitio abierto o en todos. */
+    /** Regla «Bloquear URL» en este sitio: se ajusta el trozo de URL (el sugerido evita el sufijo con hash que cambia en cada versión). */
+    private fun preguntarBloquearUrl(url: String) {
+        val e = campo("", true)
+        e.setText(DevFormato.patronUrl(url))
+        val caja = FrameLayout(act)
+        caja.setPadding(dp(20), dp(8), dp(20), 0)
+        caja.addView(e, FrameLayout.LayoutParams(MATCH, WRAP))
+        dialogo().setTitle("Bloquear esta URL en este sitio")
+            .setMessage(
+                "Se bloqueará toda petición de este sitio cuya URL contenga el texto de abajo. Usa la parte que no cambie " +
+                    "(sin el código de letras y números del final). Puede romper la página: en «Reglas de este sitio» se pausa o se quita.\n\n" +
+                    DevFormato.cortar(url, 160)
+            )
+            .setView(caja)
+            .setPositiveButton("Bloquear") { _, _ -> avisar(reglaSitio("bloquearUrl", e.text.toString(), url)) }
+            .setNegativeButton("Cancelar", null)
+            .show()
+    }
+
     private fun preguntarPermitir(host: String) {
         if (host.isEmpty()) return
         dialogo().setTitle("Permitir " + host)
