@@ -11,6 +11,9 @@ class ReglaOcultar(val host: String, val sel: String)
 /** Regla de estilo: en el sitio [host] (y subdominios) se aplica la hoja CSS [css]. [nombre] es la etiqueta que ve el usuario. */
 class ReglaCss(val host: String, val nombre: String, val css: String)
 
+/** Script propio: en el sitio [host] (y subdominios) se ejecuta el JavaScript [js] al cargar cada página (solo en la ventana principal). */
+class ReglaJs(val host: String, val js: String)
+
 /** Excepción de bloqueo: en las páginas de [sitio] («*» = todas) se deja pasar [dominio] (y sus subdominios). */
 class ReglaPermiso(val sitio: String, val dominio: String)
 
@@ -31,6 +34,9 @@ object ReglasUsuario {
     private var estilos: List<ReglaCss> = emptyList()
 
     @Volatile
+    private var scripts: List<ReglaJs> = emptyList()
+
+    @Volatile
     private var dominios: Set<String> = emptySet()
 
     @Volatile
@@ -43,7 +49,7 @@ object ReglasUsuario {
         cargar()
     }
 
-    val total: Int get() = ocultar.size + estilos.size + dominios.size + permisos.size
+    val total: Int get() = ocultar.size + estilos.size + scripts.size + dominios.size + permisos.size
 
     fun listaOcultar(): List<ReglaOcultar> = ocultar
 
@@ -52,7 +58,7 @@ object ReglasUsuario {
     fun listaCss(): List<ReglaCss> = estilos
 
     /** Reglas (ocultar + estilo) guardadas exactamente para el sitio [host] (ya normalizado con [clave]). */
-    fun totalDe(host: String): Int = ocultar.count { it.host == host } + estilos.count { it.host == host } + permisos.count { it.sitio == host }
+    fun totalDe(host: String): Int = ocultar.count { it.host == host } + estilos.count { it.host == host } + scripts.count { it.host == host } + permisos.count { it.sitio == host }
 
     /** «Sitio» de las excepciones que valen para todas las páginas. */
     const val TODOS = "*"
@@ -130,6 +136,41 @@ object ReglasUsuario {
         return estilos.filter { h == it.host || h.endsWith("." + it.host) }.map { it.css }
     }
 
+    /** Máximo de caracteres de un script propio. */
+    const val MAX_JS = 50000
+
+    fun listaJs(): List<ReglaJs> = scripts
+
+    fun jsPropio(host: String): String {
+        val h = clave(host)
+        return scripts.firstOrNull { it.host == h }?.js ?: ""
+    }
+
+    /** Fija (o, si [js] está vacío, borra) el script propio del sitio. Devuelve false si es demasiado largo. */
+    fun fijarJsPropio(host: String, js: String): Boolean {
+        val h = clave(host)
+        val c = js.trim()
+        if (h.isEmpty() || c.length > MAX_JS) return false
+        scripts = scripts.filter { it.host != h }
+        if (c.isNotEmpty()) scripts = scripts + ReglaJs(h, c)
+        guardar()
+        return true
+    }
+
+    fun quitarJs(r: ReglaJs) {
+        scripts = scripts.filter { it !== r }
+        guardar()
+    }
+
+    /** Scripts guardados exactamente para [host] (los de sus dominios padre los instala el origen de ese padre). */
+    fun jsDe(host: String): List<String> = scripts.filter { it.host == clave(host) }.map { it.js }
+
+    /** Scripts del usuario que aplican a la página en [host] (el suyo y los de sus dominios padre). */
+    fun jsPara(host: String): List<String> {
+        val h = host.lowercase()
+        return scripts.filter { h == it.host || h.endsWith("." + it.host) }.map { it.js }
+    }
+
     /** Sitio normalizado: minúsculas y sin «www.» (la regla vale también para sus subdominios). */
     fun clave(host: String): String = host.lowercase().removePrefix("www.")
 
@@ -173,7 +214,7 @@ object ReglasUsuario {
         return ocultar.filter { h == it.host || h.endsWith("." + it.host) }.map { it.sel }
     }
 
-    fun hostsConReglas(): List<String> = (ocultar.map { it.host } + estilos.map { it.host }).distinct()
+    fun hostsConReglas(): List<String> = (ocultar.map { it.host } + estilos.map { it.host } + scripts.map { it.host }).distinct()
 
     /** True si [host] o alguno de sus dominios padre está en los dominios bloqueados por el usuario. */
     fun bloqueaDominio(host: String): Boolean {
@@ -208,6 +249,13 @@ object ReglasUsuario {
                     e.add(ReglaCss(x.getString("host"), x.optString("nombre"), x.getString("css")))
                 }
             }
+            val sj = ArrayList<ReglaJs>()
+            j.optJSONArray("scripts")?.let {
+                for (i in 0 until it.length()) {
+                    val x = it.getJSONObject(i)
+                    sj.add(ReglaJs(x.getString("host"), x.getString("js")))
+                }
+            }
             val d = HashSet<String>()
             j.optJSONArray("dominios")?.let { for (i in 0 until it.length()) d.add(it.getString(i)) }
             val pm = ArrayList<ReglaPermiso>()
@@ -219,6 +267,7 @@ object ReglasUsuario {
             }
             ocultar = o
             estilos = e
+            scripts = sj
             dominios = d
             permisos = pm
         } catch (e: Exception) {
@@ -235,6 +284,9 @@ object ReglasUsuario {
         val e = JSONArray()
         for (r in estilos) e.put(JSONObject().put("host", r.host).put("nombre", r.nombre).put("css", r.css))
         j.put("estilos", e)
+        val sj = JSONArray()
+        for (r in scripts) sj.put(JSONObject().put("host", r.host).put("js", r.js))
+        j.put("scripts", sj)
         val d = JSONArray()
         for (x in dominios.sorted()) d.put(x)
         j.put("dominios", d)
@@ -262,6 +314,16 @@ object ReglasUsuario {
                 if (agregarCss(x.optString("host"), x.optString("nombre"), x.optString("css"))) n++
             }
         }
+        val sj = j.optJSONArray("scripts")
+        if (sj != null) {
+            for (i in 0 until minOf(sj.length(), 300)) {
+                val x = sj.optJSONObject(i) ?: continue
+                val h = clave(x.optString("host"))
+                val js = x.optString("js")
+                // Como el CSS propio: un script por sitio; si ya hay uno, el de la copia no lo pisa.
+                if (h.isNotEmpty() && js.isNotBlank() && jsPropio(h).isEmpty() && fijarJsPropio(h, js)) n++
+            }
+        }
         val d = j.optJSONArray("dominios")
         if (d != null) {
             for (i in 0 until minOf(d.length(), 300)) {
@@ -281,23 +343,9 @@ object ReglasUsuario {
     private fun guardar() {
         try {
             val f = archivo ?: return
-            val j = JSONObject()
-            val o = JSONArray()
-            for (r in ocultar) o.put(JSONObject().put("host", r.host).put("sel", r.sel))
-            j.put("ocultar", o)
-            val e = JSONArray()
-            for (r in estilos) e.put(JSONObject().put("host", r.host).put("nombre", r.nombre).put("css", r.css))
-            j.put("estilos", e)
-            val d = JSONArray()
-            for (x in dominios.sorted()) d.put(x)
-            j.put("dominios", d)
-            val pm = JSONArray()
-            for (r in permisos) pm.put(JSONObject().put("sitio", r.sitio).put("dominio", r.dominio))
-            j.put("permisos", pm)
-            AlmacenSeguro.escribirTexto(f, j.toString())
+            AlmacenSeguro.escribirTexto(f, exportarJson().toString())
         } catch (e: Exception) {
             // Sin espacio o sin permiso: se pierde solo esta escritura.
         }
     }
 }
-
