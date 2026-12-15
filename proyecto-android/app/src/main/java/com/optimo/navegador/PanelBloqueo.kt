@@ -246,7 +246,12 @@ class PanelBloqueo(
                 hoja.seccion("Toques automáticos · " + toques.size)
                 for (r in toques) {
                     val que = if (r.texto.isNotEmpty()) "texto «" + r.texto + "»" else "selector " + r.selector
-                    hoja.fila("Tocar " + que, r.host + (if (r.texto.isNotEmpty() && r.selector.isNotEmpty()) " · " + r.selector else ""), "Quitar", aviso = true, icono = "👆") {
+                    hoja.interruptor("Tocar " + que, r.host + (if (r.texto.isNotEmpty() && r.selector.isNotEmpty()) " · " + r.selector else ""), r.activa) { v ->
+                        ReglasUsuario.activarToque(r, v)
+                        g.avisar(if (v) "Toque automático activado" else "Toque automático pausado")
+                        repintar()
+                    }
+                    hoja.fila("Quitar el toque de " + r.host, que, "Quitar", aviso = true, icono = "👆") {
                         confirmar("Quitar toque automático", "Optimo dejará de tocar solo ese elemento en " + r.host + ".", "Quitar") {
                             ReglasUsuario.quitarToque(r)
                             g.avisar("Toque automático quitado")
