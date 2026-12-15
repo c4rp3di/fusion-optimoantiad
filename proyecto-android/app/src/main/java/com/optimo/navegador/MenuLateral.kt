@@ -537,6 +537,14 @@ class MenuLateral(
             "Proteger tu red local", "Las webs de internet no pueden pedir nada a tu router, NAS o localhost desde la página",
             ajustes.bloquearRedLocal
         ) { v -> ajustes.bloquearRedLocal = v }
+        hoja.interruptor(
+            "Toque automático: mostrar aviso", "Un mensaje breve cada vez que Optimo toca un elemento por una regla de sitio",
+            ajustes.toqueAviso
+        ) { v -> ajustes.toqueAviso = v }
+        hoja.interruptor(
+            "Toque automático rápido", "Mira 4 veces por segundo en vez de 1: el aviso se cierra antes. Solo gasta en sitios con reglas",
+            ajustes.toqueRapido
+        ) { v -> ajustes.toqueRapido = v }
         hoja.fila("Copia de seguridad", "Exportar e importar tus datos", icono = "💽") { hacer(AccionMenu.COPIA) }
         val motor = MotorWeb.estado()
         if (motor != null) {
