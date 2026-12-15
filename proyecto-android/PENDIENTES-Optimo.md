@@ -132,3 +132,9 @@ Tacha lo que ya hayas visto funcionar. Si algo falla, el apartado entre parénte
 
 ## 4. Retirado por estar hecho (para que puedas comprobarlo)
 Descargas `blob:` en webs normales con confirmación (1.78.1; prueba en `pruebas/lectura/probar_descarga_web.py`), extracción de `ClienteWeb` y `ClienteChrome` (`ClienteWebPagina.kt`, `ClienteChromeWeb.kt`), elementos y capas (`ElementosPagina.kt`, `CapasPagina.kt`, con «Probar sin guardar»), descargas, medios, archivos locales, copia y lectura (`ControlDescargas/Medios/Locales/Copia/Lectura.kt`); oferta de Optimo Play y exclusión de YouTube; Wi-Fi `FULL`, cierre del servicio a los ~60 s en pausa y scripts de vigilancia de anuncios; rastreador (fases 1 y 2, perfiles, reanudar, tamaño por HEAD, miniaturas, sitemaps, cerrado en 1.57); miniaturas de pestañas (persistentes desde 1.50), arrastrar, fijar y agrupar pestañas (1.52); escritorio por pestaña en la sesión; Deshacer tras ocultar; pausa con caducidad y técnicas por sitio; service workers locales, blob en apps, última página y recarga al reemplazar; confirmar descarga con tamaño; pantallas de Lectura y voz y Ajustes de medios en panel propio (`PanelMultimedia`); batería de comprobaciones estáticas en `pruebas/estatica/`; pausa y seguir de la voz, arranque desde lo visible y tablas (1.78.0).
+
+## Estado a 1.80.2
+
+- [ ] Toque automático: comprobar que el aviso de Songsterr se cierra antes con «Toque automático rápido» y que con el interruptor apagado no sale el mensaje.
+- [ ] Menú › General: «Toque automático: mostrar aviso» y «Toque automático rápido» se guardan al reiniciar.
+- [ ] Bloquear URL: con la regla creada, vaciar la lista de Red (papelera), recargar y ver si ConstraintsModal sale «bloqueado por Optimo». Si sale 200, abrir su detalle: debe avisar de que la regla encaja pero no pasó por el bloqueo (caché o service worker).
