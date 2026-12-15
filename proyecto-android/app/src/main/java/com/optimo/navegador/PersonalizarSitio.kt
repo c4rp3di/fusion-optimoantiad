@@ -111,10 +111,11 @@ class PanelSitio(
             cambio()
         }
         hoja.rotulo("Modo oscuro")
-        hoja.segmentos(listOf("Auto", "Siempre", "Nunca"), ajustes.modoOscuroEn(sitio)) { i ->
+        hoja.segmentos(listOf("Auto", "Siempre", "Nunca", "Claro"), ajustes.modoOscuroEn(sitio)) { i ->
             ajustes.fijarModoOscuroEn(sitio, i)
             cambio()
         }
+        hoja.nota("«Claro» (experimental) pide a la web su versión clara aunque el sistema esté en oscuro. Se aplica al recargar la pestaña.")
         hoja.rotulo("Imágenes")
         hoja.segmentos(listOf("Según ajustes", "Siempre", "Nunca"), ajustes.imagenesEn(sitio)) { i ->
             ajustes.fijarImagenesEn(sitio, i)
