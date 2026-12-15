@@ -25,7 +25,8 @@ class ToqueAuto(
     private val pestana: () -> Pestana?,
     private val avisar: (String) -> Unit,
     private val avisoActivo: () -> Boolean = { true },
-    private val rapido: () -> Boolean = { true }
+    private val rapido: () -> Boolean = { true },
+    private val pausado: (String) -> Boolean = { false }
 ) {
     private val mano = Handler(Looper.getMainLooper())
     private var activo = false
@@ -77,7 +78,8 @@ class ToqueAuto(
         if (p.inicio || !w.isShown) return
         val host = (try { Uri.parse(w.url ?: p.url).host } catch (e: Exception) { null } ?: "").lowercase()
         if (host.isEmpty()) return
-        val reglas = ReglasUsuario.toquesPara(host)
+        // «Ver sin protección» / bloqueo pausado en el sitio: tampoco se toca nada solo.
+        val reglas = if (pausado(w.url ?: p.url)) emptyList() else ReglasUsuario.toquesPara(host)
         if (reglas.isEmpty()) {
             visto = false
             return
