@@ -163,6 +163,15 @@ class Ajustes(contexto: Context) {
     companion object {
         /** Límites (ms) del intervalo del toque automático. */
         const val TOQUE_MIN_MS = 100
+
+        /** Duraciones (min) de «Mantener activa» tras salir de Optimo; 0 = indefinido. */
+        val MANTENER_MIN = intArrayOf(5, 10, 15, 30, 60, 120, 240, 480, 720, 0)
+
+        fun textoMantener(min: Int): String = when {
+            min <= 0 -> "Indefinido"
+            min < 60 -> min.toString() + " min"
+            else -> (min / 60).toString() + " h"
+        }
         const val TOQUE_MAX_MS = 2000
     }
 
@@ -1051,6 +1060,16 @@ class Ajustes(contexto: Context) {
         set(v) {
             sp.edit().putBoolean("toque_aviso", v).apply()
         }
+
+    /** Posición en [Ajustes.MANTENER_MIN]: cuánto tiempo se mantienen activas las pestañas tras salir de Optimo (por defecto 2 h). */
+    var mantenerIdx: Int
+        get() = sp.getInt("mantener_idx", 5).coerceIn(0, Ajustes.MANTENER_MIN.size - 1)
+        set(v) {
+            sp.edit().putInt("mantener_idx", v.coerceIn(0, Ajustes.MANTENER_MIN.size - 1)).apply()
+        }
+
+    /** Límite en milisegundos de «Mantener activa» tras salir de la app; 0 = sin límite. */
+    fun mantenerLimiteMs(): Long = Ajustes.MANTENER_MIN[mantenerIdx] * 60_000L
 
     /** Cada cuántos milisegundos mira el toque automático si ha aparecido su elemento (menos = antes, algo más de batería en sitios con reglas). */
     var toquePeriodoMs: Int
