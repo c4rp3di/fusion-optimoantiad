@@ -53,6 +53,7 @@ object BuscadorMenu {
             e("Buscar en la página", pag, "🔎", "encontrar texto find", AccionMenu.BUSCAR_PAGINA),
             e("Modo lectura", pag, "📖", "leer articulo limpio reader", AccionMenu.LEER),
             e("Versión de escritorio", pag, "🖥", "pc desktop movil sitio", AccionMenu.ESCRITORIO),
+            e("Mantener activa con la pantalla bloqueada", pag, "🔴", "segundo plano colab bloquear pantalla seguir viva activa pestaña", AccionMenu.MANTENER_ACTIVA),
             e("Pantalla completa", pag, "⛶", "fullscreen inmersivo", AccionMenu.PANTALLA),
             e("Compartir la página", pag, "⤴", "enviar compartir enlace", AccionMenu.COMPARTIR),
             e("Copiar la dirección", pag, "⧉", "url enlace portapapeles", AccionMenu.COPIAR_DIRECCION),
