@@ -682,6 +682,12 @@ class MainActivity : Activity() {
         } else if (requestCode == ControlCopia.REQ_IMPORTAR && resultCode == RESULT_OK) {
             val uri = data?.data
             if (uri != null) controlCopia.leer(uri)
+        } else if (requestCode == ControlCopia.REQ_EXPORTAR_SITIO) {
+            val uri = data?.data
+            if (resultCode == RESULT_OK && uri != null) controlCopia.escribirSitio(uri)
+        } else if (requestCode == ControlCopia.REQ_IMPORTAR_SITIO && resultCode == RESULT_OK) {
+            val uri = data?.data
+            if (uri != null) controlCopia.leerSitio(uri)
         } else if (requestCode == REQ_EXPORTAR_ENLACES) {
             val contenido = enlacesPorExportar
             enlacesPorExportar = null
@@ -2115,7 +2121,20 @@ class MainActivity : Activity() {
         w.settings.useWideViewPort = true
         w.settings.loadWithOverviewMode = true
         if (p.inicio) mostrarInicio(p) else w.reload()
-        toast(if (ahora) "Versión de escritorio" else "Versión móvil")
+        val host = ReglasUsuario.clave(hostDePagina(p.url))
+        val pagina = !p.inicio && p.url.startsWith("http") && host.isNotEmpty() && !p.privada
+        if (pagina && ahora != ajustes.escritorioEn(host)) {
+            // Solo vale para esta pestaña: se ofrece dejarlo fijado para el sitio (así también vale en pestañas nuevas).
+            avisoAccion.mostrar(
+                if (ahora) "Versión de escritorio solo en esta pestaña" else "Versión móvil solo en esta pestaña", "Recordar en " + host, 7000L
+            ) {
+                ajustes.fijarEscritorioEn(host, ahora)
+                p.escritorio = null
+                toast((if (ahora) "Escritorio" else "Móvil") + " recordado para " + host)
+            }
+        } else {
+            toast(if (ahora) "Versión de escritorio" else "Versión móvil")
+        }
     }
 
     // ---------------------------------------------------------------- buscar en la pagina
@@ -2496,6 +2515,10 @@ class MainActivity : Activity() {
                 }
             }
             AccionMenu.PERSONALIZAR -> if (p != null) mostrarPersonalizarSitio(p)
+            AccionMenu.COMPARTIR_REGLAS -> {
+                if (p != null && !p.inicio && p.url.startsWith("http")) controlCopia.compartirSitio(ReglasUsuario.clave(Omnibox.hostDe(p.url)))
+                else toast("Abre primero una página web")
+            }
             AccionMenu.HERRAMIENTAS -> herramientas.alternar()
             AccionMenu.REPRODUCIR_MEDIO -> {
                 val medio = p?.medioDetectado
@@ -2886,6 +2909,8 @@ class MainActivity : Activity() {
         }
 
         override fun volverAProteccion() = abrirCentro()
+        override fun compartirReglasSitio(sitio: String) = controlCopia.compartirSitio(sitio)
+        override fun importarReglasSitio(alTerminar: () -> Unit) = controlCopia.importarSitio(alTerminar)
     }
 
     private fun actualizarListas(forzarCompilar: Boolean) {
@@ -3903,7 +3928,7 @@ class MainActivity : Activity() {
         override fun opciones(titulo: String?, items: List<Pair<String, () -> Unit>>) = this@MainActivity.opciones(titulo, items)
     }
 
-    private val anfitrionControlCopia = object : AnfitrionControlCopia, ConAviso by comun {
+    private val anfitrionControlCopia = object : AnfitrionControlCopia, ConAviso by comun, ConAnuncios by comun {
         override fun opciones(titulo: String?, items: List<Pair<String, () -> Unit>>) = this@MainActivity.opciones(titulo, items)
         override fun nuevoDialogo(): DialogoHoja = this@MainActivity.nuevoDialogo()
     }
