@@ -370,6 +370,25 @@ class PanelAspecto(
             Gestos.cuantosActivos().toString() + "/" + Gestos.TODOS.size
         ) { ir(GESTOS) }
         hoja.fila("Pantalla de inicio", "Colores, accesos, buscador y título") { ir(INICIO) }
+        hoja.seccion("Toque automático")
+        hoja.interruptor("Mostrar aviso al tocar", "Un mensaje breve cada vez que Optimo toca un elemento por una regla de sitio", ajustes.toqueAviso) { v -> ajustes.toqueAviso = v }
+        val cabT = LinearLayout(act)
+        cabT.orientation = LinearLayout.HORIZONTAL
+        cabT.setPadding(dpi(4), dpi(10), dpi(4), 0)
+        val etiquetaT = TextView(act)
+        etiquetaT.text = "Cada cuánto busca el elemento"
+        etiquetaT.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f)
+        etiquetaT.setTextColor(paleta.texto)
+        cabT.addView(etiquetaT, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        val numeroT = TextView(act)
+        numeroT.text = ajustes.toquePeriodoMs.toString() + " ms"
+        numeroT.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f)
+        numeroT.setTextColor(paleta.acento)
+        numeroT.typeface = android.graphics.Typeface.DEFAULT_BOLD
+        cabT.addView(numeroT)
+        hoja.agregar(cabT)
+        hoja.deslizador(Ajustes.TOQUE_MIN_MS, Ajustes.TOQUE_MAX_MS, 50, ajustes.toquePeriodoMs, { v -> numeroT.text = v.toString() + " ms" }, { v -> ajustes.toquePeriodoMs = v })
+        hoja.nota("Menos milisegundos = el aviso se cierra antes, pero gasta algo más de batería en los sitios con reglas de toque. Sin reglas, no hace nada. Por defecto 250 ms.")
     }
 
     private fun dpi(v: Int): Int = (v * act.resources.displayMetrics.density + 0.5f).toInt()
