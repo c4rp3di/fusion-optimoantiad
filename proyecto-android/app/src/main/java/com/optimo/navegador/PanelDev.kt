@@ -57,7 +57,7 @@ class PanelDev(
     private val avisar: (String) -> Unit,
     private val copiar: (String) -> Unit,
     private val alCambiarCaptura: () -> Unit,
-    /** Guarda una regla permanente del sitio abierto: modo «ocultar» (a = selector), «estilo» (a = nombre, b = CSS) o «cssPropio» (a = CSS). Devuelve el mensaje para el usuario. */
+    /** Guarda una regla permanente del sitio abierto: modo «ocultar» (a = selector), «estilo» (a = nombre, b = CSS), «cssPropio» (a = CSS) o «jsPropio» (a = código, se añade al script propio del sitio). Devuelve el mensaje para el usuario. */
     private val reglaSitio: (String, String, String) -> String,
     /** Abre el modo lectura en la pestaña activa (lo ofrece la Auditoría cuando la página pesa mucho). */
     private val abrirLectura: () -> Unit = {},
@@ -584,9 +584,24 @@ class PanelDev(
         campoConsola = ec
         entrada.addView(boton("↑", 14f) { historialAnterior() }, lp(dp(34), dp(34)))
         entrada.addView(ec, lp(0, WRAP, 1f))
+        entrada.addView(boton("💾", 14f) { guardarScriptSitio() }, lp(dp(40), dp(34)))
         entrada.addView(boton("▶", 16f) { ejecutarEntrada() }, lp(dp(44), dp(34)))
         col.addView(entrada, lp(MATCH, WRAP))
         return col
+    }
+
+    /** Guarda lo escrito en la consola (o, si está vacía, lo último ejecutado) como parte del «Script propio» del sitio. */
+    private fun guardarScriptSitio() {
+        val codigo = campoConsola?.text?.toString()?.trim().orEmpty().ifEmpty { historial.lastOrNull() ?: "" }
+        if (codigo.isEmpty()) {
+            avisar("Escribe o ejecuta algo primero")
+            return
+        }
+        dialogo().setTitle("¿Guardar como script del sitio?")
+            .setMessage("Este código se ejecutará en cada visita a este sitio. Se añade al final de su «Script propio» (en Personalizar este sitio puedes verlo y editarlo).")
+            .setPositiveButton("Guardar") { _, _ -> avisar(reglaSitio("jsPropio", codigo, "")) }
+            .setNegativeButton("No", null)
+            .show()
     }
 
     private fun historialAnterior() {
