@@ -920,6 +920,20 @@ class Ajustes(contexto: Context) {
             sp.edit().putBoolean("menu_buscador", v).apply()
         }
 
+    /** Mostrar el aviso «Toque automático» cada vez que Optimo toca un elemento por una regla. */
+    var toqueAviso: Boolean
+        get() = sp.getBoolean("toque_aviso", true)
+        set(v) {
+            sp.edit().putBoolean("toque_aviso", v).apply()
+        }
+
+    /** Toque automático rápido: mira 4 veces por segundo en lugar de 1 (más pronto, algo más de batería en sitios con reglas). */
+    var toqueRapido: Boolean
+        get() = sp.getBoolean("toque_rapido", true)
+        set(v) {
+            sp.edit().putBoolean("toque_rapido", v).apply()
+        }
+
     /** Las webs de internet no pueden pedir nada a tu red local (router, NAS, localhost) desde dentro de la página. */
     var bloquearRedLocal: Boolean
         get() = sp.getBoolean("red_local_bloq", true)
