@@ -1323,3 +1323,11 @@ Para quitar avisos (el de «continuar con pausas de sincronización» de Songste
 - **Accesos rápidos del menú:** nuevos Personalizar, Desarrollo, Escritorio, Oscurecer, Protección, Imágenes, Guardar, Rastrear, Reabrir, Compartir reglas y Copia (la lista sigue en máximo 8 y los de por defecto no cambian). Escritorio y Oscurecer cierran el menú al pulsarlos para ver el efecto.
 - **Escritorio recordable:** al alternar escritorio/móvil desde el menú o la barra (vale solo para esa pestaña) sale un aviso «Recordar en <sitio>» que lo fija para el sitio (como «Personalizar este sitio › Versión de escritorio»). No sale en pestañas privadas.
 - **Por probar en el móvil:** ver «Compartir reglas de un sitio (1.81.0)» en `PENDIENTES-Optimo.md`.
+
+## 1.81.1 — Modo «Claro» por sitio (experimental)
+
+- **Personalizar este sitio › Modo oscuro** tiene una cuarta opción, **Claro** (`Auto · Siempre · Nunca · Claro`): pide a la web su versión clara aunque el sistema esté en oscuro. Hasta ahora «Nunca» solo impedía oscurecer; las webs con tema oscuro propio (Google…) se ponían oscuras igualmente porque el WebView informa `prefers-color-scheme` según el tema de la app.
+- **Cómo:** el WebView lee el tema de su contexto al crearse, así que el de un sitio en «Claro» se crea con un `ContextThemeWrapper` de tema claro (`R.style.TemaWebClaro`, en `res/values/themes.xml`). El tema es de la pestaña (`Pestana.temaClaro`).
+- **Cambios de tema en una pestaña:** desde el panel, «Recargar» recrea el WebView si hace falta. Al navegar en la misma pestaña a un sitio que quiere otro tema (o saliendo de uno «Claro»), sale un aviso «Aplicar» / «Volver» (uno por sitio y pestaña) que recrea la pestaña y recarga su página. Una pestaña nueva con ese sitio ya sale bien.
+- Se guarda como el resto de ajustes por sitio (`oscuro_claro`): entra en la copia de seguridad, en «Compartir reglas de este sitio» y en «Restablecer ajustes de este sitio».
+- Experimental: es una técnica no documentada (la guía de Android dice que `prefers-color-scheme` sale de `isLightTheme`). **Por probar:** ver «Modo claro por sitio (1.81.1)» en `PENDIENTES-Optimo.md`.
