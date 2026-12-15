@@ -11,6 +11,8 @@ import android.content.pm.ServiceInfo
 import android.graphics.drawable.Icon
 import android.net.wifi.WifiManager
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
 import android.os.IBinder
 import android.os.PowerManager
 
@@ -20,12 +22,18 @@ import android.os.PowerManager
  *
  * No hace nada con las páginas: los WebView de esas pestañas ya no se ocultan (ver WebViewFondo.mantener). MainActivity lo arranca
  * al salir de la app y lo cierra al volver. El botón «Parar» de la notificación quita la opción en esos sitios ([alParar]).
- * No evita que el sitio (p. ej. Colab) desconecte por inactividad en sus servidores, ni que Android cierre la app si se queda sin memoria.
+ * El tiempo máximo se elige en Aspecto (de 5 min a indefinido). No evita que el sitio (p. ej. Colab) desconecte por inactividad en sus servidores, ni que Android cierre la app si se queda sin memoria.
  */
 class ServicioPestanasActivas : Service() {
 
     private var cpu: PowerManager.WakeLock? = null
     private var wifi: WifiManager.WifiLock? = null
+    private val principal = Handler(Looper.getMainLooper())
+    private val vencer = Runnable {
+        // Se acabó el tiempo elegido: las pestañas vuelven a ocultarse con normalidad.
+        alVencer?.invoke()
+        parar()
+    }
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -51,6 +59,7 @@ class ServicioPestanasActivas : Service() {
     }
 
     override fun onDestroy() {
+        principal.removeCallbacks(vencer)
         liberarBloqueos()
         corriendo = false
         super.onDestroy()
@@ -77,7 +86,11 @@ class ServicioPestanasActivas : Service() {
         } else {
             startForeground(ID_NOTIF, n)
         }
-        if (cpu == null) tomarBloqueos()
+        if (cpu == null) {
+            tomarBloqueos()
+            principal.removeCallbacks(vencer)
+            if (limiteMs > 0L) principal.postDelayed(vencer, limiteMs)
+        }
     }
 
     private fun construirNotificacion(): Notification {
@@ -109,7 +122,7 @@ class ServicioPestanasActivas : Service() {
             val pm = getSystemService(Context.POWER_SERVICE) as PowerManager
             val l = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "Optimo:pestañasActivas")
             l.setReferenceCounted(false)
-            l.acquire(TOPE_BLOQUEO_MS)
+            if (limiteMs > 0L) l.acquire(limiteMs + 60_000L) else l.acquire()
             cpu = l
         } catch (e: Exception) {
         }
@@ -141,14 +154,21 @@ class ServicioPestanasActivas : Service() {
         const val ACCION_PARAR = "com.optimo.navegador.PARAR_ACTIVAS"
         private const val CANAL = "optimo_pestanas_activas"
         private const val ID_NOTIF = 4403
-        private const val TOPE_BLOQUEO_MS = 6L * 60L * 60L * 1000L
 
         /** MainActivity lo rellena: quita «Mantener activa» en los sitios de las pestañas activas. Hilo principal. */
         @Volatile
         var alParar: (() -> Unit)? = null
 
+        /** MainActivity lo rellena: se llama al agotarse el tiempo elegido. Hilo principal. */
+        @Volatile
+        var alVencer: (() -> Unit)? = null
+
         @Volatile
         var corriendo: Boolean = false
+
+        /** Tiempo máximo (ms) desde que arranca; 0 = sin límite. */
+        @Volatile
+        private var limiteMs: Long = 0L
 
         @Volatile
         private var cuantas: Int = 0
@@ -157,7 +177,8 @@ class ServicioPestanasActivas : Service() {
         private var sitios: List<String> = emptyList()
 
         /** Arranca el servicio en primer plano. Devuelve false si el sistema no lo permite. */
-        fun iniciar(c: Context, hosts: List<String>, pestanas: Int): Boolean {
+        fun iniciar(c: Context, hosts: List<String>, pestanas: Int, limite: Long): Boolean {
+            limiteMs = limite
             sitios = hosts
             cuantas = pestanas
             return try {
