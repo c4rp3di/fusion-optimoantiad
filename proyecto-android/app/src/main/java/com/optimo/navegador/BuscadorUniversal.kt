@@ -264,6 +264,13 @@ class BuscadorUniversal(
                 acc("Copiar el CSS", false) { g.copiar(r.css) }
             )))
         }
+        for (r in ReglasUsuario.listaJs()) {
+            if (!coincide(p, r.host, "script js")) continue
+            salida.add(ResultadoBusqueda(t, r.host, "Script propio", listOf(
+                acc("Editar reglas de este sitio", false) { g.editarRegla(r.host) },
+                acc("Copiar el script", false) { g.copiar(r.js) }
+            )))
+        }
         for (d in ReglasUsuario.listaDominios()) {
             if (!coincide(p, d, "dominio bloqueado")) continue
             salida.add(ResultadoBusqueda(t, d, "Dominio bloqueado por ti", listOf(
