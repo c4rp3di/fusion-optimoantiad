@@ -92,6 +92,8 @@ class PanelSitio(
         if (css.isNotBlank()) insignias.add("CSS propio")
         val js = ReglasUsuario.jsPropio(sitio)
         if (js.isNotBlank()) insignias.add("Script propio")
+        if (ReglasUsuario.listaUrls().any { it.sitio == sitio }) insignias.add("URL bloqueadas")
+        if (ReglasUsuario.listaToques().any { it.host == sitio }) insignias.add("Toque automático")
         hoja.insignias(insignias)
 
         if (pendiente) {
