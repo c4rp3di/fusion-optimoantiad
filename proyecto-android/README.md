@@ -1331,3 +1331,11 @@ Para quitar avisos (el de «continuar con pausas de sincronización» de Songste
 - **Cambios de tema en una pestaña:** desde el panel, «Recargar» recrea el WebView si hace falta. Al navegar en la misma pestaña a un sitio que quiere otro tema (o saliendo de uno «Claro»), sale un aviso «Aplicar» / «Volver» (uno por sitio y pestaña) que recrea la pestaña y recarga su página. Una pestaña nueva con ese sitio ya sale bien.
 - Se guarda como el resto de ajustes por sitio (`oscuro_claro`): entra en la copia de seguridad, en «Compartir reglas de este sitio» y en «Restablecer ajustes de este sitio».
 - Experimental: es una técnica no documentada (la guía de Android dice que `prefers-color-scheme` sale de `isLightTheme`). **Por probar:** ver «Modo claro por sitio (1.81.1)» en `PENDIENTES-Optimo.md`.
+
+## 1.81.2 — Modo «Claro» también global, y arreglo del botón «Oscuro»
+
+- **Aspecto › Visibilidad › Páginas web:** el interruptor «Oscurecer páginas web» pasa a un selector `Normal · Oscurecer · Claro` (`Ajustes.modoPaginas`; «Oscurecer» conserva la clave `oscuro` y «Claro» usa `paginas_claro`, que entra en la copia de seguridad). La regla de un sitio (`Auto · Siempre · Nunca · Claro`) manda sobre el ajuste general.
+- Al cambiar el modo (global o de sitio), las pestañas abiertas que no coinciden ofrecen recrearse con el aviso «Aplicar»/«Volver», una vez por sitio y pestaña: al cambiar a la pestaña (`activar`), al navegar y al cambiar el ajuste en la pestaña activa.
+- El acceso rápido «Oscurecer» alterna `Normal`/`Oscurecer` (desde «Claro» pasa a «Oscurecer») y avisa del estado con un mensaje.
+- **Arreglo (1.81.1):** el botón «Oscuro: …» de Aspecto › Esta página recorría solo 3 modos y, con un sitio en «Claro», podía fallar al leer el nombre. Ahora recorre los 4 (`auto · siempre · nunca · claro`).
+- **Por probar:** ver «Modo claro (1.81.1 – 1.81.2)» en `PENDIENTES-Optimo.md`.
