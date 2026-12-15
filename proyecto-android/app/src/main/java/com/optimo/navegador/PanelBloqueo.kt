@@ -176,9 +176,10 @@ class PanelBloqueo(
             val q = consulta.trim().lowercase()
             val ocultar = ReglasUsuario.listaOcultar().filter { (sitio == null || it.host == sitio) && (q.isEmpty() || (it.host + " " + it.sel).lowercase().contains(q)) }
             val estilos = ReglasUsuario.listaCss().filter { (sitio == null || it.host == sitio) && (q.isEmpty() || (it.host + " " + it.nombre).lowercase().contains(q)) }
+            val scripts = ReglasUsuario.listaJs().filter { (sitio == null || it.host == sitio) && (q.isEmpty() || (it.host + " script").lowercase().contains(q)) }
             val permisos = ReglasUsuario.listaPermisos().filter { (sitio == null || it.sitio == sitio) && (q.isEmpty() || (it.sitio + " " + it.dominio).lowercase().contains(q)) }
             val nDominios = if (sitio == null) ReglasUsuario.listaDominios().size else 0
-            if (ocultar.isEmpty() && estilos.isEmpty() && permisos.isEmpty() && nDominios == 0) {
+            if (ocultar.isEmpty() && estilos.isEmpty() && scripts.isEmpty() && permisos.isEmpty() && nDominios == 0) {
                 hoja.nota(if (q.isEmpty()) "Aún no has añadido reglas. Usa «Ocultar un elemento» en Aspecto o mantén pulsado un anuncio." else "Ninguna regla coincide.")
                 return@llenar
             }
@@ -203,6 +204,20 @@ class PanelBloqueo(
                             ReglasUsuario.quitarCss(r)
                             g.reinstalarAnuncios()
                             g.avisar("Estilo quitado. Recarga las páginas abiertas")
+                            repintar()
+                        }
+                    }
+                }
+            }
+            if (scripts.isNotEmpty()) {
+                hoja.seccion("Scripts propios · " + scripts.size)
+                for (r in scripts) {
+                    val lineas = r.js.lines().size
+                    hoja.fila("Script de " + r.host, lineas.toString() + (if (lineas == 1) " línea" else " líneas"), "Quitar", aviso = true, icono = "🧩") {
+                        confirmar("Quitar script", "Se borrará el script propio de " + r.host + ".", "Quitar") {
+                            ReglasUsuario.quitarJs(r)
+                            g.reinstalarAnuncios()
+                            g.avisar("Script quitado. Recarga las páginas abiertas")
                             repintar()
                         }
                     }
