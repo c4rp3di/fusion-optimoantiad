@@ -138,3 +138,8 @@ Descargas `blob:` en webs normales con confirmación (1.78.1; prueba en `pruebas
 - [ ] Toque automático: comprobar que el aviso de Songsterr se cierra antes con «Toque automático rápido» y que con el interruptor apagado no sale el mensaje.
 - [ ] Menú › General: «Toque automático: mostrar aviso» y «Toque automático rápido» se guardan al reiniciar.
 - [ ] Bloquear URL: con la regla creada, vaciar la lista de Red (papelera), recargar y ver si ConstraintsModal sale «bloqueado por Optimo». Si sale 200, abrir su detalle: debe avisar de que la regla encaja pero no pasó por el bloqueo (caché o service worker).
+
+## Estado a 1.80.3
+
+- [ ] Pausar el bloqueo en el sitio (o «Ver sin protección»): el toque automático no actúa; al reanudar, vuelve a actuar.
+- [ ] Reglas de este sitio › Toques automáticos: el interruptor pausa/activa cada regla; persiste al reiniciar y en la copia de seguridad.
