@@ -8,7 +8,7 @@ import android.os.Looper
 enum class AccionMenu(val cierra: Boolean = true) {
     NUEVA, PRIVADA, MARCADORES, HISTORIAL, DESCARGAS, COMPARTIR, COPIAR_DIRECCION, IR_INICIO,
     PROTECCION_PAGINA, CENTRO, PRIVACIDAD, ASPECTO, OCULTAR_ELEMENTO, QUITAR_CAPA, PESTANAS,
-    BUSCAR_PAGINA, LEER, ESCRITORIO(false), PANTALLA, GUARDAR_SIN_CONEXION, EXPORTAR_PAGINA, BUSCAR_ENLACES, RASTREAR, VER_RASTREO,
+    BUSCAR_PAGINA, LEER, ESCRITORIO(false), MANTENER_ACTIVA(false), PANTALLA, GUARDAR_SIN_CONEXION, EXPORTAR_PAGINA, BUSCAR_ENLACES, RASTREAR, VER_RASTREO,
     CARGAR_IMAGENES, PERSONALIZAR, HERRAMIENTAS, REPRODUCIR_MEDIO, GUARDAR_MEDIO, ABRIR_MEGA,
     PAGINAS_GUARDADAS, APPS_LOCALES, LISTAS_ENLACES, REABRIR, CERRAR_TODAS, SALIR,
     MEDIA, SEGUNDO_PLANO, LECTURA_VOZ,
@@ -96,6 +96,7 @@ interface AnfitrionMenu {
     fun hayMega(p: Pestana): Boolean
     fun imagenesBloqueadas(p: Pestana): Boolean
     fun escritorio(p: Pestana): Boolean
+    fun mantenerActiva(p: Pestana): Boolean
     fun buscador(): String
     fun arranque(): String
 
@@ -334,6 +335,12 @@ class MenuLateral(
         }
         hoja.seccion("Más")
         if (conPagina && http && !p.privada && !p.appWeb && !p.sinConexion) pintarInstalar(p)
+        if (conPagina && http && !p.privada && !p.appWeb && !p.sinConexion) {
+            hoja.interruptor(
+                "Mantener activa con la pantalla bloqueada", "Esta pestaña y las del mismo sitio siguen funcionando en segundo plano. Gasta batería (máx. 3 pestañas)",
+                g.mantenerActiva(p)
+            ) { hacer(AccionMenu.MANTENER_ACTIVA) }
+        }
         if (conPagina && http && !p.privada) hoja.fila("Personalizar este sitio…", "CSS propio, modo oscuro, emergentes…", icono = "🎛") { hacer(AccionMenu.PERSONALIZAR) }
         if (conPagina && (http || p.appWeb) && !p.privada) {
             val host = ReglasUsuario.clave(Omnibox.hostDe(p.url))
