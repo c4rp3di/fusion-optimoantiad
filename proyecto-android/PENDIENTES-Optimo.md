@@ -1,6 +1,6 @@
 # Pendientes de Optimo y Optimo Play
 
-Estado a **1.81.0**. Reescrito a partir del diario por versiones (conservado en `docs/historial-pendientes.md`) y contrastado con el código.
+Estado a **1.81.1**. Reescrito a partir del diario por versiones (conservado en `docs/historial-pendientes.md`) y contrastado con el código.
 El historial de lo hecho está en el README. Cuatro bloques: **1** por probar en el móvil, **2** pendiente, **3** decidido no hacer, **4** retirado por estar hecho.
 Mientras no haya SDK en el entorno de trabajo, el Kotlin se comprueba con `pruebas/estatica/verificar.py` y el JS con Playwright (`pruebas/`); nada de eso sustituye a compilar y probar en el móvil.
 
@@ -29,6 +29,13 @@ Tacha lo que ya hayas visto funcionar. Si algo falla, el apartado entre parénte
 - [ ] `shouldInterceptRequest` se llama para `*.optimo-local.invalid` sin DNS; `addWebMessageListener` acepta la regla; esos orígenes no activan Safe Browsing.
 - [ ] Memoria: con ~400 MB de proyectos, que el WebView no se reinicia (`onRenderProcessGone`) al abrir o guardar; si pasa, guardar solo el proyecto cambiado.
 - [ ] Aplicaciones instaladas: la lista «A probar» del README 1.63.0.
+
+**Modo claro por sitio (1.81.1, experimental)**
+- [ ] Con el sistema en oscuro: Personalizar este sitio › Modo oscuro › «Claro» en `google.com`, «Recargar»: la pestaña se recrea y Google sale en claro. Si sigue oscura, la técnica del tema claro no funciona en ese WebView (anotar versión de Android y de «Android System WebView»).
+- [ ] Volver a «Auto»: aviso de que la pestaña sigue en claro → «Volver» la recrea y vuelve a oscuro. Abrir el sitio en una pestaña nueva con «Claro»: sale claro sin aviso.
+- [ ] En una pestaña normal, entrar a un sitio con «Claro» por un enlace: sale el aviso «Aplicar» (una vez por sitio); al pulsar, recarga la misma página en claro.
+- [ ] Que nada cambie en pestañas sin ningún sitio en «Claro» (no hay avisos ni recreaciones) y que vídeo, subidas de archivos, pantalla completa y ventanas emergentes funcionan en una pestaña «Claro» (el WebView va dentro de un `ContextThemeWrapper`).
+- [ ] La opción entra en «Compartir reglas de este sitio» / la copia de seguridad y se quita con «Restablecer ajustes de este sitio».
 
 **Compartir reglas de un sitio, accesos rápidos y escritorio (1.81.0)**
 - [ ] Reglas de este sitio › «Compartir reglas de este sitio»: con reglas de cada tipo y ajustes propios (Personalizar este sitio), guarda `optimo-sitio-….json`; abrirlo y ver que solo trae ese sitio (sin marcadores, sin dominios bloqueados). En un sitio sin nada, avisa y no guarda.
