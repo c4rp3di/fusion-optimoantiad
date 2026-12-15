@@ -81,6 +81,7 @@ object BuscadorMenu {
             e("Texto y zoom", asp, "🔠", "tamano letra fuente zoom", AccionMenu.ASPECTO),
             e("Zoom con los dedos", asp, "🤏", "pellizcar pinch zoom", AccionMenu.ASPECTO),
             e("Oscurecer páginas web", asp, "🌙", "modo oscuro noche dark", AccionMenu.OSCURECER),
+            e("Páginas en modo claro (por sitio)", pag, "☀", "claro light tema sistema oscuro web", AccionMenu.PERSONALIZAR),
             e("Alto contraste", asp, "◐", "accesibilidad contraste", AccionMenu.ASPECTO),
             e("Reducir animaciones", asp, "🐢", "animaciones movimiento accesibilidad", AccionMenu.ASPECTO),
             e("Ahorro de datos (sin imágenes)", asp, "📉", "imagenes datos moviles", AccionMenu.AHORRO),
