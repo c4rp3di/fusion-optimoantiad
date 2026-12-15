@@ -263,6 +263,7 @@ class MainActivity : Activity() {
         procesarIntent(intent)
         ServicioSegundoPlano.manejador = { orden -> controlarMedios(orden) }
         ServicioPestanasActivas.alParar = { pararPestanasActivas() }
+        ServicioPestanasActivas.alVencer = { vencerPestanasActivas() }
         registrarEscuchaAudio()
         if (ajustes.segundoPlano && !ajustes.notifPedido) {
             ajustes.notifPedido = true
@@ -286,6 +287,7 @@ class MainActivity : Activity() {
         // De vuelta en primer plano: ya no hace falta el servicio de segundo plano.
         if (ServicioSegundoPlano.corriendo) ServicioSegundoPlano.detener(this)
         if (ServicioPestanasActivas.corriendo) ServicioPestanasActivas.detener(this)
+        fondoVencido = false
         actual?.web?.onResume()
         manejadorSonando.removeCallbacks(sondeoSonido)
         manejadorSonando.postDelayed(sondeoSonido, 4000L)
@@ -516,12 +518,31 @@ class MainActivity : Activity() {
     /** Pestañas que ahora mismo se mantienen vivas (máx. [MAX_ACTIVAS]): su sitio tiene «Mantener activa» y están cargadas. */
     private val activasFondo = LinkedHashSet<Pestana>()
 
+    /** Se agotó el tiempo elegido fuera de la app: no se mantiene ninguna hasta volver a Optimo. */
+    private var fondoVencido = false
+
+    private fun vencerPestanasActivas() {
+        fondoVencido = true
+        calcularFondo()
+        aplicarMantenerActiva()
+        if (!enPantalla) {
+            for (q in pestanas) {
+                val x = q.web
+                if (x is WebViewFondo && !(ajustes.segundoPlano && audioReciente())) x.ocultarAhora()
+            }
+        }
+    }
+
     private fun marcadaFondo(p: Pestana): Boolean =
         !p.privada && !p.inicio && !p.appWeb && !p.sinConexion && p.url.startsWith("http") &&
             ajustes.mantenerActivoEn(Omnibox.hostDe(p.url))
 
     /** Recalcula [activasFondo]: la actual primero, luego las que ya lo estaban y luego el resto, hasta el tope. */
     private fun calcularFondo() {
+        if (fondoVencido) {
+            activasFondo.clear()
+            return
+        }
         val cand = pestanas.filter { it.web != null && marcadaFondo(it) }
         val act = actual
         val orden = ArrayList<Pestana>()
@@ -548,10 +569,11 @@ class MainActivity : Activity() {
     /** Al salir de la app o bloquear la pantalla: si hay pestañas activas, arranca el servicio que mantiene vivo el proceso. */
     private fun iniciarPestanasActivas() {
         if (isChangingConfigurations) return
+        fondoVencido = false
         calcularFondo()
         aplicarMantenerActiva()
         if (activasFondo.isEmpty()) return
-        ServicioPestanasActivas.iniciar(this, activasFondo.map { Omnibox.hostDe(it.url) }.distinct(), activasFondo.size)
+        ServicioPestanasActivas.iniciar(this, activasFondo.map { Omnibox.hostDe(it.url) }.distinct(), activasFondo.size, ajustes.mantenerLimiteMs())
     }
 
     private fun alternarMantenerActiva() {
@@ -685,6 +707,7 @@ class MainActivity : Activity() {
         controlLectura.cerrar()
         ServicioSegundoPlano.manejador = null
         ServicioPestanasActivas.alParar = null
+        ServicioPestanasActivas.alVencer = null
         quitarEscuchaAudio()
         manejadorSonando.removeCallbacks(tareaSonando)
         for (p in pestanas) {
