@@ -570,6 +570,14 @@ class Ajustes(contexto: Context) {
         if (v) ponerEnConjunto("no_suspender", host)
     }
 
+    /** Sitios cuyas pestañas siguen activas con la pantalla bloqueada o al cambiar de pestaña (ver ServicioPestanasActivas). */
+    fun mantenerActivoEn(host: String): Boolean = enConjunto("mantener_activo", host)
+
+    fun fijarMantenerActivoEn(host: String, v: Boolean) {
+        quitarDeConjunto("mantener_activo", host)
+        if (v) ponerEnConjunto("mantener_activo", host)
+    }
+
     /** Tamaño del texto propio de un sitio (%), o 0 si usa el general. Vale también para sus subdominios. */
     fun textoZoomEn(host: String): Int {
         val s = conjunto("texto_zoom_sitios")
@@ -776,7 +784,7 @@ class Ajustes(contexto: Context) {
         "bloqueo_pausado" to "ss", "tecnicas_sitio" to "ss", "emergentes_ok" to "ss", "listas_activas" to "ss",
         "escritorio_sitios" to "ss", "oscuro_si" to "ss", "oscuro_no" to "ss", "oscuro_claro" to "ss",
         "emergentes_est" to "ss", "emergentes_rec" to "ss", "cookies3_si" to "ss", "cookies3_no" to "ss",
-        "imagenes_si" to "ss", "imagenes_no" to "ss", "no_suspender" to "ss",
+        "imagenes_si" to "ss", "imagenes_no" to "ss", "no_suspender" to "ss", "mantener_activo" to "ss",
         "conservar_sitios" to "ss", "html_local_modo" to "i", "html_descargas" to "b", "texto_zoom" to "i", "forzar_zoom" to "b", "alto_contraste" to "b", "reducir_anim" to "b", "menu_rapidos" to "s", "descarga_confirmar" to "b", "descarga_wifi" to "b", "descarga_recordar" to "b", "texto_zoom_sitios" to "ss",
         "pwa_aviso" to "i", "pwa_rechazados" to "ss", "inicio_apps" to "i", "pwa_borrar_todo" to "b", "visor_archivos" to "b", "exportar_sin_scripts" to "b", "menu_buscador" to "b", "red_local_bloq" to "b", "rechazar_rutas_propias" to "b"
     )
