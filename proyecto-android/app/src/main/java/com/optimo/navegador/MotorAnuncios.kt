@@ -120,6 +120,11 @@ class MotorAnuncios(contexto: Context, private val ajustes: Ajustes) {
         if (request.isForMainFrame) return null
         val uri = request.url
         val host = (uri.host ?: return null).lowercase()
+        // «Bloquear URL» del usuario: es lo más concreto que se puede pedir, así que gana a las excepciones de dominio. Respuesta vacía con CORS.
+        if (ReglasUsuario.urlBloqueada(paginaHost, uri.toString())) {
+            motivo?.invoke(EstadisticasBloqueo.ANUNCIO)
+            return respuestaUrlBloqueada(request)
+        }
         // Excepción del usuario (por sitio o para todos): pasa tal cual, sin bloquear ni sustituir.
         if (ReglasUsuario.permitido(paginaHost, host)) return null
         val ruta = (uri.encodedPath ?: "").lowercase()
@@ -167,6 +172,12 @@ class MotorAnuncios(contexto: Context, private val ajustes: Ajustes) {
             return conCors(request, mime, ByteArray(0))
         }
         return null
+    }
+
+    /** Respuesta vacía (con CORS) para una petición que una regla «Bloquear URL» del usuario ha parado. */
+    fun respuestaUrlBloqueada(request: WebResourceRequest): WebResourceResponse {
+        val vacioJs = (request.url.encodedPath ?: "").lowercase().endsWith(".js")
+        return conCors(request, if (vacioJs) "application/javascript" else "text/plain", ByteArray(0))
     }
 
     private fun cabecera(request: WebResourceRequest, nombre: String): String? {
