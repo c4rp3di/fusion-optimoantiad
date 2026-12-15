@@ -1502,7 +1502,11 @@ class MainActivity : Activity() {
     private fun webDe(p: Pestana): WebView {
         val existente = p.web
         if (existente != null) return existente
-        val w = WebViewFondo(this)
+        // Modo «Claro» del sitio (experimental): el WebView lee el tema de su contexto, y con uno claro las webs reciben prefers-color-scheme: light.
+        val urlInicial = p.pendiente ?: p.url
+        val claro = urlInicial.startsWith("http") && ajustes.modoOscuroEn(Omnibox.hostDe(urlInicial).lowercase()) == 3
+        p.temaClaro = claro
+        val w = WebViewFondo(if (claro) android.view.ContextThemeWrapper(this, R.style.TemaWebClaro) else this)
         w.audioActivo = { audioReciente() }
         // Debe ir antes que cualquier otra llamada al WebView: la pestaña privada usa su propio perfil aislado.
         if (p.privada && perfilesOk) WebViewCompat.setProfile(w, PERFIL_PRIVADO)
@@ -1609,7 +1613,7 @@ class MainActivity : Activity() {
     /** Oscurecer páginas en [host]: la regla del sitio (siempre / nunca) manda sobre el ajuste general. */
     private fun oscuroPara(host: String): Boolean = when (ajustes.modoOscuroEn(host)) {
         1 -> true
-        2 -> false
+        2, 3 -> false
         else -> ajustes.oscurecerPaginas
     }
 
@@ -1646,6 +1650,7 @@ class MainActivity : Activity() {
     private fun prepararNavegacion(p: Pestana, w: WebView, host: String) {
         val h = host.lowercase()
         val escritorio = p.escritorio ?: (h.isNotEmpty() && ajustes.escritorioEn(h))
+        revisarTemaClaro(p, h)
         if (escritorio != (w.settings.userAgentString == uaEscritorio)) {
             w.settings.userAgentString = if (escritorio) uaEscritorio else null
             w.settings.useWideViewPort = true
@@ -1655,6 +1660,40 @@ class MainActivity : Activity() {
         w.settings.blockNetworkImage = imagenesBloqueadas(w, h)
         w.settings.textZoom = ajustes.textoZoomEfectivo(h)
         gestorCookies(w).setAcceptThirdPartyCookies(w, ajustes.bloqueoPausadoEn(h) || ajustes.cookiesTercerosEn(h))
+    }
+
+    /** Hosts por pestaña para los que ya se ofreció cambiar el tema del WebView (un solo aviso por sitio y pestaña). */
+    private val avisoTemaPara = HashMap<Int, String>()
+
+    /**
+     * El modo «Claro» de un sitio se fija al crear el WebView. Si en esta pestaña se navega a un sitio que quiere otro tema que el del
+     * WebView actual, se ofrece recrear la pestaña (un aviso por sitio); al abrir el sitio en una pestaña nueva ya sale bien.
+     */
+    private fun revisarTemaClaro(p: Pestana, h: String) {
+        if (h.isEmpty() || p.sinConexion || p.appWeb || p.lectura || p.inicio) return
+        val quiere = ajustes.modoOscuroEn(h) == 3
+        if (quiere == p.temaClaro || avisoTemaPara[p.id] == h) return
+        avisoTemaPara[p.id] = h
+        avisoAccion.mostrar(
+            if (quiere) "«Claro» está activado en " + h + ". Aplicarlo recarga la pestaña" else "Esta pestaña sigue en modo claro. Volver al tema normal recarga la pestaña",
+            if (quiere) "Aplicar" else "Volver", 7000L
+        ) { recrearWeb(p) }
+    }
+
+    /** Crea de nuevo el WebView de la pestaña (el tema claro o normal se fija al crearlo) y vuelve a cargar su página. */
+    private fun recrearWeb(p: Pestana) {
+        val w = p.web ?: return
+        if (p.sinConexion || p.appWeb || p.lectura || p.inicio) return
+        val u = w.url?.takeIf { it.startsWith("http") } ?: p.url
+        if (u.isEmpty()) return
+        contenedor.removeView(w)
+        w.stopLoading()
+        w.destroy()
+        p.web = null
+        p.url = u
+        p.suspendida = true
+        p.estadoSuspendida = null
+        if (p === actual) activar(p)
     }
 
     /** Gestor de cookies del perfil al que pertenece el WebView (el privado tiene el suyo). */
@@ -3754,7 +3793,10 @@ class MainActivity : Activity() {
     private val anfitrionSitio = object : AnfitrionSitio, ConAviso by comun, ConAnuncios by comun {
         override fun recargar(p: Pestana, sitio: String) {
             val w = p.web
-            if (w != null) {
+            if (w != null && (ajustes.modoOscuroEn(sitio) == 3) != p.temaClaro && !p.sinConexion && !p.appWeb && !p.lectura && !p.inicio) {
+                // El modo «Claro» cambió: el WebView se crea de nuevo con el tema que toca.
+                recrearWeb(p)
+            } else if (w != null) {
                 prepararNavegacion(p, w, sitio)
                 w.reload()
             }
