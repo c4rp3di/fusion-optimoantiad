@@ -180,3 +180,9 @@ Mantener activa (por sitio):
 - [ ] Sin la opción: todo igual que antes (pestañas ocultas al cambiar, sin notificación al salir).
 - [ ] Copia de seguridad: exporta e importa el ajuste «mantener_activo».
 - [ ] Consumo: batería tras 30 min con la pantalla bloqueada y una pestaña mantenida.
+
+## Estado a 1.82.1
+
+- [ ] Aspecto › Interfaz de Optimo › Mantener activa: el deslizador muestra 5 min … 12 h / Indefinido y se guarda.
+- [ ] Con 5 min: salir de Optimo con Colab marcado, esperar 5 min y comprobar que la notificación desaparece sola.
+- [ ] Con «Indefinido»: la notificación sigue pasados los 5 min; «Parar» la quita.
