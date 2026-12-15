@@ -3777,6 +3777,17 @@ class MainActivity : Activity() {
         val host = (try { Uri.parse(w.url ?: p.url).host } catch (e: Exception) { null } ?: "").lowercase()
         val sitio = ReglasUsuario.clave(host)
         if (sitio.isEmpty()) return "Solo se guardan reglas en páginas http/https"
+        if (modo == "jsPropio") {
+            // Desde la consola de las herramientas de desarrollo: se añade al final del script propio del sitio (no lo sustituye).
+            val codigo = a.trim()
+            if (codigo.isEmpty()) return "No hay código que guardar"
+            val previo = ReglasUsuario.jsPropio(sitio)
+            if (previo.contains(codigo)) return "Ese código ya está en el script de $sitio"
+            val nuevoJs = if (previo.isEmpty()) codigo else previo + "\n\n" + (if (codigo[0] in "([`+-/") ";" else "") + codigo
+            if (!ReglasUsuario.fijarJsPropio(sitio, nuevoJs)) return "El script es demasiado largo (máximo " + ReglasUsuario.MAX_JS + " caracteres)"
+            reinstalarAnuncios()
+            return "Añadido al script de $sitio. Se ejecutará en tus visitas (Personalizar este sitio › Script propio)"
+        }
         val nuevo: Boolean
         val css: String
         when (modo) {
