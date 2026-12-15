@@ -1305,3 +1305,8 @@ Para quitar avisos (el de «continuar con pausas de sincronización» de Songste
 - **Más rápido:** con «Toque automático rápido» (Menú › General, activado por defecto) la app mira 4 veces por segundo (250 ms) en lugar de 1, y un toque fallido se repite a los 1,5 s en lugar de a los 2,5 s. Sigue sin hacer nada si el sitio no tiene reglas de toque o la app no está en primer plano.
 - **Aviso opcional:** «Toque automático: mostrar aviso» (Menú › General) apaga el mensaje que sale cada vez que se toca.
 - **Bloquear URL, diagnóstico:** en el detalle de una petición de la pestaña Red que no salió bloqueada, si una regla «Bloquear URL» encaja con su dirección, lo dice y explica las dos causas posibles (regla posterior a la carga, o la web la sirve desde caché/service worker).
+
+## 1.80.3 — Toque automático: respeta la pausa y se puede pausar por regla
+
+- Con el bloqueo pausado en el sitio («Ver sin protección» o pausa temporal) el toque automático no toca nada, igual que las reglas de URL bloqueada.
+- Cada regla de toque tiene su interruptor en «Reglas de este sitio» para pausarla sin quitarla (como las de URL). El estado se guarda en la copia de seguridad (`activa`; las copias antiguas cuentan como activas).
