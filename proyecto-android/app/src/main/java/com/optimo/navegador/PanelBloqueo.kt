@@ -10,6 +10,12 @@ interface AnfitrionBloqueo : ConAviso, ConAnuncios {
     fun actualizarListas(forzarCompilar: Boolean)
     fun aplicarTecnicas()
     fun volverAProteccion()
+
+    /** Guarda en un archivo las reglas y ajustes propios de [sitio] para compartirlos. */
+    fun compartirReglasSitio(sitio: String)
+
+    /** Importa un archivo de reglas de un sitio; [alTerminar] se llama si se aplicó algo. */
+    fun importarReglasSitio(alTerminar: () -> Unit)
 }
 
 /**
@@ -163,6 +169,15 @@ class PanelBloqueo(
 
     private fun pintarReglas() {
         titulo(if (sitio == null) "Reglas añadidas" else "Reglas de " + sitio)
+        hoja.seccion("Compartir e importar")
+        if (sitio != null) {
+            hoja.fila("Compartir reglas de este sitio", "Archivo con sus reglas y ajustes, para otra persona que use Optimo", icono = "📤") {
+                g.compartirReglasSitio(sitio)
+            }
+        }
+        hoja.fila("Importar reglas de un sitio…", "Archivo que te han pasado; se añade sin pisar lo tuyo", icono = "📥") {
+            g.importarReglasSitio { repintar() }
+        }
         hoja.campo("Buscar en las reglas", consulta) { t ->
             consulta = t
             pintarListaReglas()
