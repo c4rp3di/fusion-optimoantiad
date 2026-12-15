@@ -17,6 +17,7 @@ interface AnfitrionSitio : ConAviso, ConAnuncios {
     fun quitarCapa(p: Pestana)
     fun reglasDe(sitio: String)
     fun editarCss(p: Pestana, sitio: String)
+    fun editarJs(p: Pestana, sitio: String)
     fun datosDelSitio(sitio: String)
 }
 
@@ -89,6 +90,8 @@ class PanelSitio(
         if (propios > 0) insignias.add(propios.toString() + (if (propios == 1) " ajuste propio" else " ajustes propios"))
         if (reglas > 0) insignias.add(reglas.toString() + (if (reglas == 1) " regla" else " reglas"))
         if (css.isNotBlank()) insignias.add("CSS propio")
+        val js = ReglasUsuario.jsPropio(sitio)
+        if (js.isNotBlank()) insignias.add("Script propio")
         hoja.insignias(insignias)
 
         if (pendiente) {
@@ -212,6 +215,11 @@ class PanelSitio(
         hoja.fila("CSS propio", "Estilos que escribes tú para este sitio", if (lineas == 0) "vacío" else lineas.toString() + (if (lineas == 1) " línea" else " líneas"), icono = "🎨") {
             hoja.cerrar()
             g.editarCss(p, sitio)
+        }
+        val lineasJs = if (js.isBlank()) 0 else js.lines().size
+        hoja.fila("Script propio", "JavaScript que se ejecuta en cada visita a este sitio", if (lineasJs == 0) "vacío" else lineasJs.toString() + (if (lineasJs == 1) " línea" else " líneas"), icono = "🧩") {
+            hoja.cerrar()
+            g.editarJs(p, sitio)
         }
 
         // ---- pie
