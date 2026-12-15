@@ -113,14 +113,16 @@ class ControlCopia(
         val nM = j.optJSONObject("marcadores")?.optJSONArray("marcadores")?.length() ?: 0
         val r = j.optJSONObject("reglas")
         val nR = (r?.optJSONArray("ocultar")?.length() ?: 0) + (r?.optJSONArray("estilos")?.length() ?: 0) +
-            (r?.optJSONArray("dominios")?.length() ?: 0)
+            (r?.optJSONArray("dominios")?.length() ?: 0) + (r?.optJSONArray("scripts")?.length() ?: 0)
+        val nJs = r?.optJSONArray("scripts")?.length() ?: 0
         val nA = j.optJSONObject("ajustes")?.optJSONArray("valores")?.length() ?: 0
         g.nuevoDialogo()
             .setTitle("Importar copia")
             .setMessage(
                 "La copia tiene " + nM + " marcadores, " + nR + " reglas y " + nA + " ajustes.\n\n" +
                     "Marcadores y reglas se AÑADEN a los que ya tienes (no se borra nada ni se duplican los repetidos). " +
-                    "Los ajustes de la copia sustituyen a los actuales. Importa solo copias que hayas hecho tú."
+                    "Los ajustes de la copia sustituyen a los actuales. Importa solo copias que hayas hecho tú." +
+                    (if (nJs > 0) "\n\nATENCIÓN: incluye " + nJs + (if (nJs == 1) " script propio" else " scripts propios") + " que se ejecutarán en esos sitios." else "")
             )
             .setPositiveButton("Importar") { _, _ ->
                 try {
