@@ -166,3 +166,17 @@ Descargas `blob:` en webs normales con confirmación (1.78.1; prueba en `pruebas
 
 - [ ] Aspecto › Interfaz de Optimo › Toque automático: interruptor del aviso y deslizador de ms (100–2000); se guardan al reiniciar y el cambio se nota sin reiniciar.
 - [ ] Probar con Songsterr 100, 250 y 500 ms: cuánto se ve el aviso antes de cerrarse y si se nota en la batería.
+
+## Estado a 1.82.0
+
+Mantener activa (por sitio):
+- [ ] Menú › Esta página: el interruptor aparece solo en páginas http(s) no privadas; al activarlo, toast y candado rojo en la barra.
+- [ ] Candado › «Mantener activa…» alterna lo mismo; el panel dice «Mantenida activa en segundo plano».
+- [ ] Colab con una celda larga: bloquear la pantalla 5–10 min, desbloquear y comprobar que la salida avanzó (o que reconectó). Aparece la notificación «1 pestaña activa en segundo plano» con Parar.
+- [ ] «Parar» en la notificación: quita la opción en el sitio, el candado deja de estar rojo al volver.
+- [ ] Dos pestañas del mismo sitio: ambas siguen vivas al cambiar de una a otra (la de debajo no se pausa) y la notificación dice «2 pestañas».
+- [ ] Cuatro pestañas del sitio: solo 3 se mantienen; el aviso sale al activarlo.
+- [ ] Con la opción puesta, la pestaña no se suspende por inactividad (Aspecto › suspender).
+- [ ] Sin la opción: todo igual que antes (pestañas ocultas al cambiar, sin notificación al salir).
+- [ ] Copia de seguridad: exporta e importa el ajuste «mantener_activo».
+- [ ] Consumo: batería tras 30 min con la pantalla bloqueada y una pestaña mantenida.
