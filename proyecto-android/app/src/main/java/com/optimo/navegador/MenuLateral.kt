@@ -13,7 +13,8 @@ enum class AccionMenu(val cierra: Boolean = true) {
     PAGINAS_GUARDADAS, APPS_LOCALES, LISTAS_ENLACES, REABRIR, CERRAR_TODAS, SALIR,
     MEDIA, SEGUNDO_PLANO, LECTURA_VOZ,
     BARRA, INICIO_AJUSTES, OSCURECER(false), AHORRO(false),
-    INSTALAR_APP, MOTOR, ARRANQUE, DEV_CAPTURA(false), COPIA, ACERCA, BUSCADOR
+    INSTALAR_APP, MOTOR, ARRANQUE, DEV_CAPTURA(false), COPIA, ACERCA, BUSCADOR,
+    COMPARTIR_REGLAS
 }
 
 /** Un botón de los accesos rápidos del menú. */
@@ -38,7 +39,18 @@ object AccesosMenu {
         AccesoMenu(AccionMenu.BUSCADOR, "🔍", "Buscar todo", "Buscador universal"),
         AccesoMenu(AccionMenu.LEER, "📖", "Lectura", "Modo lectura"),
         AccesoMenu(AccionMenu.PANTALLA, "⛶", "Completa", "Pantalla completa"),
-        AccesoMenu(AccionMenu.IR_INICIO, "⌂", "Inicio", "Ir a la pantalla de inicio")
+        AccesoMenu(AccionMenu.IR_INICIO, "⌂", "Inicio", "Ir a la pantalla de inicio"),
+        AccesoMenu(AccionMenu.PERSONALIZAR, "🎛", "Personalizar", "Personalizar este sitio"),
+        AccesoMenu(AccionMenu.HERRAMIENTAS, "🛠", "Desarrollo", "Herramientas de desarrollo"),
+        AccesoMenu(AccionMenu.ESCRITORIO, "🖥", "Escritorio", "Versión de escritorio (activar o quitar)"),
+        AccesoMenu(AccionMenu.OSCURECER, "🌙", "Oscurecer", "Oscurecer las páginas (activar o quitar)"),
+        AccesoMenu(AccionMenu.PROTECCION_PAGINA, "🛡", "Protección", "Protección de esta página"),
+        AccesoMenu(AccionMenu.CARGAR_IMAGENES, "🖼", "Imágenes", "Cargar las imágenes de la página"),
+        AccesoMenu(AccionMenu.GUARDAR_SIN_CONEXION, "💾", "Guardar", "Guardar la página sin conexión"),
+        AccesoMenu(AccionMenu.RASTREAR, "🕸", "Rastrear", "Rastrear los enlaces de la página"),
+        AccesoMenu(AccionMenu.REABRIR, "↩", "Reabrir", "Reabrir una pestaña cerrada"),
+        AccesoMenu(AccionMenu.COMPARTIR_REGLAS, "📤", "Compartir reglas", "Compartir las reglas de este sitio"),
+        AccesoMenu(AccionMenu.COPIA, "🗄", "Copia", "Copia de seguridad")
     )
 
     private val DEFECTO = listOf(
@@ -209,7 +221,15 @@ class MenuLateral(
 
         val rapidos = AccesosMenu.lista(ajustes)
         hoja.accesos(
-            rapidos.map { a -> Triple(a.icono, a.etiqueta, { hacer(a.accion) }) },
+            // Los interruptores (escritorio, oscurecer) no muestran su estado en un botón: se cierra el menú para ver el efecto y el aviso.
+            rapidos.map { a ->
+                Triple(a.icono, a.etiqueta, {
+                    if (a.accion.cierra) hacer(a.accion) else {
+                        hoja.cerrar()
+                        g.ejecutar(a.accion)
+                    }
+                })
+            },
             if (rapidos.size <= 6) 3 else 4
         )
 
