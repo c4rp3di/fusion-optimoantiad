@@ -1339,3 +1339,15 @@ Para quitar avisos (el de «continuar con pausas de sincronización» de Songste
 - El acceso rápido «Oscurecer» alterna `Normal`/`Oscurecer` (desde «Claro» pasa a «Oscurecer») y avisa del estado con un mensaje.
 - **Arreglo (1.81.1):** el botón «Oscuro: …» de Aspecto › Esta página recorría solo 3 modos y, con un sitio en «Claro», podía fallar al leer el nombre. Ahora recorre los 4 (`auto · siempre · nunca · claro`).
 - **Por probar:** ver «Modo claro (1.81.1 – 1.81.2)» en `PENDIENTES-Optimo.md`.
+
+## 1.82.0 — «Mantener activa» por sitio
+
+Para que una pestaña (p. ej. un cuaderno de Colab con una celda en marcha) siga funcionando con la pantalla bloqueada o mientras usas otra pestaña.
+
+- **Dónde se activa:** Menú › Esta página › «Mantener activa con la pantalla bloqueada», y en el panel del candado de la barra («🔴 Mantener activa…»). Vale para el sitio (y subdominios) y se guarda; también va en la copia de seguridad.
+- **Candado rojo:** mientras la pestaña actual se mantiene activa, el icono del candado lleva fondo rojo.
+- **Qué hace:** el WebView de esas pestañas no se oculta al bloquear la pantalla ni al cambiar de pestaña (queda debajo de la nueva, sin pausarse), no se suspenden por inactividad, y al salir de Optimo arranca `ServicioPestanasActivas` (servicio en primer plano de uso especial, CPU y Wi-Fi despiertos, notificación «N pestañas activas» con botón **Parar**).
+- **Tope:** 3 pestañas a la vez (la actual primero). Si el sitio tiene más abiertas, las demás se comportan como siempre y se avisa al activarlo.
+- **Parar:** el botón de la notificación quita la opción en los sitios de las pestañas activas. Al volver a Optimo la notificación desaparece.
+- **No hace:** evitar que el sitio desconecte por inactividad en sus servidores (Colab), ni que Android cierre la app si falta memoria. No funciona en pestañas privadas, aplicaciones web locales ni páginas guardadas.
+- Manifiesto: permiso `FOREGROUND_SERVICE_SPECIAL_USE` y servicio `specialUse` con su descripción.
