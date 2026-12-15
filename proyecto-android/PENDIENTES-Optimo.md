@@ -1,6 +1,6 @@
 # Pendientes de Optimo y Optimo Play
 
-Estado a **1.79.0**. Reescrito a partir del diario por versiones (conservado en `docs/historial-pendientes.md`) y contrastado con el código.
+Estado a **1.80.0**. Reescrito a partir del diario por versiones (conservado en `docs/historial-pendientes.md`) y contrastado con el código.
 El historial de lo hecho está en el README. Cuatro bloques: **1** por probar en el móvil, **2** pendiente, **3** decidido no hacer, **4** retirado por estar hecho.
 Mientras no haya SDK en el entorno de trabajo, el Kotlin se comprueba con `pruebas/estatica/verificar.py` y el JS con Playwright (`pruebas/`); nada de eso sustituye a compilar y probar en el móvil.
 
@@ -29,6 +29,13 @@ Tacha lo que ya hayas visto funcionar. Si algo falla, el apartado entre parénte
 - [ ] `shouldInterceptRequest` se llama para `*.optimo-local.invalid` sin DNS; `addWebMessageListener` acepta la regla; esos orígenes no activan Safe Browsing.
 - [ ] Memoria: con ~400 MB de proyectos, que el WebView no se reinicia (`onRenderProcessGone`) al abrir o guardar; si pasa, guardar solo el proyecto cambiado.
 - [ ] Aplicaciones instaladas: la lista «A probar» del README 1.63.0.
+
+**Script propio por sitio (1.80.0)**
+- [ ] Personalizar este sitio › «Script propio»: escribir `document.querySelector('.modal')?.remove();` en una web con modal, «Probar sin guardar» (avisa si hay error de sintaxis), guardar y recargar: se ejecuta en cada visita y en subdominios.
+- [ ] `// @run-at document-start` en la primera línea lo adelanta; sin ella espera a que la página se lea. Con «Ver sin protección» en el sitio, no se ejecuta.
+- [ ] `GM_setValue`/`GM_getValue` persisten entre visitas; los errores del script salen en la consola de las herramientas de desarrollo y no rompen la página.
+- [ ] Reglas añadidas (Protección) y el buscador universal listan el script; «Quitar» lo borra; exportar e importar la copia lo conserva (y el aviso de importar lo cuenta).
+- [ ] Un sitio con CSP estricta: el script sigue ejecutándose (no usa `eval`); solo «Probar» no puede comprobar la sintaxis.
 
 **Descargas `blob:` en webs normales (1.78.1)**
 - [ ] Colab → `files.download(...)` y GitHub → menú «Raw file content» › Download: sale la hoja «Descargar archivo» (sitio y nombre editable) y el archivo queda en Descargas, con aviso y apunte en la lista.
@@ -63,6 +70,10 @@ Tacha lo que ya hayas visto funcionar. Si algo falla, el apartado entre parénte
 - Estado de pantalla completa y de permisos pendientes (`vistaCompleta`, `callbackCompleta`, `pantallaCompleta`) a un objeto propio.
 - Almacenamiento de pausas y técnicas por sitio sigue en `Ajustes`; moverlo a `ProteccionSitio.kt`. `ControlLocales.kt` mezcla archivos del dispositivo y marcadores locales: separarlos si crece.
 - **API obsoleta:** `onBackPressed` y `startActivityForResult` (2 sitios). Con `targetSdk` 36 (Android 16) `onBackPressed` deja de llamarse y se rompería el «atrás» de la app; hoy, con 34, no. **Release sin R8** (`minifyEnabled false`): reduciría el APK. No hace falta `keep` por `@JavascriptInterface` (la app no usa `addJavascriptInterface`, a propósito: ninguna página puede llamar a la app; solo `addWebMessageListener` acotado a `*.optimo-local.invalid`) y no hay reflexión en el código; aun así, probar un release con R8 en el móvil antes de darlo por bueno.
+
+### Scripts por sitio
+- Hoy solo hay un «Script propio» por sitio, sin `@match`/`@include`/`@exclude`, sin `@require` y sin `GM_xmlhttpRequest` (a propósito: daría a un script red sin los controles de una web, incluida la red local). Si hace falta, un gestor con varios scripts y cabeceras sobre este mismo almacén; `GM_xmlhttpRequest` solo con límites (sin red local, origen declarado, confirmación).
+- Solo corre en la ventana principal (no en iframes) y no entra en las aplicaciones instaladas/locales.
 
 ### Lectura y voz
 - **Voz con la pantalla apagada** y controles en la notificación: necesita un servicio propio. `ServicioSegundoPlano` está atado al audio de la página (sondea metadatos, pausa sus medios, se cierra a los ~60 s). Hasta entonces Android puede cortar la voz al dormir la app.
