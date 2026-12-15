@@ -18,12 +18,14 @@ import org.json.JSONTokener
  * Es un toque de verdad. Algunas webs solo aceptan clics de un dedo (isTrusted) y descartan los que fabrica un script, así que la
  * app busca el elemento con evaluateJavascript (solo lectura: la página no ve la regla ni puede provocar el toque) y manda un
  * MotionEvent al WebView en esas coordenadas. Mientras la app está en primer plano y la pestaña activa tiene reglas, mira una vez
- * por segundo; sin reglas para el sitio no hace nada. Un toque que no hace desaparecer el elemento se repite hasta 3 veces.
+ * por segundo (4 con «Toque automático rápido», por defecto); sin reglas para el sitio no hace nada. Un toque que no hace desaparecer el elemento se repite hasta 3 veces.
  */
 class ToqueAuto(
     private val contexto: Context,
     private val pestana: () -> Pestana?,
-    private val avisar: (String) -> Unit
+    private val avisar: (String) -> Unit,
+    private val avisoActivo: () -> Boolean = { true },
+    private val rapido: () -> Boolean = { true }
 ) {
     private val mano = Handler(Looper.getMainLooper())
     private var activo = false
@@ -41,7 +43,7 @@ class ToqueAuto(
             } catch (e: Exception) {
                 consultando = false
             }
-            mano.postDelayed(this, PERIODO)
+            mano.postDelayed(this, if (rapido()) PERIODO_RAPIDO else PERIODO)
         }
     }
 
@@ -114,7 +116,7 @@ class ToqueAuto(
         val x = ((o.optDouble("x") - o.optDouble("oL")) * (w.width / vw)).toFloat()
         val y = ((o.optDouble("y") - o.optDouble("oT")) * (w.height / vh)).toFloat()
         if (x < 0f || y < 0f || x > w.width || y > w.height) return
-        if (intentos == 0) avisar("Toque automático")
+        if (intentos == 0 && avisoActivo()) avisar("Toque automático")
         intentos++
         ultimoToque = ahora
         tocar(w, x, y)
@@ -138,7 +140,8 @@ class ToqueAuto(
 
     private companion object {
         const val PERIODO = 1000L
-        const val ESPERA_TOQUE = 2500L
+        const val PERIODO_RAPIDO = 250L
+        const val ESPERA_TOQUE = 1500L
         const val DURACION_TOQUE = 60L
         const val MAX_INTENTOS = 3
     }
