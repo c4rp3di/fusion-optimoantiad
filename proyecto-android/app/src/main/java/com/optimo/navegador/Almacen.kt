@@ -199,6 +199,21 @@ class Ajustes(contexto: Context) {
             sp.edit().putBoolean("oscuro", v).apply()
         }
 
+    /** Modo claro para todas las webs (experimental, ver [modoPaginas]). */
+    private var paginasClaro: Boolean
+        get() = sp.getBoolean("paginas_claro", false)
+        set(v) {
+            sp.edit().putBoolean("paginas_claro", v).apply()
+        }
+
+    /** Cómo se muestran las páginas web en general: 0 normal, 1 oscurecer las que no tienen tema oscuro, 2 claro (aunque el sistema esté en oscuro). */
+    var modoPaginas: Int
+        get() = if (paginasClaro) 2 else if (oscurecerPaginas) 1 else 0
+        set(v) {
+            paginasClaro = v == 2
+            oscurecerPaginas = v == 1
+        }
+
     /** Tamaño del texto de las páginas (%), para todos los sitios salvo los que tengan el suyo. */
     var textoZoom: Int
         get() = sp.getInt("texto_zoom", 100).coerceIn(50, 200)
@@ -749,7 +764,7 @@ class Ajustes(contexto: Context) {
      * para multimedia/magnets (dependen del móvil) y «borrar al salir» (se decide en cada dispositivo).
      */
     private val tiposCopia: Map<String, String> = mapOf(
-        "anuncios" to "b", "cookies3" to "b", "dev_captura" to "b", "guardar_historial" to "b", "guardar_sesion" to "b",
+        "anuncios" to "b", "paginas_claro" to "b", "cookies3" to "b", "dev_captura" to "b", "guardar_historial" to "b", "guardar_sesion" to "b",
         "enlaces_otros" to "b", "enlaces_tipos" to "i", "rastro_otros" to "b", "rastro_cookies" to "b", "rastro_robots" to "b",
         "rastro_prof" to "i", "rastro_alcance" to "i", "rastro_sitemap" to "b", "rastro_medios" to "b", "rastro_miniaturas" to "b", "rastro_incluir" to "s", "rastro_excluir" to "s", "rastro_min_kb" to "i", "rastro_max_kb" to "i", "rastro_paginas" to "i", "rastro_min" to "i", "rastro_pausa" to "i", "https" to "b", "inicio_accesos" to "b", "inicio_buscador" to "b", "inicio_cuadrados" to "b", "inicio_enlace" to "b",
         "listas_wifi" to "b", "oscuro" to "b", "pip" to "b", "redirecciones" to "b", "segundo_plano" to "b",
