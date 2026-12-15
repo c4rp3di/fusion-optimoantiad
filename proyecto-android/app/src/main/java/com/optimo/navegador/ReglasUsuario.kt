@@ -481,6 +481,67 @@ object ReglasUsuario {
         return n
     }
 
+    /**
+     * Solo las reglas del sitio [sitio] (clave exacta) en el mismo formato que [exportarJson], para compartirlas. No lleva los dominios
+     * bloqueados (valen para todas las webs) ni las excepciones «para todos los sitios».
+     */
+    fun exportarSitioJson(sitio: String): JSONObject {
+        val h = clave(sitio)
+        val j = JSONObject()
+        val o = JSONArray()
+        for (r in ocultar) if (r.host == h) o.put(JSONObject().put("host", r.host).put("sel", r.sel))
+        j.put("ocultar", o)
+        val e = JSONArray()
+        for (r in estilos) if (r.host == h) e.put(JSONObject().put("host", r.host).put("nombre", r.nombre).put("css", r.css))
+        j.put("estilos", e)
+        val sj = JSONArray()
+        for (r in scripts) if (r.host == h) sj.put(JSONObject().put("host", r.host).put("js", r.js))
+        j.put("scripts", sj)
+        val uj = JSONArray()
+        for (r in urls) if (r.sitio == h) uj.put(JSONObject().put("sitio", r.sitio).put("patron", r.patron).put("activa", r.activa))
+        j.put("urls", uj)
+        val tj = JSONArray()
+        for (r in toques) if (r.host == h) tj.put(JSONObject().put("host", r.host).put("texto", r.texto).put("sel", r.selector).put("activa", r.activa))
+        j.put("toques", tj)
+        val pm = JSONArray()
+        for (r in permisos) if (r.sitio == h) pm.put(JSONObject().put("sitio", r.sitio).put("dominio", r.dominio))
+        j.put("permisos", pm)
+        return j
+    }
+
+    /**
+     * Deja de [j] (reglas de un archivo de sitio) solo lo que es de [sitio]: lo que declare otro sitio, los dominios bloqueados y
+     * las excepciones generales se descartan, así un archivo manipulado no puede poner reglas en otras webs. El CSS propio no se
+     * trae si el sitio ya tiene uno (no se pisa lo que escribiste tú).
+     */
+    fun filtrarSitio(sitio: String, j: JSONObject): JSONObject {
+        val h = clave(sitio)
+        val r = JSONObject()
+        fun filtrar(nombre: String, campo: String, extra: (JSONObject) -> Boolean = { true }) {
+            val a = j.optJSONArray(nombre)
+            val s = JSONArray()
+            if (a != null) {
+                for (i in 0 until minOf(a.length(), 300)) {
+                    val x = a.optJSONObject(i) ?: continue
+                    if (clave(x.optString(campo)) == h && extra(x)) s.put(x)
+                }
+            }
+            r.put(nombre, s)
+        }
+        filtrar("ocultar", "host")
+        filtrar("estilos", "host") { x -> x.optString("nombre") != NOMBRE_CSS_PROPIO || cssPropio(h).isEmpty() }
+        filtrar("scripts", "host")
+        filtrar("urls", "sitio")
+        filtrar("toques", "host")
+        filtrar("permisos", "sitio")
+        return r
+    }
+
+    /** Cuántas reglas trae [j] (ya filtrado con [filtrarSitio]). */
+    fun contarSitio(j: JSONObject): Int =
+        (j.optJSONArray("ocultar")?.length() ?: 0) + (j.optJSONArray("estilos")?.length() ?: 0) + (j.optJSONArray("scripts")?.length() ?: 0) +
+            (j.optJSONArray("urls")?.length() ?: 0) + (j.optJSONArray("toques")?.length() ?: 0) + (j.optJSONArray("permisos")?.length() ?: 0)
+
     private fun guardar() {
         try {
             val f = archivo ?: return
