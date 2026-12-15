@@ -274,8 +274,12 @@ class MainActivity : Activity() {
         procesarIntent(intent)
     }
 
+    /** «Toque automático»: toca solo, con un toque real, los elementos de las reglas del sitio cuando aparecen (ver ToqueAuto). */
+    private val toqueAuto by lazy { ToqueAuto(this, { actual }, { t -> toast(t) }) }
+
     override fun onResume() {
         super.onResume()
+        toqueAuto.iniciar()
         // De vuelta en primer plano: ya no hace falta el servicio de segundo plano.
         if (ServicioSegundoPlano.corriendo) ServicioSegundoPlano.detener(this)
         actual?.web?.onResume()
@@ -312,6 +316,7 @@ class MainActivity : Activity() {
 
     override fun onPause() {
         super.onPause()
+        toqueAuto.parar()
         manejadorSonando.removeCallbacks(sondeoSonido)
         marcarFondo(true)
         iniciarSegundoPlano()
@@ -3777,6 +3782,16 @@ class MainActivity : Activity() {
         val host = (try { Uri.parse(w.url ?: p.url).host } catch (e: Exception) { null } ?: "").lowercase()
         val sitio = ReglasUsuario.clave(host)
         if (sitio.isEmpty()) return "Solo se guardan reglas en páginas http/https"
+        if (modo == "bloquearUrl") {
+            // Desde la pestaña Red: a = trozo de URL que se bloquea en este sitio (no hace falta reinstalar nada: se mira en cada petición).
+            return if (ReglasUsuario.agregarUrl(sitio, a)) "Bloqueado en $sitio lo que contenga «" + a.trim().lowercase() + "». Recarga la página (Reglas de este sitio)"
+            else "No se guardó: ha de tener 3 caracteres o más y no estar ya guardada"
+        }
+        if (modo == "toque") {
+            // Desde Elementos: a = texto del elemento, b = selector (uno de los dos puede ir vacío).
+            return if (ReglasUsuario.agregarToque(sitio, a, b)) "Toque automático guardado para $sitio (Reglas de este sitio)"
+            else "No se guardó: escribe un texto o usa el selector, y no repitas una regla"
+        }
         if (modo == "jsPropio") {
             // Desde la consola de las herramientas de desarrollo: se añade al final del script propio del sitio (no lo sustituye).
             val codigo = a.trim()
