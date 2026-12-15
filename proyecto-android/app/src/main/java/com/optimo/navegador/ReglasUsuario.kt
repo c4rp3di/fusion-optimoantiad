@@ -14,6 +14,15 @@ class ReglaCss(val host: String, val nombre: String, val css: String)
 /** Script propio: en el sitio [host] (y subdominios) se ejecuta el JavaScript [js] al cargar cada página (solo en la ventana principal). */
 class ReglaJs(val host: String, val js: String)
 
+/** Bloqueo por URL: en las páginas de [sitio] (y subdominios) no se carga ninguna petición cuya URL contenga [patron] (en minúsculas). */
+class ReglaUrl(val sitio: String, val patron: String, val activa: Boolean = true)
+
+/**
+ * Toque automático: en el sitio [host] (y subdominios), cuando aparece un elemento visible con [texto] (si no está vacío) que además
+ * encaje con [selector] (si no está vacío), Optimo lo toca como un dedo de verdad (ver ToqueAuto).
+ */
+class ReglaToque(val host: String, val texto: String, val selector: String)
+
 /** Excepción de bloqueo: en las páginas de [sitio] («*» = todas) se deja pasar [dominio] (y sus subdominios). */
 class ReglaPermiso(val sitio: String, val dominio: String)
 
@@ -21,6 +30,8 @@ class ReglaPermiso(val sitio: String, val dominio: String)
  * Reglas que añade el usuario (al mantener pulsado un anuncio o desde «Personalizar este sitio»). Se guardan en un JSON pequeño.
  *  - Ocultar elemento: selector CSS por sitio.
  *  - Estilo: CSS por sitio (apariencia de un elemento elegido o CSS propio del sitio).
+ *  - Bloquear URL: trozo de URL por sitio (p. ej. el archivo de un aviso), con interruptor.
+ *  - Toque automático: elemento (por texto o selector) que Optimo toca solo cuando aparece, por sitio.
  *  - Bloquear dominio: vale para todas las webs y gana a las excepciones de las listas.
  *  - Permitir dominio: excepción por sitio (o para todos) que gana a todo lo demás en la red: ni se bloquea ni se sustituye.
  * Las lecturas (desde hilos de red) usan instantáneas inmutables; las escrituras van en el hilo principal.
@@ -37,6 +48,12 @@ object ReglasUsuario {
     private var scripts: List<ReglaJs> = emptyList()
 
     @Volatile
+    private var urls: List<ReglaUrl> = emptyList()
+
+    @Volatile
+    private var toques: List<ReglaToque> = emptyList()
+
+    @Volatile
     private var dominios: Set<String> = emptySet()
 
     @Volatile
@@ -49,7 +66,7 @@ object ReglasUsuario {
         cargar()
     }
 
-    val total: Int get() = ocultar.size + estilos.size + scripts.size + dominios.size + permisos.size
+    val total: Int get() = ocultar.size + estilos.size + scripts.size + urls.size + toques.size + dominios.size + permisos.size
 
     fun listaOcultar(): List<ReglaOcultar> = ocultar
 
@@ -58,7 +75,7 @@ object ReglasUsuario {
     fun listaCss(): List<ReglaCss> = estilos
 
     /** Reglas (ocultar + estilo) guardadas exactamente para el sitio [host] (ya normalizado con [clave]). */
-    fun totalDe(host: String): Int = ocultar.count { it.host == host } + estilos.count { it.host == host } + scripts.count { it.host == host } + permisos.count { it.sitio == host }
+    fun totalDe(host: String): Int = ocultar.count { it.host == host } + estilos.count { it.host == host } + scripts.count { it.host == host } + urls.count { it.sitio == host } + toques.count { it.host == host } + permisos.count { it.sitio == host }
 
     /** «Sitio» de las excepciones que valen para todas las páginas. */
     const val TODOS = "*"
@@ -134,6 +151,75 @@ object ReglasUsuario {
     fun cssPara(host: String): List<String> {
         val h = host.lowercase()
         return estilos.filter { h == it.host || h.endsWith("." + it.host) }.map { it.css }
+    }
+
+    /** Máximo de reglas de URL y de toque, y largo máximo de un patrón o de un texto. */
+    const val MAX_REGLAS = 200
+    const val MAX_PATRON = 200
+
+    fun listaUrls(): List<ReglaUrl> = urls
+
+    /** Añade «bloquear lo que contenga [patron]» en [sitio]. False si es inválida, demasiado corta (menos de 3 caracteres), repetida o hay demasiadas. */
+    fun agregarUrl(sitio: String, patron: String): Boolean {
+        val s = clave(sitio)
+        val p = patron.trim().lowercase()
+        if (s.isEmpty() || p.length < 3 || p.length > MAX_PATRON || urls.size >= MAX_REGLAS) return false
+        if (urls.any { it.sitio == s && it.patron == p }) return false
+        urls = urls + ReglaUrl(s, p, true)
+        guardar()
+        return true
+    }
+
+    fun activarUrl(r: ReglaUrl, activa: Boolean) {
+        urls = urls.map { if (it === r) ReglaUrl(r.sitio, r.patron, activa) else it }
+        guardar()
+    }
+
+    fun quitarUrl(r: ReglaUrl) {
+        urls = urls.filter { it !== r }
+        guardar()
+    }
+
+    /** ¿Se bloquea [url] estando en la página [paginaHost]? Se llama por cada petición, desde hilos de red. */
+    fun urlBloqueada(paginaHost: String, url: String): Boolean {
+        val us = urls
+        if (us.isEmpty()) return false
+        val pg = paginaHost.lowercase()
+        var bajo: String? = null
+        for (r in us) {
+            if (!r.activa) continue
+            if (pg != r.sitio && !pg.endsWith("." + r.sitio)) continue
+            if (bajo == null) bajo = url.lowercase()
+            if (bajo.contains(r.patron)) return true
+        }
+        return false
+    }
+
+    fun listaToques(): List<ReglaToque> = toques
+
+    fun hayToques(): Boolean = toques.isNotEmpty()
+
+    /** Reglas de toque que aplican a la página en [host] (las suyas y las de sus dominios padre). */
+    fun toquesPara(host: String): List<ReglaToque> {
+        val h = host.lowercase()
+        return toques.filter { h == it.host || h.endsWith("." + it.host) }
+    }
+
+    /** Añade un toque automático en [host]: al menos uno de [texto] y [selector] ha de tener contenido. */
+    fun agregarToque(host: String, texto: String, selector: String): Boolean {
+        val h = clave(host)
+        val t = texto.trim().replace(Regex("\\s+"), " ")
+        val s = selector.trim()
+        if (h.isEmpty() || (t.isEmpty() && s.isEmpty()) || t.length > MAX_PATRON || s.length > MAX_PATRON || toques.size >= MAX_REGLAS) return false
+        if (toques.any { it.host == h && it.texto == t && it.selector == s }) return false
+        toques = toques + ReglaToque(h, t, s)
+        guardar()
+        return true
+    }
+
+    fun quitarToque(r: ReglaToque) {
+        toques = toques.filter { it !== r }
+        guardar()
     }
 
     /** Máximo de caracteres de un script propio. */
@@ -214,7 +300,7 @@ object ReglasUsuario {
         return ocultar.filter { h == it.host || h.endsWith("." + it.host) }.map { it.sel }
     }
 
-    fun hostsConReglas(): List<String> = (ocultar.map { it.host } + estilos.map { it.host } + scripts.map { it.host }).distinct()
+    fun hostsConReglas(): List<String> = (ocultar.map { it.host } + estilos.map { it.host } + scripts.map { it.host } + urls.map { it.sitio } + toques.map { it.host }).distinct()
 
     /** True si [host] o alguno de sus dominios padre está en los dominios bloqueados por el usuario. */
     fun bloqueaDominio(host: String): Boolean {
@@ -256,6 +342,20 @@ object ReglasUsuario {
                     sj.add(ReglaJs(x.getString("host"), x.getString("js")))
                 }
             }
+            val uj = ArrayList<ReglaUrl>()
+            j.optJSONArray("urls")?.let {
+                for (i in 0 until it.length()) {
+                    val x = it.getJSONObject(i)
+                    uj.add(ReglaUrl(x.getString("sitio"), x.getString("patron"), x.optBoolean("activa", true)))
+                }
+            }
+            val tj = ArrayList<ReglaToque>()
+            j.optJSONArray("toques")?.let {
+                for (i in 0 until it.length()) {
+                    val x = it.getJSONObject(i)
+                    tj.add(ReglaToque(x.getString("host"), x.optString("texto"), x.optString("sel")))
+                }
+            }
             val d = HashSet<String>()
             j.optJSONArray("dominios")?.let { for (i in 0 until it.length()) d.add(it.getString(i)) }
             val pm = ArrayList<ReglaPermiso>()
@@ -268,6 +368,8 @@ object ReglasUsuario {
             ocultar = o
             estilos = e
             scripts = sj
+            urls = uj
+            toques = tj
             dominios = d
             permisos = pm
         } catch (e: Exception) {
@@ -287,6 +389,12 @@ object ReglasUsuario {
         val sj = JSONArray()
         for (r in scripts) sj.put(JSONObject().put("host", r.host).put("js", r.js))
         j.put("scripts", sj)
+        val uj = JSONArray()
+        for (r in urls) uj.put(JSONObject().put("sitio", r.sitio).put("patron", r.patron).put("activa", r.activa))
+        j.put("urls", uj)
+        val tj = JSONArray()
+        for (r in toques) tj.put(JSONObject().put("host", r.host).put("texto", r.texto).put("sel", r.selector))
+        j.put("toques", tj)
         val d = JSONArray()
         for (x in dominios.sorted()) d.put(x)
         j.put("dominios", d)
@@ -322,6 +430,24 @@ object ReglasUsuario {
                 val js = x.optString("js")
                 // Como el CSS propio: un script por sitio; si ya hay uno, el de la copia no lo pisa.
                 if (h.isNotEmpty() && js.isNotBlank() && jsPropio(h).isEmpty() && fijarJsPropio(h, js)) n++
+            }
+        }
+        val uj = j.optJSONArray("urls")
+        if (uj != null) {
+            for (i in 0 until minOf(uj.length(), 300)) {
+                val x = uj.optJSONObject(i) ?: continue
+                val antes = urls.size
+                if (agregarUrl(x.optString("sitio"), x.optString("patron"))) {
+                    n++
+                    if (!x.optBoolean("activa", true)) urls.getOrNull(antes)?.let { activarUrl(it, false) }
+                }
+            }
+        }
+        val tj = j.optJSONArray("toques")
+        if (tj != null) {
+            for (i in 0 until minOf(tj.length(), 300)) {
+                val x = tj.optJSONObject(i) ?: continue
+                if (agregarToque(x.optString("host"), x.optString("texto"), x.optString("sel"))) n++
             }
         }
         val d = j.optJSONArray("dominios")
