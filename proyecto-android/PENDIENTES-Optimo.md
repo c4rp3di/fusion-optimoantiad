@@ -35,6 +35,7 @@ Tacha lo que ya hayas visto funcionar. Si algo falla, el apartado entre parénte
 - [ ] `// @run-at document-start` en la primera línea lo adelanta; sin ella espera a que la página se lea. Con «Ver sin protección» en el sitio, no se ejecuta.
 - [ ] `GM_setValue`/`GM_getValue` persisten entre visitas; los errores del script salen en la consola de las herramientas de desarrollo y no rompen la página.
 - [ ] Reglas añadidas (Protección) y el buscador universal listan el script; «Quitar» lo borra; exportar e importar la copia lo conserva (y el aviso de importar lo cuenta).
+- [ ] Consola de desarrollo: escribir código, 💾 (pide confirmación) y comprobar que se añade al final del script propio del sitio; con el campo vacío guarda lo último ejecutado; repetirlo no lo duplica.
 - [ ] Un sitio con CSP estricta: el script sigue ejecutándose (no usa `eval`); solo «Probar» no puede comprobar la sintaxis.
 
 **Descargas `blob:` en webs normales (1.78.1)**
