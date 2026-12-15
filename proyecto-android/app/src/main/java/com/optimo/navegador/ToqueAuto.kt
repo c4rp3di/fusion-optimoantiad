@@ -17,15 +17,15 @@ import org.json.JSONTokener
  *
  * Es un toque de verdad. Algunas webs solo aceptan clics de un dedo (isTrusted) y descartan los que fabrica un script, así que la
  * app busca el elemento con evaluateJavascript (solo lectura: la página no ve la regla ni puede provocar el toque) y manda un
- * MotionEvent al WebView en esas coordenadas. Mientras la app está en primer plano y la pestaña activa tiene reglas, mira una vez
- * por segundo (4 con «Toque automático rápido», por defecto); sin reglas para el sitio no hace nada. Un toque que no hace desaparecer el elemento se repite hasta 3 veces.
+ * MotionEvent al WebView en esas coordenadas. Mientras la app está en primer plano y la pestaña activa tiene reglas, mira cada
+ * 250 ms (ajustable en Aspecto › Interfaz de Optimo); sin reglas para el sitio no hace nada. Un toque que no hace desaparecer el elemento se repite hasta 3 veces.
  */
 class ToqueAuto(
     private val contexto: Context,
     private val pestana: () -> Pestana?,
     private val avisar: (String) -> Unit,
     private val avisoActivo: () -> Boolean = { true },
-    private val rapido: () -> Boolean = { true },
+    private val periodoMs: () -> Int = { PERIODO.toInt() },
     private val pausado: (String) -> Boolean = { false }
 ) {
     private val mano = Handler(Looper.getMainLooper())
@@ -44,14 +44,14 @@ class ToqueAuto(
             } catch (e: Exception) {
                 consultando = false
             }
-            mano.postDelayed(this, if (rapido()) PERIODO_RAPIDO else PERIODO)
+            mano.postDelayed(this, periodoMs().toLong())
         }
     }
 
     fun iniciar() {
         if (activo) return
         activo = true
-        mano.postDelayed(tic, PERIODO)
+        mano.postDelayed(tic, periodoMs().toLong())
     }
 
     fun parar() {
@@ -142,7 +142,6 @@ class ToqueAuto(
 
     private companion object {
         const val PERIODO = 1000L
-        const val PERIODO_RAPIDO = 250L
         const val ESPERA_TOQUE = 1500L
         const val DURACION_TOQUE = 60L
         const val MAX_INTENTOS = 3
