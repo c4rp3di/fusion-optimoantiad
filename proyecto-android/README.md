@@ -1299,3 +1299,9 @@ Para quitar avisos (el de «continuar con pausas de sincronización» de Songste
 - **Dónde se ven:** «Reglas añadidas» (secciones «URL bloqueadas» y «Toques automáticos»), buscador universal, insignias de «Personalizar este sitio». Entran en la copia de seguridad (`reglas.urls`, `reglas.toques`); al importar, el aviso cuenta los toques.
 - **Pruebas:** `pruebas/scripts/probar_toque_auto.py` (Chromium): búsqueda por texto/selector/aria-label/value, el más interior, ocultos, tapados por una capa, fuera de pantalla, selectores inválidos, y que un toque real (`touchscreen.tap`) en el punto devuelto cierra un aviso que ignora los clics simulados; más el patrón sugerido de «Bloquear URL» (réplica en Python). El Kotlin (`ToqueAuto.kt`, conversión de coordenadas, `MotionEvent`) no se ha podido compilar ni probar en el móvil.
 - **Por probar en el móvil:** ver «Bloquear URL y toque automático (1.80.1)» en `PENDIENTES-Optimo.md`.
+
+## 1.80.2 — Toque automático más rápido y con aviso opcional
+
+- **Más rápido:** con «Toque automático rápido» (Menú › General, activado por defecto) la app mira 4 veces por segundo (250 ms) en lugar de 1, y un toque fallido se repite a los 1,5 s en lugar de a los 2,5 s. Sigue sin hacer nada si el sitio no tiene reglas de toque o la app no está en primer plano.
+- **Aviso opcional:** «Toque automático: mostrar aviso» (Menú › General) apaga el mensaje que sale cada vez que se toca.
+- **Bloquear URL, diagnóstico:** en el detalle de una petición de la pestaña Red que no salió bloqueada, si una regla «Bloquear URL» encaja con su dirección, lo dice y explica las dos causas posibles (regla posterior a la carga, o la web la sirve desde caché/service worker).
