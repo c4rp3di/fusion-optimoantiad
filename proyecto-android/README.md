@@ -1310,3 +1310,8 @@ Para quitar avisos (el de «continuar con pausas de sincronización» de Songste
 
 - Con el bloqueo pausado en el sitio («Ver sin protección» o pausa temporal) el toque automático no toca nada, igual que las reglas de URL bloqueada.
 - Cada regla de toque tiene su interruptor en «Reglas de este sitio» para pausarla sin quitarla (como las de URL). El estado se guarda en la copia de seguridad (`activa`; las copias antiguas cuentan como activas).
+
+## 1.80.4 — Ajustes del toque automático en Aspecto
+
+- «Mostrar aviso al tocar» y el intervalo de búsqueda salen de Menú › General y pasan a **Aspecto › Interfaz de Optimo › Toque automático**.
+- El intervalo es ahora un deslizador de 100 a 2000 ms (de 50 en 50, por defecto 250 ms) en vez del interruptor «rápido»; sirve para encontrar el valor óptimo entre rapidez y batería.
