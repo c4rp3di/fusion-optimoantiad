@@ -81,6 +81,8 @@ import java.io.File
 class MainActivity : Activity() {
 
     companion object {
+        /** Máximo de pestañas que «Mantener activa» deja vivas a la vez (cada una gasta batería, datos y memoria). */
+        private const val MAX_ACTIVAS = 3
         private const val REQ_ARCHIVO = 101
         private const val REQ_PERMISOS_WEB = 102
         private const val REQ_UBICACION = 103
@@ -260,6 +262,7 @@ class MainActivity : Activity() {
         restaurarSesion(ajustes.arranque == 1 && savedInstanceState == null && !traeEnlace(intent))
         procesarIntent(intent)
         ServicioSegundoPlano.manejador = { orden -> controlarMedios(orden) }
+        ServicioPestanasActivas.alParar = { pararPestanasActivas() }
         registrarEscuchaAudio()
         if (ajustes.segundoPlano && !ajustes.notifPedido) {
             ajustes.notifPedido = true
@@ -282,6 +285,7 @@ class MainActivity : Activity() {
         toqueAuto.iniciar()
         // De vuelta en primer plano: ya no hace falta el servicio de segundo plano.
         if (ServicioSegundoPlano.corriendo) ServicioSegundoPlano.detener(this)
+        if (ServicioPestanasActivas.corriendo) ServicioPestanasActivas.detener(this)
         actual?.web?.onResume()
         manejadorSonando.removeCallbacks(sondeoSonido)
         manejadorSonando.postDelayed(sondeoSonido, 4000L)
@@ -320,6 +324,7 @@ class MainActivity : Activity() {
         manejadorSonando.removeCallbacks(sondeoSonido)
         marcarFondo(true)
         iniciarSegundoPlano()
+        iniciarPestanasActivas()
         guardarSesion()
         marcadores.guardarAhora()
         historial.guardarAhora()
@@ -361,7 +366,7 @@ class MainActivity : Activity() {
                 if (!enPantalla) {
                     for (q in listOfNotNull(actual, sonando)) {
                         val x = q.web
-                        if (x is WebViewFondo) x.ocultarAhora()
+                        if (x is WebViewFondo && !x.mantener) x.ocultarAhora()
                     }
                 }
                 return
@@ -481,6 +486,12 @@ class MainActivity : Activity() {
     /** La pestaña [a] deja de ser la activa: se pausa como siempre, salvo que esté sonando y se quiera seguir oyéndola. */
     private fun retirarAnterior(a: Pestana) {
         val wa = a.web ?: return
+        // Sitio con «Mantener activa»: la pestaña sigue en su sitio, tapada por la nueva, y no se pausa.
+        calcularFondo()
+        if (activasFondo.contains(a)) {
+            aplicarMantenerActiva()
+            return
+        }
         if (ajustes.audioPestanas == 2) {
             quitarVista(wa)
             return
@@ -498,6 +509,77 @@ class MainActivity : Activity() {
                 preguntarSeguirSonando(a)
             }
         }
+    }
+
+    // ---------------------------------------------------------------- «Mantener activa» (por sitio)
+
+    /** Pestañas que ahora mismo se mantienen vivas (máx. [MAX_ACTIVAS]): su sitio tiene «Mantener activa» y están cargadas. */
+    private val activasFondo = LinkedHashSet<Pestana>()
+
+    private fun marcadaFondo(p: Pestana): Boolean =
+        !p.privada && !p.inicio && !p.appWeb && !p.sinConexion && p.url.startsWith("http") &&
+            ajustes.mantenerActivoEn(Omnibox.hostDe(p.url))
+
+    /** Recalcula [activasFondo]: la actual primero, luego las que ya lo estaban y luego el resto, hasta el tope. */
+    private fun calcularFondo() {
+        val cand = pestanas.filter { it.web != null && marcadaFondo(it) }
+        val act = actual
+        val orden = ArrayList<Pestana>()
+        if (act != null && cand.contains(act)) orden.add(act)
+        for (q in cand) if (q !== act && activasFondo.contains(q)) orden.add(q)
+        for (q in cand) if (q !== act && !activasFondo.contains(q)) orden.add(q)
+        activasFondo.clear()
+        activasFondo.addAll(orden.take(MAX_ACTIVAS))
+    }
+
+    /** Marca los WebView de las pestañas activas para que ignoren «ventana oculta» y su renderer no pierda prioridad. */
+    private fun aplicarMantenerActiva() {
+        for (q in pestanas) {
+            val w = q.web ?: continue
+            val m = activasFondo.contains(q)
+            if (w is WebViewFondo) w.mantener = m
+            try {
+                w.setRendererPriorityPolicy(WebView.RENDERER_PRIORITY_IMPORTANT, !(ajustes.segundoPlano || m))
+            } catch (e: Exception) {
+            }
+        }
+    }
+
+    /** Al salir de la app o bloquear la pantalla: si hay pestañas activas, arranca el servicio que mantiene vivo el proceso. */
+    private fun iniciarPestanasActivas() {
+        if (isChangingConfigurations) return
+        calcularFondo()
+        aplicarMantenerActiva()
+        if (activasFondo.isEmpty()) return
+        ServicioPestanasActivas.iniciar(this, activasFondo.map { Omnibox.hostDe(it.url) }.distinct(), activasFondo.size)
+    }
+
+    private fun alternarMantenerActiva() {
+        val p = actual ?: return
+        if (!marcadaFondo(p) && (p.privada || p.inicio || p.appWeb || p.sinConexion || !p.url.startsWith("http"))) {
+            toast("Esta página no admite mantenerla activa")
+            return
+        }
+        val host = ReglasUsuario.clave(Omnibox.hostDe(p.url))
+        if (host.isEmpty()) return
+        val ahora = !ajustes.mantenerActivoEn(host)
+        ajustes.fijarMantenerActivoEn(host, ahora)
+        calcularFondo()
+        aplicarMantenerActiva()
+        actualizarUi()
+        toast(
+            if (!ahora) "«Mantener activa» quitado en " + host
+            else if (activasFondo.contains(p)) "Activa con la pantalla bloqueada: " + host
+            else "Ya hay " + MAX_ACTIVAS + " pestañas activas: esta quedará sin mantener hasta que cierres otra"
+        )
+    }
+
+    /** Botón «Parar» de la notificación: quita la opción en los sitios de las pestañas activas. */
+    private fun pararPestanasActivas() {
+        for (q in ArrayList(activasFondo)) ajustes.fijarMantenerActivoEn(Omnibox.hostDe(q.url), false)
+        calcularFondo()
+        aplicarMantenerActiva()
+        actualizarUi()
     }
 
     private fun adoptarSonando(a: Pestana) {
@@ -602,6 +684,7 @@ class MainActivity : Activity() {
         }
         controlLectura.cerrar()
         ServicioSegundoPlano.manejador = null
+        ServicioPestanasActivas.alParar = null
         quitarEscuchaAudio()
         manejadorSonando.removeCallbacks(tareaSonando)
         for (p in pestanas) {
@@ -1040,6 +1123,14 @@ class MainActivity : Activity() {
             candado.text = "🔍"
             candado.setTextColor(paleta.tenue)
         }
+        // «Mantener activa»: fondo rojo detrás del icono del candado mientras esta pestaña se mantiene viva.
+        calcularFondo()
+        if (activasFondo.contains(p)) {
+            candado.background = fondoRedondeado(Color.parseColor("#D32F2F"), 16.dp())
+            candado.setTextColor(Color.WHITE)
+        } else {
+            candado.background = null
+        }
         val w = p.web
         btnAtras.alpha = if (w != null && w.canGoBack()) 1f else 0.35f
         btnAdelante.alpha = if (w != null && w.canGoForward()) 1f else 0.35f
@@ -1359,6 +1450,11 @@ class MainActivity : Activity() {
         items.add(Pair(if (p.silenciada) "🔊 Activar el sonido de esta pestaña" else "🔇 Silenciar esta pestaña") {
             alternarSilencio(p)
         })
+        if (!p.privada && !p.inicio && !p.sinConexion && !p.appWeb && p.url.startsWith("http")) {
+            items.add(Pair(if (marcadaFondo(p)) "🔴 Dejar de mantener activa esta pestaña" else "🔴 Mantener activa con la pantalla bloqueada") {
+                alternarMantenerActiva()
+            })
+        }
         if (!p.sinConexion && !p.appWeb && !p.inicio && p.url.startsWith("https://")) {
             items.add(Pair("🔒 Certificado de la conexión…") { mostrarCertificado(p) })
         }
@@ -1376,7 +1472,11 @@ class MainActivity : Activity() {
             items.add(Pair("Copiar dirección") { copiar(p.url) })
             items.add(Pair("Compartir página") { compartir(p.url) })
         }
-        opciones(estado + (if (!p.inicio && p.url.isNotEmpty()) "\n" + Omnibox.hostDe(p.url) else ""), items)
+        opciones(
+            estado + (if (marcadaFondo(p)) "\nMantenida activa en segundo plano" else "") +
+                (if (!p.inicio && p.url.isNotEmpty()) "\n" + Omnibox.hostDe(p.url) else ""),
+            items
+        )
     }
 
     private fun nombreDn(d: android.net.http.SslCertificate.DName?): String {
@@ -1821,6 +1921,9 @@ class MainActivity : Activity() {
             sonando = null
             manejadorSonando.removeCallbacks(tareaSonando)
             p.web?.let { restaurarVista(it) }
+        } else if (p.web?.parent != null) {
+            // Pestaña mantenida activa: seguía debajo de las demás; se trae al frente sin recrearla.
+            p.web?.let { restaurarVista(it) }
         }
         val w = webDe(p)
         if (w.parent == null) {
@@ -1831,6 +1934,8 @@ class MainActivity : Activity() {
         }
         if (p.suspendida) restaurarSuspendida(p, w)
         w.onResume()
+        calcularFondo()
+        aplicarMantenerActiva()
         // Una pestaña abierta antes de cambiar el modo «Claro» (global o del sitio) ofrece recrearse al volver a ella.
         if (p.cargada && p.url.startsWith("http")) revisarTemaClaro(p, Omnibox.hostDe(p.url).lowercase())
         if (!p.cargada) {
@@ -1863,7 +1968,7 @@ class MainActivity : Activity() {
     private fun elegibleSuspension(p: Pestana): Boolean =
         p !== actual && p !== sonando && !controlLectura.leyendoVozDe(p) && !p.privada && !p.inicio && !p.sinConexion && !p.appWeb && !p.lectura && !p.suena &&
             !p.eligiendo && !p.oculta && p.web != null && p.progreso >= 100 && p.url.startsWith("http") &&
-            !ajustes.noSuspenderEn(Omnibox.hostDe(p.url))
+            !ajustes.noSuspenderEn(Omnibox.hostDe(p.url)) && !ajustes.mantenerActivoEn(Omnibox.hostDe(p.url))
 
     /**
      * Se llama solo con eventos (cambio de pestaña, app oculta, poca memoria del sistema), nunca con un temporizador.
@@ -2247,6 +2352,7 @@ class MainActivity : Activity() {
 
         override fun imagenesBloqueadas(p: Pestana): Boolean = p.web?.settings?.blockNetworkImage == true
         override fun escritorio(p: Pestana): Boolean = escritorioEfectivo(p)
+        override fun mantenerActiva(p: Pestana): Boolean = marcadaFondo(p)
         override fun buscador(): String = Omnibox.motor(ajustes.motor).nombre
         override fun arranque(): String = nombreArranque()
         override fun htmlLocales(): String = nombreModoHtmlLocal()
@@ -2549,6 +2655,7 @@ class MainActivity : Activity() {
             AccionMenu.BUSCAR_PAGINA -> mostrarBusqueda()
             AccionMenu.LEER -> if (p != null) controlLectura.abrir(p)
             AccionMenu.ESCRITORIO -> alternarEscritorio()
+            AccionMenu.MANTENER_ACTIVA -> alternarMantenerActiva()
             AccionMenu.PANTALLA -> entrarPaginaCompleta()
             AccionMenu.GUARDAR_SIN_CONEXION -> if (p != null) guardarSinConexion(p)
             AccionMenu.EXPORTAR_PAGINA -> if (p != null) ExportarPagina.mostrar(this, paleta, ajustes, p)
