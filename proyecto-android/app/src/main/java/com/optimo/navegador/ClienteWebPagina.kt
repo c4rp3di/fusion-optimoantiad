@@ -168,6 +168,17 @@ class ClienteWebPagina(private val p: Pestana, private val ajustes: Ajustes, pri
                 }
             }
         }
+        // Reglas «Bloquear URL» del usuario: valen aunque el bloqueo de anuncios esté desactivado (no con «Ver sin protección»).
+        if (request != null && !request.isForMainFrame && ReglasUsuario.listaUrls().isNotEmpty() && !g.bloqueoPausadoEn(p.url)) {
+            val paginaHost = g.hostDePagina(p.url)
+            if (ReglasUsuario.urlBloqueada(paginaHost, request.url.toString())) {
+                p.bloqueados.incrementAndGet()
+                p.dev.bloqueo(request.url.toString(), request.method ?: "GET")
+                if (!p.privada) EstadisticasBloqueo.registrar(EstadisticasBloqueo.ANUNCIO, ReglasUsuario.clave(paginaHost), request.url.host)
+                g.solicitarRefrescoEscudo(p)
+                return g.anuncios().respuestaUrlBloqueada(request)
+            }
+        }
         if (request != null && ajustes.bloquearAnuncios && !request.isForMainFrame && !g.bloqueoPausadoEn(p.url)) {
             var categoria = EstadisticasBloqueo.ANUNCIO
             val paginaHost = g.hostDePagina(p.url)
