@@ -3673,6 +3673,22 @@ class MainActivity : Activity() {
         }
     }
 
+    /** «Script propio» del sitio: se guarda por host y se ejecuta en cada visita (ver MotorAnuncios.guionJs). */
+    private fun editarJsSitio(p: Pestana, sitio: String) {
+        capas.editarScript(p.privada, "Script de $sitio", ReglasUsuario.jsPropio(sitio), { js ->
+            val w = p.web
+            if (w == null) toast("No hay página abierta para probarlo")
+            else anuncios.probarJs(w, js) { err -> toast(if (err == null) "Ejecutado en la página" else "Error de sintaxis: $err") }
+        }) { js ->
+            if (!ReglasUsuario.fijarJsPropio(sitio, js)) {
+                toast("El script es demasiado largo (máximo " + ReglasUsuario.MAX_JS + " caracteres)")
+                return@editarScript
+            }
+            reinstalarAnuncios()
+            toast(if (js.isBlank()) "Script borrado. Recarga la página" else "Guardado. Se ejecutará en tus visitas; recarga la página para verlo")
+        }
+    }
+
     private val anfitrionCapas = object : AnfitrionCapas, ConAviso by comun, ConAnuncios by comun {
         override fun scriptMuros(): String = anuncios.scriptMuros()
         override fun aplicarCss(web: WebView, css: String) = anuncios.aplicarCssAhora(web, css)
@@ -3726,6 +3742,7 @@ class MainActivity : Activity() {
         override fun quitarCapa(p: Pestana) = quitarMuros(p)
         override fun reglasDe(sitio: String) = mostrarReglasUsuario(sitio)
         override fun editarCss(p: Pestana, sitio: String) = editarCssSitio(p, sitio)
+        override fun editarJs(p: Pestana, sitio: String) = editarJsSitio(p, sitio)
         override fun datosDelSitio(sitio: String) = abrirPrivacidad(CentroPrivacidad.SITIO, sitio)
     }
 
