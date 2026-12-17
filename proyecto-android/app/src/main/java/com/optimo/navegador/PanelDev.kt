@@ -16,7 +16,9 @@ import android.text.style.ForegroundColorSpan
 import android.text.style.RelativeSizeSpan
 import android.text.style.StyleSpan
 import android.view.Gravity
+import android.view.MotionEvent
 import android.view.View
+import android.view.ViewConfiguration
 import android.view.ViewGroup
 import android.webkit.CookieManager
 import android.webkit.WebView
@@ -57,7 +59,7 @@ class PanelDev(
     private val avisar: (String) -> Unit,
     private val copiar: (String) -> Unit,
     private val alCambiarCaptura: () -> Unit,
-    /** Guarda una regla permanente del sitio abierto: modo «ocultar» (a = selector), «estilo» (a = nombre, b = CSS), «cssPropio» (a = CSS) o «jsPropio» (a = código, se añade al script propio del sitio). Devuelve el mensaje para el usuario. */
+    /** Guarda una regla permanente del sitio abierto: modo «ocultar» (a = selector; devuelve vacío si ya avisó con «Deshacer»), «estilo» (a = nombre, b = CSS) o «jsPropio» (a = código, se añade al script propio del sitio). Devuelve el mensaje para el usuario. */
     private val reglaSitio: (String, String, String) -> String,
     /** Abre el modo lectura en la pestaña activa (lo ofrece la Auditoría cuando la página pesa mucho). */
     private val abrirLectura: () -> Unit = {},
@@ -65,7 +67,9 @@ class PanelDev(
     private val pausarBloqueoAqui: () -> Unit = {},
     private val bloqueoActivoAqui: () -> Boolean = { true },
     /** Permite un dominio bloqueado: en el sitio abierto o en todos (segundo parámetro). Devuelve el mensaje para el usuario. */
-    private val permitirDominio: (String, Boolean) -> String = { _, _ -> "" }
+    private val permitirDominio: (String, Boolean) -> String = { _, _ -> "" },
+    /** Abre el editor del «CSS propio» del sitio abierto (el mismo de «Personalizar este sitio»: probar, guardar y borrar). */
+    private val editarCssDelSitio: () -> Unit = {}
 ) {
     private val h = Handler(Looper.getMainLooper())
     private val raiz = LinearLayout(act)
@@ -79,6 +83,13 @@ class PanelDev(
     private var abierto = false
     private var tab = 0
     private var grande = false
+    /** Alto del panel, como fracción del espacio que comparte con la página (se ajusta arrastrando el tirador). */
+    private var fraccion = 0.5f
+    /** Solo se ve la barra de pestañas; la captura de consola y red sigue en segundo plano. */
+    private var minimizado = false
+    private val separador = View(act)
+    private val tirador = FrameLayout(act)
+    private lateinit var btnMinimizar: TextView
     private val pila = ArrayList<View>()
     private val rojo = Color.parseColor("#E53935")
 
@@ -251,6 +262,14 @@ class PanelDev(
         raiz.setBackgroundColor(paleta.barra)
         raiz.visibility = View.GONE
 
+        // Tirador: arrastrar cambia la altura del panel; un toque alterna normal/grande (o lo despliega si está minimizado).
+        val pastilla = View(act)
+        pastilla.background = fondoRedondeado(paleta.tenue, dp(2))
+        tirador.addView(pastilla, FrameLayout.LayoutParams(dp(44), dp(4), Gravity.CENTER))
+        tirador.contentDescription = "Arrastra para cambiar la altura de las herramientas; toca para ampliar o desplegar"
+        configurarTirador()
+        raiz.addView(tirador, lp(MATCH, dp(18)))
+
         val cab = LinearLayout(act)
         cab.orientation = LinearLayout.HORIZONTAL
         cab.gravity = Gravity.CENTER_VERTICAL
@@ -260,15 +279,90 @@ class PanelDev(
         hs.isHorizontalScrollBarEnabled = false
         hs.addView(barraTabs, FrameLayout.LayoutParams(WRAP, dp(38)))
         cab.addView(hs, lp(0, dp(38), 1f))
+        btnMinimizar = boton("▾", 16f) { alternarMinimizado() }
+        cab.addView(btnMinimizar, lp(dp(40), dp(38)))
         cab.addView(boton("⬍", 16f) { alternarAlto() }, lp(dp(40), dp(38)))
         cab.addView(boton("✕", 16f) { ocultar() }, lp(dp(40), dp(38)))
         raiz.addView(cab, lp(MATCH, dp(38)))
 
-        val sep = View(act)
-        sep.setBackgroundColor(paleta.campo)
-        raiz.addView(sep, lp(MATCH, 1))
+        separador.setBackgroundColor(paleta.campo)
+        raiz.addView(separador, lp(MATCH, 1))
         cuerpo.setBackgroundColor(paleta.fondo)
         raiz.addView(cuerpo, lp(MATCH, 0, 1f))
+    }
+
+    // ---------------------------------------------------------------- altura del panel (arrastrable) y modo minimizado
+
+    private val ALTO_MIN get() = dp(120)
+    private val UMBRAL_MINIMIZAR get() = dp(80)
+    /** Lo que siempre se deja visible de la página al estirar el panel. */
+    private val PAGINA_MIN get() = dp(96)
+
+    private fun configurarTirador() {
+        val holgura = ViewConfiguration.get(act).scaledTouchSlop
+        tirador.setOnTouchListener(object : View.OnTouchListener {
+            var y0 = 0f
+            var alto0 = 0
+            var total = 0
+            var movido = false
+            override fun onTouch(v: View, e: MotionEvent): Boolean {
+                when (e.actionMasked) {
+                    MotionEvent.ACTION_DOWN -> {
+                        y0 = e.rawY
+                        alto0 = raiz.height
+                        total = raiz.height + contenedorWeb.height
+                        movido = false
+                        v.parent?.requestDisallowInterceptTouchEvent(true)
+                        return true
+                    }
+                    MotionEvent.ACTION_MOVE -> {
+                        val dy = y0 - e.rawY
+                        if (!movido && Math.abs(dy) > holgura) movido = true
+                        if (movido) arrastrar(alto0 + dy.toInt(), total)
+                        return true
+                    }
+                    MotionEvent.ACTION_UP -> {
+                        if (movido) {
+                            if (!minimizado) ajustes.devAlto = fraccion
+                        } else {
+                            if (minimizado) restaurar() else alternarAlto()
+                        }
+                        return true
+                    }
+                    MotionEvent.ACTION_CANCEL -> return true
+                }
+                return false
+            }
+        })
+    }
+
+    /** [pedido] es el alto en px que pide el dedo; por debajo del umbral se minimiza y por encima se respeta la altura mínima y la de la página. */
+    private fun arrastrar(pedido: Int, total: Int) {
+        if (total <= 0) return
+        if (pedido < UMBRAL_MINIMIZAR) {
+            if (!minimizado) {
+                minimizado = true
+                ajustarAlto()
+            }
+            return
+        }
+        val maximo = Math.max(ALTO_MIN, total - PAGINA_MIN)
+        val alto = Math.min(Math.max(pedido, ALTO_MIN), maximo)
+        minimizado = false
+        grande = false
+        fraccion = alto.toFloat() / total.toFloat()
+        ajustarAlto()
+    }
+
+    private fun alternarMinimizado() {
+        minimizado = !minimizado
+        ajustarAlto()
+    }
+
+    private fun restaurar() {
+        if (!minimizado) return
+        minimizado = false
+        ajustarAlto()
     }
 
     /** Modo sencillo: Resumen, Errores (la consola) y Red. Modo profesional: todas, con el Resumen al final. */
@@ -299,22 +393,43 @@ class PanelDev(
     }
 
     private fun ajustarAlto() {
-        val f = if (grande) 0.78f else 0.5f
         val lpPanel = raiz.layoutParams as? LinearLayout.LayoutParams
         val lpWeb = contenedorWeb.layoutParams as? LinearLayout.LayoutParams
-        if (lpPanel != null) {
-            lpPanel.height = 0
-            lpPanel.weight = f * 10f
-            raiz.layoutParams = lpPanel
+        if (minimizado) {
+            cuerpo.visibility = View.GONE
+            separador.visibility = View.GONE
+            if (lpPanel != null) {
+                lpPanel.height = WRAP
+                lpPanel.weight = 0f
+                raiz.layoutParams = lpPanel
+            }
+            if (lpWeb != null) {
+                lpWeb.weight = 1f
+                contenedorWeb.layoutParams = lpWeb
+            }
+        } else {
+            cuerpo.visibility = View.VISIBLE
+            separador.visibility = View.VISIBLE
+            val f = if (grande) 0.78f else fraccion
+            if (lpPanel != null) {
+                lpPanel.height = 0
+                lpPanel.weight = f * 10f
+                raiz.layoutParams = lpPanel
+            }
+            if (lpWeb != null) {
+                lpWeb.weight = (1f - f) * 10f
+                contenedorWeb.layoutParams = lpWeb
+            }
         }
-        if (lpWeb != null) {
-            lpWeb.weight = (1f - f) * 10f
-            contenedorWeb.layoutParams = lpWeb
-        }
+        btnMinimizar.text = if (minimizado) "▴" else "▾"
     }
 
     private fun alternarAlto() {
-        grande = !grande
+        if (minimizado) {
+            minimizado = false
+        } else {
+            grande = !grande
+        }
         ajustarAlto()
     }
 
@@ -330,6 +445,7 @@ class PanelDev(
         }
         visible = true
         raiz.visibility = View.VISIBLE
+        fraccion = ajustes.devAlto.coerceIn(0.2f, 0.85f)
         ajustarAlto()
         // En modo sencillo el panel se abre en el Resumen; si venías de una pestaña que ese modo no tiene, también.
         if (!abierto) {
@@ -359,6 +475,7 @@ class PanelDev(
         if (!ajustes.devCaptura) consulta("pausar(true)") { }
         cerrarPila()
         visible = false
+        minimizado = false
         raiz.visibility = View.GONE
         val lpWeb = contenedorWeb.layoutParams as? LinearLayout.LayoutParams
         if (lpWeb != null) {
@@ -424,6 +541,7 @@ class PanelDev(
     }
 
     private fun seleccionarTab(i: Int) {
+        if (minimizado) restaurar()
         if (eligiendo) detenerElegir()
         if (tab == 1 && i != 1) consulta("quitarResalte()") { }
         tab = i
@@ -1111,17 +1229,18 @@ class PanelDev(
         }
     }
 
+    /**
+     * CSS del sitio: abre el mismo editor que «Personalizar este sitio › CSS propio» (parte de lo guardado, con «Probar sin guardar»,
+     * «Guardar» y «Borrar»). En pestañas privadas no se guarda nada, así que solo se prueba en la página.
+     */
     private fun menuCssGlobal() {
+        if (pestanaActual()?.privada == true) menuCssTemporal() else editarCssDelSitio()
+    }
+
+    private fun menuCssTemporal() {
         consulta("cssActual()") { actual ->
-            pedirTexto("CSS inyectado en la página", actual ?: "", true) { t ->
-                consulta("css(" + AgenteDev.lit(t) + ")") { r ->
-                    if (r == "ok") {
-                        avisar("CSS aplicado")
-                        if (t.isNotBlank()) preguntarGuardarCss(t)
-                    } else {
-                        avisar(r ?: "Error")
-                    }
-                }
+            pedirTexto("CSS inyectado en la página (solo hasta recargar)", actual ?: "", true) { t ->
+                consulta("css(" + AgenteDev.lit(t) + ")") { r -> avisar(if (r == "ok") "CSS aplicado" else (r ?: "Error")) }
             }
         }
     }
@@ -1145,7 +1264,7 @@ class PanelDev(
         val acciones: List<Pair<String, () -> Unit>> = listOf(
             "🎨 Estilo rápido (sin teclear)…" to { mostrarEstiloRapido(id) },
             "★ Guardar estilo en este sitio…" to { guardarEstiloSitio(id) },
-            "★ Eliminar y recordar en este sitio…" to { guardarOcultarSitio(id) },
+            "👁 Ocultar siempre en este sitio…" to { guardarOcultarSitio(id) },
             "👆 Tocar automáticamente en este sitio…" to { guardarToqueSitio(id) },
             "Editar atributo…" to { editarAtributo(id) },
             "Añadir atributo…" to {
@@ -1173,14 +1292,14 @@ class PanelDev(
             "Eliminar elemento" to {
                 dialogo().setTitle("Eliminar elemento").setMessage("Se quita de la página (hasta recargarla).")
                     .setPositiveButton("Eliminar") { _, _ -> seleccionado = 0; aplicarYRefrescar("borrar($id)") }
-                    .setNeutralButton("Recordar en el sitio") { _, _ -> guardarOcultarSitio(id) }
+                    .setNeutralButton("Ocultar siempre") { _, _ -> guardarOcultarSitio(id) }
                     .setNegativeButton("Cancelar", null).show()
             },
             "Copiar selector" to { consultaObj("info($id)") { o -> copiar(o.optString("sel")); avisar("Selector copiado") } },
             "Copiar HTML" to { consultaObj("info($id)") { o -> copiar(o.optString("html")); avisar("HTML copiado") } },
             "Copiar XPath" to { consulta("xpath($id)") { x -> if (x.isNullOrEmpty()) avisar("No se pudo calcular") else { copiar(x); avisar("XPath copiado") } } },
             "Duplicar elemento" to { aplicarYRefrescar("duplicar($id)") },
-            "Inyectar CSS en la página…" to { menuCssGlobal() }
+            "CSS propio de este sitio…" to { menuCssGlobal() }
         )
         elegirDeLista("Editar", acciones.map { it.first }) { i -> acciones[i].second() }
     }
@@ -1196,18 +1315,22 @@ class PanelDev(
             }
             val sel = o.optString("sel")
             val n = o.optInt("n", 1)
-            dialogo().setTitle("Ocultar siempre en este sitio")
-                .setMessage(
-                    "Regla: ocultar\n" + sel + "\n\nCoincide con " + n + (if (n == 1) " elemento." else " elementos.") +
-                        (if (n > 3) "\nSi son demasiados, elige un elemento más concreto." else "")
-                )
-                .setPositiveButton("Guardar") { _, _ ->
-                    avisar(reglaSitio("ocultar", sel, ""))
-                    seleccionado = 0
-                    refrescarArbol()
-                }
-                .setNegativeButton("Cancelar", null)
-                .show()
+            // Mismo flujo que «Personalizar este sitio»: se guarda al momento y se avisa con «Deshacer»; solo se pregunta si son varios.
+            val guardar = {
+                val m = reglaSitio("ocultar", sel, "")
+                if (m.isNotEmpty()) avisar(m)
+                seleccionado = 0
+                refrescarArbol()
+            }
+            if (n > 1) {
+                dialogo().setTitle("Ocultar " + n + " elementos")
+                    .setMessage((TextosRegla.coincidencias(n) ?: "") + "\n\nRegla: ocultar\n" + sel + "\n\nSi son demasiados, elige un elemento más concreto.")
+                    .setPositiveButton("Ocultar siempre") { _, _ -> guardar() }
+                    .setNegativeButton("Cancelar", null)
+                    .show()
+            } else {
+                guardar()
+            }
         }
     }
 
@@ -1450,14 +1573,6 @@ class PanelDev(
         )
         empujar("🎨 Estilo rápido", col, acciones)
         refrescarResumen()
-    }
-
-    private fun preguntarGuardarCss(css: String) {
-        dialogo().setTitle("¿Guardar en este sitio?")
-            .setMessage("Este CSS solo vale hasta recargar la página. ¿Quieres guardarlo como CSS propio del sitio para que se aplique en cada visita?")
-            .setPositiveButton("Guardar") { _, _ -> avisar(reglaSitio("cssPropio", css, "")) }
-            .setNegativeButton("No", null)
-            .show()
     }
 
     private fun editarAtributo(id: Int) {
