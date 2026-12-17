@@ -211,3 +211,13 @@ Mantener activa (por sitio):
 - [ ] Personalizar › Ocultar o cambiar un elemento › «Cambiar su apariencia…»: se abre el panel de desarrollo con el Estilo rápido de ese elemento (en modo sencillo también). En pestaña privada se ve en vivo pero no se guarda.
 - [ ] Lo que se guarda se ve igual que en vivo (los estilos en vivo llevan !important).
 
+## Estado a 1.82.4 — Redimensionar elemento
+- [ ] Estilo rápido › «↔ Redimensionar elemento»: aparecen asas naranjas sobre el elemento. Arrastrar una esquina o un lado cambia el tamaño (el borde contrario se queda quieto); arrastrar el ✥ del centro lo mueve. La página no se desplaza mientras arrastras con el dedo.
+- [ ] Elegir una caja con hijos de ancho fijo, imágenes y algún hijo absoluto: en «Reflujo» los hijos no se salen de la caja al estrecharla, las imágenes mantienen su proporción y lo absoluto sigue pegado a su esquina.
+- [ ] «Los hijos se adaptan» desactivado: solo cambia la caja. «Escalar»: la caja y todo su contenido crecen o encogen juntos. «Mantener proporción» en las esquinas y en los lados.
+- [ ] Elementos más grandes que la pantalla: las asas siguen alcanzables. Los botones ◀ ▶ ▲ ▼ y Ancho/Alto − ＋ mueven y cambian el tamaño con el paso elegido.
+- [ ] Un elemento dentro de un contenedor flex con ancho mínimo propio se puede estrechar. Un elemento en línea (inline) también se puede redimensionar.
+- [ ] «Si el contenido no cabe»: Dejar visible / Recortar / Con desplazamiento.
+- [ ] ↶ Deshacer vuelve a la posición y tamaño originales; 💾 Guardar crea una regla con width, height, translate (y scale) y los ajustes de los hijos. Al recargar la página la regla se aplica igual que se veía.
+- [ ] Salir de la pantalla (←, ✔ Listo, cerrar el panel o cambiar de pestaña) quita las asas. Al volver al Estilo rápido, la lista de propiedades muestra los nuevos width/height/translate.
+
