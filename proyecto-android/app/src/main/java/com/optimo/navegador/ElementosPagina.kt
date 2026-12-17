@@ -11,6 +11,8 @@ interface AnfitrionElementos : ConAviso, ConAnuncios {
     fun scriptElemento(x: Float, y: Float, nivel: Int): String
     fun escala(web: WebView): Float
     fun aplicarReglas(web: WebView, host: String)
+    /** Único flujo de «Ocultar siempre»: guarda la regla, la aplica y avisa con «Deshacer». Devuelve un mensaje si no pudo (vacío si ya avisó). */
+    fun ocultarSiempre(web: WebView, host: String, sitio: String, sel: String): String
     fun aplicarCss(web: WebView, css: String)
     fun editarCss(titulo: String, inicial: String, pista: String, conAyuda: Boolean, alGuardar: (String) -> Unit)
     fun avisarConAccion(texto: String, boton: String, accion: () -> Unit)
@@ -137,8 +139,7 @@ class ElementosPagina(
         hoja.encabezado(if (anuncio) "Bloquear este anuncio" else "Elemento seleccionado")
         val dim = if (d.w > 0 && d.h > 0) " · " + d.w + "×" + d.h else ""
         hoja.parrafo(d.tag + dim + (if (d.texto.isNotEmpty()) "\n«" + d.texto + "»" else ""))
-        if (d.n > 1) hoja.nota("⚠ Coincide con " + d.n + " elementos de la página: todos se ocultarían. Prueba con «Más pequeño» o «Más grande».")
-        if (d.n == 0) hoja.nota("⚠ El selector no coincide con nada en esta página.")
+        TextosRegla.coincidencias(d.n)?.let { hoja.nota(if (d.n > 1) it + " Prueba con «Más pequeño» o «Más grande»." else it) }
         if (!anuncio) {
             val tamanos = ArrayList<Triple<String, Boolean, () -> Unit>>()
             if (d.hayPadre) tamanos.add(Triple("▲ Más grande", false, { cambiarNivel(nivel + 1) }))
@@ -149,22 +150,15 @@ class ElementosPagina(
         hoja.seccion("Qué hacer")
         hoja.fila("Ocultar siempre en " + sitio, "Se mantiene cada vez que entres", icono = "👁") {
             hoja.cerrar()
-            if (ReglasUsuario.agregarOcultar(sitio, d.sel)) {
-                g.reinstalarAnuncios()
-                g.aplicarReglas(web, paginaHost)
-                g.avisarConAccion("Oculto en " + sitio, "Deshacer") {
-                    // Se quita la regla y se recarga para que el elemento vuelva a verse (las hojas inyectadas no se pueden retirar una a una).
-                    ReglasUsuario.quitarOcultar(sitio, d.sel)
-                    g.reinstalarAnuncios()
-                    try {
-                        web.reload()
-                    } catch (e: Exception) {
-                        // La pestaña ya se cerró.
-                    }
-                    g.avisar("Deshecho")
-                }
+            val sel = d.sel
+            val hacer = {
+                val m = g.ocultarSiempre(web, paginaHost, sitio, sel)
+                if (m.isNotEmpty()) g.avisar(m)
+            }
+            if (d.n > 1) {
+                Dialogos.confirmar(act, paleta, p.privada, "Ocultar " + d.n + " elementos", TextosRegla.coincidencias(d.n) ?: "", "Ocultar", true) { hacer() }
             } else {
-                g.avisar("Ya estaba oculto")
+                hacer()
             }
         }
         hoja.fila("Ocultar solo ahora", "Hasta que recargues la página", icono = "⏱") {
