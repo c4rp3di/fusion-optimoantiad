@@ -551,3 +551,13 @@ object ReglasUsuario {
         }
     }
 }
+
+/** Textos que comparten «Personalizar este sitio» y las herramientas de desarrollo al crear una regla sobre un elemento. */
+object TextosRegla {
+    /** Aviso según cuántos elementos de la página coincide el selector; null si coincide con uno solo (lo normal). */
+    fun coincidencias(n: Int): String? = when {
+        n == 0 -> "⚠ El selector no coincide con nada en esta página."
+        n > 1 -> "⚠ Coincide con " + n + " elementos de la página: todos se ocultarían o cambiarían."
+        else -> null
+    }
+}
