@@ -103,7 +103,7 @@ class MotorAnuncios(contexto: Context, private val ajustes: Ajustes) {
 
     private fun leerTexto(nombre: String): String = synchronized(textos) {
         textos.getOrPut(nombre) {
-            try { c.assets.open("anuncios/$nombre").bufferedReader().use { it.readText() } } catch (e: Exception) { "" }
+            try { c.assets.open(if (nombre.contains('/')) nombre else "anuncios/$nombre").bufferedReader().use { it.readText() } } catch (e: Exception) { "" }
         }
     }
 
@@ -350,7 +350,7 @@ class MotorAnuncios(contexto: Context, private val ajustes: Ajustes) {
 
     /** Script que elige el elemento en (x, y), subiendo [nivel] contenedores, y lo resalta; devuelve JSON o null. */
     fun scriptElemento(x: Float, y: Float, nivel: Int): String =
-        "(" + leerTexto("elegir_elemento.js").trim() + ")(" + x + "," + y + "," + nivel + ")"
+        "(" + leerTexto("elegir_elemento.js").trim() + ")(" + x + "," + y + "," + nivel + ",(" + leerTexto("comun/selector_estable.js").trim() + "))"
 
     /** Script que identifica el anuncio en el punto (x, y) en píxeles CSS; devuelve JSON o null. */
     fun scriptElegir(x: Float, y: Float): String =
