@@ -575,7 +575,16 @@
       return 'ok';
     } catch (e) { return 'Error: ' + e.message; }
   }
-  function olvidar(i) { delete cambios[i]; delete bases[i]; if (extras[i]) { delete extras[i]; pintarExtras(); } return 'ok'; }
+  function extraQuitar(i, plantilla) {
+    var l = extras[i], k = l ? l.indexOf(plantilla) : -1;
+    if (k >= 0) { l.splice(k, 1); if (!l.length) delete extras[i]; pintarExtras(); }
+  }
+  function olvidar(i) {
+    delete cambios[i]; delete bases[i];
+    if (extras[i]) { delete extras[i]; pintarExtras(); }
+    if (rz && rz.id === i) rz.hAplicados = false;
+    return 'ok';
+  }
   function deshacerEstilos(i) {
     try {
       var n = nodo(i);
@@ -583,6 +592,7 @@
       if (i in bases) { if (bases[i] === null) n.removeAttribute('style'); else n.setAttribute('style', bases[i]); }
       delete cambios[i]; delete bases[i];
       if (extras[i]) { delete extras[i]; pintarExtras(); }
+      if (rz && rz.id === i) { rz.hAplicados = false; rz.tocado = false; rz.posCheck = false; leerT(); }
       return 'ok';
     } catch (e) { return 'Error: ' + e.message; }
   }
@@ -658,6 +668,253 @@
     var cs = getComputedStyle(el), comp = {};
     for (var j = 0; j < cs.length; j++) comp[cs[j]] = cs.getPropertyValue(cs[j]);
     return JSON.stringify({ inline: el.getAttribute('style') || '', reglas: reglas.slice(0, 80), bloq: bloq, comp: comp });
+  }
+
+
+  // ---------------------------------------------------------------- Redimensionar y mover con asas sobre la página
+  // Dos modos: «tam» cambia width/height (el contenido se recoloca dentro de la nueva caja) y «esc» escala el elemento entero
+  // (los hijos siguen exactamente a su contenedor). Mover usa translate, que arrastra a todos los descendientes.
+  var rz = null;
+  var HIJOS = [
+    '§ > *{max-width:100%!important;box-sizing:border-box!important}',
+    '§ img,§ video{max-width:100%!important;height:auto!important}',
+    '§ canvas,§ svg,§ iframe{max-width:100%!important}'
+  ];
+  var indiv = false;
+  try { indiv = !!(window.CSS && CSS.supports && CSS.supports('translate', '1px 1px') && CSS.supports('scale', '1 1')); } catch (e) { }
+
+  function numerosDe(v) { return (String(v || '').match(/-?[\d.]+/g) || []).map(parseFloat); }
+  // Lee el desplazamiento y la escala que el elemento ya tiene (para seguir desde ahí).
+  function leerT() {
+    var cs = getComputedStyle(rz.n);
+    rz.tx = 0; rz.ty = 0; rz.sx = 1; rz.sy = 1;
+    rz.bt = (cs.transform && cs.transform !== 'none') ? cs.transform : '';
+    if (indiv) {
+      var t = numerosDe(cs.translate), c = numerosDe(cs.scale);
+      rz.tx = t[0] || 0; rz.ty = t[1] || 0;
+      if (c.length) { rz.sx = c[0]; rz.sy = c.length > 1 ? c[1] : c[0]; }
+    }
+  }
+  function fijarT() {
+    var n = rz.n;
+    rz.usaT = true;
+    if (indiv) {
+      n.style.setProperty('translate', rz.tx + 'px ' + rz.ty + 'px', 'important');
+      if (rz.sx !== 1 || rz.sy !== 1 || rz.escalado) {
+        n.style.setProperty('scale', rz.sx + ' ' + rz.sy, 'important');
+        n.style.setProperty('transform-origin', '0 0', 'important');
+      }
+    } else {
+      n.style.setProperty('transform', 'translate(' + rz.tx + 'px,' + rz.ty + 'px) scale(' + rz.sx + ',' + rz.sy + ') ' + rz.bt, 'important');
+      if (rz.sx !== 1 || rz.sy !== 1 || rz.escalado) n.style.setProperty('transform-origin', '0 0', 'important');
+    }
+  }
+  function aplicarHijos() {
+    if (rz.hAplicados) return;
+    for (var k = 0; k < HIJOS.length; k++) extraAdd(rz.id, HIJOS[k]);
+    rz.hAplicados = true;
+  }
+  function quitarHijos() {
+    for (var k = 0; k < HIJOS.length; k++) extraQuitar(rz.id, HIJOS[k]);
+    rz.hAplicados = false;
+  }
+  function tieneAbsolutos(n) {
+    var l = n.querySelectorAll('*'), m = Math.min(l.length, 600);
+    for (var k = 0; k < m; k++) { try { if (getComputedStyle(l[k]).position === 'absolute') return true; } catch (e) { } }
+    return false;
+  }
+  function tamano(w, h) {
+    var n = rz.n, cs = getComputedStyle(n);
+    function P(k, v) { n.style.setProperty(k, v, 'important'); }
+    if (cs.display === 'inline') P('display', 'inline-block');
+    P('box-sizing', 'border-box');
+    P('width', Math.round(w) + 'px');
+    P('height', Math.round(h) + 'px');
+    cs = getComputedStyle(n);
+    // Que ni un mínimo ni un máximo de la página impidan el tamaño pedido.
+    if (cs.minWidth === 'auto' || cs.minWidth.indexOf('%') >= 0 || parseFloat(cs.minWidth) > w) P('min-width', '0');
+    if (cs.minHeight === 'auto' || cs.minHeight.indexOf('%') >= 0 || parseFloat(cs.minHeight) > h) P('min-height', '0');
+    if (cs.maxWidth !== 'none' && (cs.maxWidth.indexOf('%') >= 0 || parseFloat(cs.maxWidth) < w)) P('max-width', 'none');
+    if (cs.maxHeight !== 'none' && (cs.maxHeight.indexOf('%') >= 0 || parseFloat(cs.maxHeight) < h)) P('max-height', 'none');
+    var pe = n.parentElement;
+    if (pe && /flex/.test(getComputedStyle(pe).display)) P('flex', 'none');
+    if (!rz.posCheck) {
+      rz.posCheck = true;
+      // Los hijos con position:absolute deben medirse contra esta caja, no contra otro ancestro.
+      if (getComputedStyle(n).position === 'static' && tieneAbsolutos(n)) P('position', 'relative');
+    }
+    if (rz.hijos) aplicarHijos();
+    rz.tocado = true;
+  }
+  // Pone el elemento en la caja [c] (coordenadas de la ventana) según el modo; la posición se corrige midiendo.
+  function aplicarCaja(c, a, soloMover) {
+    // Los elementos en línea no admiten transform ni tamaño: se vuelven inline-block (se ven igual).
+    if (getComputedStyle(rz.n).display === 'inline') rz.n.style.setProperty('display', 'inline-block', 'important');
+    if (soloMover) {
+      rz.tx = a.tx + (c.l - a.l); rz.ty = a.ty + (c.t - a.t);
+      fijarT();
+      return;
+    }
+    if (rz.modo === 'esc') {
+      rz.sx = a.sx * c.w / (a.w || 1); rz.sy = a.sy * c.h / (a.h || 1);
+      rz.escalado = true; rz.tocado = true;
+      fijarT();
+    } else {
+      tamano(c.w / (rz.sx || 1), c.h / (rz.sy || 1));
+    }
+    for (var k = 0; k < 2; k++) {
+      var r = rz.n.getBoundingClientRect();
+      rz.tx += c.l - r.left; rz.ty += c.t - r.top;
+      fijarT();
+    }
+  }
+  function cajaDe(tipo, a, dx, dy) {
+    var l = a.l, t = a.t, w = a.w, h = a.h, MIN = 8;
+    if (tipo === 'mv') return { l: a.l + dx, t: a.t + dy, w: w, h: h };
+    var E = tipo.indexOf('e') >= 0, O = tipo.indexOf('w') >= 0, N = tipo.indexOf('n') >= 0, S = tipo.indexOf('s') >= 0;
+    if (E) w = a.w + dx;
+    if (O) w = a.w - dx;
+    if (S) h = a.h + dy;
+    if (N) h = a.h - dy;
+    w = Math.max(MIN, w); h = Math.max(MIN, h);
+    if (rz.prop) {
+      var rw = w / (a.w || 1), rh = h / (a.h || 1), hor = E || O, ver = N || S;
+      var k = (hor && ver) ? (Math.abs(rw - 1) >= Math.abs(rh - 1) ? rw : rh) : (hor ? rw : rh);
+      w = Math.max(MIN, a.w * k); h = Math.max(MIN, a.h * k);
+    }
+    if (O) l = a.l + a.w - w;   // el borde contrario no se mueve
+    if (N) t = a.t + a.h - h;
+    return { l: l, t: t, w: w, h: h };
+  }
+  function asa(tipo, el) {
+    var act = null;
+    el.addEventListener('pointerdown', function (e) {
+      if (!rz) return;
+      e.preventDefault(); e.stopPropagation();
+      try { el.setPointerCapture(e.pointerId); } catch (x) { }
+      var r = rz.n.getBoundingClientRect();
+      guardarBase(rz.id, rz.n);
+      act = { x: e.clientX, y: e.clientY, l: r.left, t: r.top, w: r.width, h: r.height, tx: rz.tx, ty: rz.ty, sx: rz.sx, sy: rz.sy, antes: rz.n.style.cssText, pid: e.pointerId };
+    }, false);
+    el.addEventListener('pointermove', function (e) {
+      if (!act || !rz) return;
+      e.preventDefault(); e.stopPropagation();
+      aplicarCaja(cajaDe(tipo, act, e.clientX - act.x, e.clientY - act.y), act, tipo === 'mv');
+    }, false);
+    function fin(e) {
+      if (!act) return;
+      var a = act; act = null;
+      try { el.releasePointerCapture(a.pid); } catch (x) { }
+      if (rz) registrarDiff(rz.id, a.antes, rz.n.style.cssText);
+    }
+    el.addEventListener('pointerup', fin, false);
+    el.addEventListener('pointercancel', fin, false);
+  }
+  function ovCrear() {
+    var host = document.createElement('div');
+    host.setAttribute('data-optimo-dev', 'rz');
+    host.style.cssText = 'all:initial;position:fixed;left:0;top:0;width:0;height:0;z-index:2147483647;';
+    var sh = host.attachShadow({ mode: 'closed' });
+    var st = document.createElement('style');
+    st.textContent = '.box{position:absolute;box-sizing:border-box;border:2px dashed #ff6d00;background:rgba(255,109,0,.08);pointer-events:none}' +
+      '.et{position:absolute;left:-2px;background:#ff6d00;color:#fff;font:600 11px/16px monospace;padding:0 5px;border-radius:3px;white-space:nowrap}' +
+      '.h{position:absolute;width:34px;height:34px;margin:-17px 0 0 -17px;touch-action:none;pointer-events:auto;display:flex;align-items:center;justify-content:center;-webkit-tap-highlight-color:transparent}' +
+      '.h i{display:block;width:14px;height:14px;border-radius:50%;background:#fff;border:2px solid #ff6d00;box-sizing:border-box;font-style:normal}' +
+      '.h.mv i{width:32px;height:32px;background:#ff6d00;color:#fff;font:700 18px/28px sans-serif;text-align:center}';
+    sh.appendChild(st);
+    var box = document.createElement('div'); box.className = 'box';
+    var et = document.createElement('div'); et.className = 'et';
+    box.appendChild(et); sh.appendChild(box);
+    var hs = {};
+    ['n', 's', 'e', 'w', 'ne', 'nw', 'se', 'sw', 'mv'].forEach(function (t) {
+      var d = document.createElement('div'); d.className = 'h ' + t;
+      var i = document.createElement('i'); if (t === 'mv') i.textContent = '✥';
+      d.appendChild(i); sh.appendChild(d); hs[t] = d; asa(t, d);
+    });
+    (document.documentElement).appendChild(host);
+    rz.ov = { host: host, box: box, et: et, hs: hs };
+  }
+  function marco() {
+    if (!rz) return;
+    try {
+      var n = rz.n;
+      if (!n.isConnected) { redimStop(true); return; }
+      var r = n.getBoundingClientRect(), o = rz.ov, vw = innerWidth, vh = innerHeight;
+      o.box.style.left = r.left + 'px'; o.box.style.top = r.top + 'px';
+      o.box.style.width = r.width + 'px'; o.box.style.height = r.height + 'px';
+      o.et.textContent = Math.round(r.width) + ' × ' + Math.round(r.height) + (rz.escalado ? '  (×' + (Math.round(rz.sx * 100) / 100) + ')' : '');
+      o.et.style.top = r.top < 24 ? '2px' : '-22px';
+      function cl(v, a, b) { return Math.max(a, Math.min(b, v)); }
+      // Las asas se quedan dentro de lo que se ve de la pantalla aunque el elemento sea más grande.
+      var x0 = cl(r.left, 0, vw), x1 = cl(r.right, 0, vw), y0 = cl(r.top, 0, vh), y1 = cl(r.bottom, 0, vh);
+      var cx = cl((x0 + x1) / 2, 18, vw - 18), cy = cl((y0 + y1) / 2, 18, vh - 18);
+      var L = cl(r.left, 18, vw - 18), R = cl(r.right, 18, vw - 18), T = cl(r.top, 18, vh - 18), B = cl(r.bottom, 18, vh - 18);
+      var pos = { n: [cx, T], s: [cx, B], e: [R, cy], w: [L, cy], ne: [R, T], nw: [L, T], se: [R, B], sw: [L, B], mv: [cx, cy] };
+      for (var t in pos) { o.hs[t].style.left = pos[t][0] + 'px'; o.hs[t].style.top = pos[t][1] + 'px'; }
+    } catch (e) { }
+    rz.raf = requestAnimationFrame(marco);
+  }
+  function redimStart(i) {
+    try {
+      redimStop(true);
+      var n = nodo(i);
+      if (!n || n.nodeType !== 1) return 'Elige un elemento (no un nodo de texto)';
+      if (n === document.documentElement || n === document.body) return 'No se puede redimensionar <html> ni <body>';
+      rz = { id: i, n: n, modo: 'tam', prop: false, hijos: true, tocado: false, hAplicados: false, posCheck: false, escalado: false, tx: 0, ty: 0, sx: 1, sy: 1, bt: '', usaT: false, ov: null, raf: 0 };
+      leerT();
+      quitarResalte();
+      var r = n.getBoundingClientRect();
+      if (r.bottom < 0 || r.top > innerHeight) n.scrollIntoView({ block: 'center', inline: 'center' });
+      ovCrear();
+      rz.raf = requestAnimationFrame(marco);
+      return 'ok';
+    } catch (e) { rz = null; return 'Error: ' + e.message; }
+  }
+  function redimStop(silencioso) {
+    if (!rz) return 'ok';
+    var id = rz.id;
+    try { cancelAnimationFrame(rz.raf); } catch (e) { }
+    try { if (rz.ov && rz.ov.host.parentNode) rz.ov.host.parentNode.removeChild(rz.ov.host); } catch (e) { }
+    rz = null;
+    if (!silencioso) { try { resaltar(id); } catch (e) { } }
+    return 'ok';
+  }
+  function redimOpts(js) {
+    try {
+      if (!rz) return 'No hay un redimensionado activo';
+      var o = JSON.parse(js);
+      if (o.modo) rz.modo = o.modo === 'esc' ? 'esc' : 'tam';
+      if ('prop' in o) rz.prop = !!o.prop;
+      if ('hijos' in o) {
+        rz.hijos = !!o.hijos;
+        if (rz.tocado && rz.modo === 'tam') { if (rz.hijos) aplicarHijos(); else quitarHijos(); }
+      }
+      if (o.overflow) estiloAdd(rz.id, 'overflow:' + o.overflow);
+      return 'ok';
+    } catch (e) { return 'Error: ' + e.message; }
+  }
+  // Ajuste fino sin arrastrar: mueve [dx, dy] px y cambia el tamaño [dw, dh] px.
+  function redimNudge(dx, dy, dw, dh) {
+    try {
+      if (!rz) return 'No hay un redimensionado activo';
+      var n = rz.n, r = n.getBoundingClientRect();
+      var a = { l: r.left, t: r.top, w: r.width, h: r.height, tx: rz.tx, ty: rz.ty, sx: rz.sx, sy: rz.sy };
+      guardarBase(rz.id, n);
+      var antes = n.style.cssText;
+      var c = { l: r.left + dx, t: r.top + dy, w: Math.max(8, r.width + dw), h: Math.max(8, r.height + dh) };
+      aplicarCaja(c, a, !dw && !dh);
+      registrarDiff(rz.id, antes, n.style.cssText);
+      return 'ok';
+    } catch (e) { return 'Error: ' + e.message; }
+  }
+  function redimEstado() {
+    if (!rz) return JSON.stringify({ activo: false });
+    var r = rz.n.getBoundingClientRect();
+    return JSON.stringify({
+      activo: true, w: Math.round(r.width), h: Math.round(r.height),
+      x: Math.round(r.left + (window.scrollX || 0)), y: Math.round(r.top + (window.scrollY || 0)),
+      sx: Math.round(rz.sx * 100) / 100, sy: Math.round(rz.sy * 100) / 100, modo: rz.modo, tocado: rz.tocado
+    });
   }
 
   // Propiedades CSS que el elemento tiene de verdad (style en línea y reglas que le afectan), con su valor calculado.
@@ -1318,7 +1575,8 @@
     attr: attr, html: html, texto: texto, borrar: borrar, estiloAdd: estiloAdd, css: css, cssActual: cssActual,
     selGuardar: selGuardar, toqueInfo: toqueInfo, xpath: xpath, duplicar: duplicar, pausar: pausar,
     guardable: guardable, olvidar: olvidar, deshacerEstilos: deshacerEstilos, ajustarPx: ajustarPx,
-    propiedades: propiedades, extraAdd: extraAdd, idPorSelector: idPorSelector, calculada: calculada,
+    propiedades: propiedades, extraAdd: extraAdd, idPorSelector: idPorSelector, calculada: calculada, extraQuitar: extraQuitar,
+    redimStart: redimStart, redimStop: redimStop, redimOpts: redimOpts, redimNudge: redimNudge, redimEstado: redimEstado,
     resaltar: resaltar, quitarResalte: quitarResalte, elegir: elegir, elegido: elegido,
     ev: ev, almacen: almacen, almSet: almSet, almDel: almDel, almVer: almVer,
     fuentes: fuentes, rend: rend, traer: traer, bd: bd, leer: leer, auditar: auditar
