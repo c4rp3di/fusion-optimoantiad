@@ -15,6 +15,8 @@ interface AnfitrionElementos : ConAviso, ConAnuncios {
     fun ocultarSiempre(web: WebView, host: String, sitio: String, sel: String): String
     fun aplicarCss(web: WebView, css: String)
     fun editarCss(titulo: String, inicial: String, pista: String, conAyuda: Boolean, alGuardar: (String) -> Unit)
+    /** Abre el Estilo rápido (herramientas de desarrollo) sobre el elemento que cumple el selector. */
+    fun estiloRapido(web: WebView, p: Pestana, sel: String)
     fun avisarConAccion(texto: String, boton: String, accion: () -> Unit)
 }
 
@@ -28,21 +30,6 @@ class ElementosPagina(
     private val paleta: Paleta,
     private val g: AnfitrionElementos
 ) {
-    companion object {
-        private val APARIENCIAS = listOf(
-            Pair("Ampliar un 25 %", "§{zoom:1.25!important}"),
-            Pair("Reducir al 80 %", "§{zoom:.8!important}"),
-            Pair("Texto más grande", "§{font-size:130%!important}"),
-            Pair("Fondo oscuro, texto claro", "§,§ *{background:#121212!important;color:#e8e8e8!important;border-color:#444!important}"),
-            Pair("Fondo claro, texto oscuro", "§,§ *{background:#ffffff!important;color:#202124!important}"),
-            Pair("Quitar fondos e imágenes de fondo", "§,§ *{background:none!important}"),
-            Pair("Ancho completo", "§{width:100%!important;max-width:100%!important;margin-left:0!important;margin-right:0!important}"),
-            Pair("Semitransparente (30 %)", "§{opacity:.3!important}"),
-            Pair("Soltarlo de la pantalla (barras fijas)", "§{position:static!important}"),
-            Pair("Quitar sombras y bordes", "§{box-shadow:none!important;border:none!important;text-shadow:none!important}")
-        )
-    }
-
     /** Lo que se sabe del elemento elegido. */
     private class Datos(var sel: String, var tag: String, var w: Int, var h: Int, var n: Int, var hayPadre: Boolean, var texto: String, var dom: String)
 
@@ -122,14 +109,10 @@ class ElementosPagina(
                 }
             }
         }
-        arribaActual = abajo
         hoja.alCerrar { quitarMarca(web) }
         pintar(hoja, web, p, d, anuncio, sitio, paginaHost, propio, nivel, ::cambiarNivel)
         hoja.mostrar()
     }
-
-    /** True si la hoja actual está anclada arriba (el elemento elegido estaba en la mitad baja). */
-    private var arribaActual = false
 
     private fun pintar(
         hoja: Hoja, web: WebView, p: Pestana, d: Datos, anuncio: Boolean, sitio: String, paginaHost: String,
@@ -166,9 +149,9 @@ class ElementosPagina(
             g.aplicarCss(web, d.sel + "{display:none!important}")
             g.avisar("Oculto hasta que recargues")
         }
-        hoja.fila("Cambiar su apariencia…", "Tamaño, colores, transparencia, posición", icono = "🎨") {
+        hoja.fila("Cambiar su apariencia…", "Estilo rápido: sus propiedades, colores, tamaño, posición y atajos", icono = "🎨") {
             hoja.cerrar()
-            apariencia(web, p, sitio, d.sel, arribaActual)
+            g.estiloRapido(web, p, d.sel)
         }
         if (!propio) {
             hoja.fila("Bloquear su origen: " + d.dom, "Bloquea ese dominio en todas las páginas", aviso = true, icono = "🚫") {
@@ -198,30 +181,5 @@ class ElementosPagina(
             }
         }
         hoja.boton("Cancelar") { hoja.cerrar() }
-    }
-
-    /** Lista de apariencias para el elemento; se guarda como regla de estilo del sitio y se aplica al momento. */
-    private fun apariencia(web: WebView, p: Pestana, sitio: String, sel: String, arriba: Boolean) {
-        val nombres = ArrayList<String>()
-        for (a in APARIENCIAS) nombres.add(a.first)
-        nombres.add("Escribir CSS propio…")
-        fun guardar(nombre: String, css: String) {
-            quitarMarca(web)
-            if (ReglasUsuario.agregarCss(sitio, nombre + ": " + sel, css)) {
-                g.reinstalarAnuncios()
-                g.aplicarCss(web, css)
-                g.avisar("Aplicado en " + sitio + ". Se mantendrá en tus visitas")
-            } else {
-                g.avisar("No se añadió (ya existía o es demasiado largo)")
-            }
-        }
-        Dialogos.elegirEnPagina(act, paleta, p.privada, "Apariencia del elemento", nombres, arriba, { quitarMarca(web) }) { i ->
-            if (i < APARIENCIAS.size) {
-                guardar(APARIENCIAS[i].first, APARIENCIAS[i].second.replace("§", sel))
-            } else {
-                quitarMarca(web)
-                g.editarCss("CSS del elemento", sel + " {\n  \n}", "propiedad: valor !important;", false) { css -> guardar("CSS propio", css) }
-            }
-        }
     }
 }
