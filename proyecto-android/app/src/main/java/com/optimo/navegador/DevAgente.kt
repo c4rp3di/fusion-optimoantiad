@@ -30,7 +30,8 @@ class AgenteDev(contexto: Context, private val ajustes: Ajustes) {
 
     private val guion: String by lazy {
         val t = try { c.assets.open("devtools/agente.js").bufferedReader().use { it.readText() } } catch (e: Exception) { "" }
-        t.replace("__NONCE__", nonce)
+        val selector = try { c.assets.open("comun/selector_estable.js").bufferedReader().use { it.readText() }.trim() } catch (e: Exception) { "" }
+        t.replace("__NONCE__", nonce).replace("/*__SELECTOR_ESTABLE__*/null", if (selector.isEmpty()) "null" else selector)
     }
     private val manejadores = WeakHashMap<WebView, ScriptHandler>()
     private val soportaInicio: Boolean by lazy {
