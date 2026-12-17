@@ -1357,3 +1357,18 @@ Para que una pestaña (p. ej. un cuaderno de Colab con una celda en marcha) siga
 - **Aspecto › Interfaz de Optimo › Mantener activa:** deslizador con la duración tras salir de Optimo o bloquear la pantalla: 5, 10, 15, 30 min, 1, 2, 4, 8, 12 h o **Indefinido**. Por defecto 2 h.
 - Al agotarse, el servicio se cierra solo, la notificación desaparece y las pestañas vuelven a ocultarse con normalidad. Al volver a Optimo se cuenta de nuevo desde la siguiente salida.
 - Con «Indefinido» el bloqueo de CPU no tiene tope; solo se para con el botón «Parar» de la notificación o al volver a Optimo.
+
+## 1.82.2 — Herramientas de desarrollo: altura ajustable y un solo flujo para ocultar y estilos
+
+- **Altura del panel:** un tirador encima de la barra de pestañas se arrastra para dar al panel la altura que quieras (se recuerda, una para el modo sencillo y otra para el profesional). Un toque alterna entre tu altura y la grande. **Minimizado:** el botón ▾/▴ o arrastrar el tirador hasta abajo deja solo la barra de pestañas; la consola y la red siguen registrando.
+- **Un único generador de selectores** (`assets/comun/selector_estable.js`) para «Personalizar este sitio» y para el inspector: el mismo elemento da el mismo selector en los dos.
+- **«Ocultar siempre» con un solo flujo** en Personalizar y en las herramientas (👁 Ocultar siempre en este sitio…): se guarda al momento con aviso «Deshacer»; solo pregunta si el selector coincide con varios elementos.
+- **«CSS propio de este sitio…»** en las herramientas abre el mismo editor que Personalizar (parte de tu CSS guardado, con «Probar sin guardar», «Guardar» y «Borrar»). Antes «Inyectar CSS» podía pisar el CSS propio guardado.
+
+## 1.82.3 — Estilo rápido con las propiedades reales del elemento
+
+- **Propiedades de este elemento:** el Estilo rápido empieza con la lista de propiedades CSS que el elemento tiene de verdad (style en línea y reglas de la página, con su valor calculado). Cada una se cambia tocando el valor: selector de color con paleta y campo libre, lista de opciones para las de valores fijos (display, position, overflow…) o texto; las medidas en px tienen −/＋.
+- **＋ Propiedad:** catálogo por grupos (texto, tamaño y espacio, fondo y efectos, borde, posición, flex y rejilla, otros) que parte del valor actual, o cualquier otra propiedad escrita a mano. **Atributos HTML…** abre el editor de atributos.
+- **Atajos** (los de «Cambiar su apariencia» de Personalizar, también los que afectan a los hijos, como «Fondo oscuro, texto claro») y «Escribir CSS…», ahora dentro del Estilo rápido: se ven en vivo y se guardan junto con el resto en una sola regla.
+- **Personalizar › Cambiar su apariencia…** abre este mismo Estilo rápido sobre el elemento elegido: un único editor de estilos. Lo que se ve en vivo lleva `!important`, igual que lo que se guarda.
+
