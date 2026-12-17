@@ -1394,10 +1394,12 @@ class PanelDev(
                 }
             }
             bonito.append("}")
+            val extras = o.optJSONArray("extras")
+            if (extras != null) for (k in 0 until extras.length()) bonito.append("\n").append(extras.optString(k))
             dialogo().setTitle("Guardar estilos en este sitio")
                 .setMessage(
                     bonito.toString() + "\n\nCoincide con " + n + (if (n == 1) " elemento." else " elementos.") +
-                        (if (n > 3) "\nSi son demasiados, elige un elemento más concreto." else "") +
+                        (if (n > 1) "\nSi son demasiados, elige un elemento más concreto." else "") +
                         "\n\nSe aplicará en cada visita (Reglas de este sitio)."
                 )
                 .setPositiveButton("Guardar") { _, _ ->
@@ -1438,6 +1440,209 @@ class PanelDev(
         return v
     }
 
+    // --- Propiedades reales del elemento (Estilo rápido)
+
+    private val LARGOS = setOf(
+        "width", "height", "min-width", "max-width", "min-height", "max-height", "top", "right", "bottom", "left",
+        "margin", "margin-top", "margin-right", "margin-bottom", "margin-left",
+        "padding", "padding-top", "padding-right", "padding-bottom", "padding-left",
+        "font-size", "line-height", "letter-spacing", "word-spacing", "gap", "row-gap", "column-gap", "text-indent", "outline-width",
+        "border-width", "border-top-width", "border-right-width", "border-bottom-width", "border-left-width",
+        "border-radius", "border-top-left-radius", "border-top-right-radius", "border-bottom-left-radius", "border-bottom-right-radius"
+    )
+    private val PASO_FINO = setOf(
+        "font-size", "line-height", "letter-spacing", "word-spacing", "outline-width",
+        "border-width", "border-top-width", "border-right-width", "border-bottom-width", "border-left-width",
+        "border-radius", "border-top-left-radius", "border-top-right-radius", "border-bottom-left-radius", "border-bottom-right-radius"
+    )
+    private val ENUMS: Map<String, List<String>> = mapOf(
+        "display" to listOf("block", "inline", "inline-block", "flex", "inline-flex", "grid", "none", "contents"),
+        "position" to listOf("static", "relative", "absolute", "fixed", "sticky"),
+        "visibility" to listOf("visible", "hidden"),
+        "overflow" to listOf("visible", "hidden", "scroll", "auto"),
+        "overflow-x" to listOf("visible", "hidden", "scroll", "auto"),
+        "overflow-y" to listOf("visible", "hidden", "scroll", "auto"),
+        "float" to listOf("none", "left", "right"),
+        "box-sizing" to listOf("content-box", "border-box"),
+        "text-align" to listOf("left", "center", "right", "justify"),
+        "text-transform" to listOf("none", "uppercase", "lowercase", "capitalize"),
+        "text-decoration-line" to listOf("none", "underline", "line-through", "overline"),
+        "font-style" to listOf("normal", "italic"),
+        "font-weight" to listOf("300", "400", "500", "600", "700", "800", "normal", "bold"),
+        "white-space" to listOf("normal", "nowrap", "pre", "pre-wrap"),
+        "opacity" to listOf("1", "0.75", "0.5", "0.25", "0"),
+        "flex-direction" to listOf("row", "column", "row-reverse", "column-reverse"),
+        "flex-wrap" to listOf("nowrap", "wrap"),
+        "justify-content" to listOf("flex-start", "center", "flex-end", "space-between", "space-around", "space-evenly"),
+        "align-items" to listOf("stretch", "flex-start", "center", "flex-end", "baseline"),
+        "cursor" to listOf("auto", "pointer", "default", "text", "move", "not-allowed"),
+        "pointer-events" to listOf("auto", "none"),
+        "object-fit" to listOf("fill", "contain", "cover", "none", "scale-down"),
+        "background-repeat" to listOf("repeat", "no-repeat", "repeat-x", "repeat-y"),
+        "background-size" to listOf("auto", "cover", "contain"),
+        "border-style" to listOf("none", "solid", "dashed", "dotted", "double")
+    )
+    private val GRUPOS: List<Pair<String, List<String>>> = listOf(
+        Pair("Texto", listOf("color", "font-size", "font-weight", "font-style", "font-family", "line-height", "letter-spacing", "text-align", "text-decoration-line", "text-transform", "white-space", "text-shadow")),
+        Pair("Tamaño y espacio", listOf("width", "height", "min-width", "max-width", "min-height", "max-height", "margin", "margin-top", "margin-right", "margin-bottom", "margin-left", "padding", "padding-top", "padding-right", "padding-bottom", "padding-left", "box-sizing", "overflow", "display", "visibility")),
+        Pair("Fondo y efectos", listOf("background-color", "background-image", "background-size", "background-position", "background-repeat", "opacity", "filter", "backdrop-filter", "box-shadow")),
+        Pair("Borde", listOf("border", "border-width", "border-style", "border-color", "border-radius", "outline")),
+        Pair("Posición", listOf("position", "top", "right", "bottom", "left", "z-index", "float", "transform")),
+        Pair("Flex y rejilla", listOf("flex-direction", "flex-wrap", "justify-content", "align-items", "gap", "flex-grow", "flex-shrink", "order", "grid-template-columns")),
+        Pair("Otros", listOf("cursor", "pointer-events", "object-fit", "transition", "overflow-x", "overflow-y"))
+    )
+
+    private fun esColor(p: String): Boolean = p.endsWith("color") || p == "fill" || p == "stroke"
+
+    /** Color de un valor calculado «rgb(…)» / «rgba(…)»; null si no se puede leer. */
+    private fun colorDe(v: String): Int? {
+        val m = Regex("""rgba?\(\s*(\d+)[,\s]+(\d+)[,\s]+(\d+)(?:[,\s/]+([\d.]+%?))?\s*\)""").find(v) ?: return null
+        val a = m.groupValues[4]
+        val alfa = when {
+            a.isEmpty() -> 1f
+            a.endsWith("%") -> (a.dropLast(1).toFloatOrNull() ?: 100f) / 100f
+            else -> a.toFloatOrNull() ?: 1f
+        }
+        return Color.argb((alfa.coerceIn(0f, 1f) * 255).toInt(), m.groupValues[1].toInt().coerceIn(0, 255), m.groupValues[2].toInt().coerceIn(0, 255), m.groupValues[3].toInt().coerceIn(0, 255))
+    }
+
+    /** Aplica «propiedad: valor» al elemento (con !important, lo que se ve es lo que se guarda). */
+    private fun ponerProp(id: Int, nombre: String, valor: String, despues: () -> Unit) {
+        if (valor.isBlank()) return
+        consulta("estiloAdd($id, " + AgenteDev.lit(nombre + ":" + valor.trim()) + ")") { r ->
+            if (r != "ok") avisar(r ?: "Error")
+            despues()
+        }
+    }
+
+    private fun editarValorProp(id: Int, nombre: String, actual: String, despues: () -> Unit) {
+        val opciones = ENUMS[nombre]
+        when {
+            esColor(nombre) -> elegirColor(nombre, actual) { ponerProp(id, nombre, it, despues) }
+            opciones != null -> elegirDeLista(nombre, opciones + "Otro valor…") { i ->
+                if (i < opciones.size) ponerProp(id, nombre, opciones[i], despues)
+                else pedirTexto(nombre, actual, false) { ponerProp(id, nombre, it, despues) }
+            }
+            else -> pedirTexto(nombre, actual, false) { ponerProp(id, nombre, it, despues) }
+        }
+    }
+
+    /** Paleta rápida + campo libre (#RRGGBB, rgb(…), nombre o transparent). */
+    private fun elegirColor(titulo: String, actual: String, alElegir: (String) -> Unit) {
+        val col = LinearLayout(act)
+        col.orientation = LinearLayout.VERTICAL
+        col.setPadding(dp(16), dp(8), dp(16), 0)
+        var dlg: AlertDialog? = null
+        for (fil in coloresRapidos.chunked(8)) {
+            val linea = LinearLayout(act)
+            linea.orientation = LinearLayout.HORIZONTAL
+            for (c in fil) {
+                val par = lp(0, dp(34), 1f)
+                par.setMargins(dp(2), dp(2), dp(2), dp(2))
+                linea.addView(muestraColor(c) { dlg?.dismiss(); alElegir(c) }, par)
+            }
+            col.addView(linea, lp(MATCH, WRAP))
+        }
+        val e = campo("#RRGGBB, rgb(…) o nombre", true)
+        e.setText(actual)
+        col.addView(e, lp(MATCH, WRAP))
+        val d = dialogo().setTitle(titulo).setView(col)
+            .setPositiveButton("Aplicar") { _, _ ->
+                val t = e.text.toString().trim()
+                if (t.isNotEmpty()) alElegir(t)
+            }
+            .setNeutralButton("Transparente") { _, _ -> alElegir("transparent") }
+            .setNegativeButton("Cancelar", null)
+            .create()
+        dlg = d
+        d.show()
+    }
+
+    /** Una fila de la lista de propiedades: nombre, valor (se toca para cambiarlo) y −/+ si es una medida en px. */
+    private fun filaPropiedad(id: Int, nombre: String, valor: String, despues: () -> Unit): View {
+        val fila = LinearLayout(act)
+        fila.orientation = LinearLayout.HORIZONTAL
+        fila.gravity = Gravity.CENTER_VERTICAL
+        fila.setPadding(dp(4), dp(3), dp(4), dp(3))
+        fila.addView(texto(nombre, 11f, paleta.tenue, true), lp(0, WRAP, 1f))
+        val der = LinearLayout(act)
+        der.orientation = LinearLayout.HORIZONTAL
+        der.gravity = Gravity.END or Gravity.CENTER_VERTICAL
+        val esPx = nombre in LARGOS && Regex("""^-?\d+(\.\d+)?px$""").matches(valor)
+        val paso = if (nombre in PASO_FINO) 1 else 4
+        val minimo = if (nombre.startsWith("margin") || nombre in setOf("top", "right", "bottom", "left", "text-indent")) -2000 else 0
+        val ajustar = { delta: Int ->
+            consulta("ajustarPx($id, " + AgenteDev.lit(nombre) + ", $delta, $minimo)") { r ->
+                if (r != "ok") avisar(r ?: "Error")
+                despues()
+            }
+        }
+        if (esPx) der.addView(chip("−") { ajustar(-paso) }, lp(WRAP, dp(34)))
+        if (esColor(nombre)) {
+            colorDe(valor)?.let { c ->
+                val m = View(act)
+                val g = GradientDrawable()
+                g.setColor(c)
+                g.cornerRadius = dp(6).toFloat()
+                g.setStroke(dp(1), paleta.tenue)
+                m.background = g
+                val par = lp(dp(22), dp(22))
+                par.setMargins(dp(4), 0, dp(4), 0)
+                der.addView(m, par)
+            }
+        }
+        val v = texto(DevFormato.cortar(valor, 24), 12f, paleta.texto, true)
+        v.background = fondoRedondeado(paleta.campo, dp(6))
+        v.setPadding(dp(8), dp(6), dp(8), dp(6))
+        v.setOnClickListener { editarValorProp(id, nombre, valor, despues) }
+        der.addView(v, lp(WRAP, WRAP))
+        if (esPx) {
+            val par = lp(WRAP, dp(34))
+            par.setMargins(dp(4), 0, 0, 0)
+            der.addView(chip("＋") { ajustar(paso) }, par)
+        }
+        fila.addView(der, lp(0, WRAP, 1.6f))
+        return fila
+    }
+
+    /** «＋ Propiedad»: catálogo por grupos con el valor actual del elemento, o cualquier otra escrita a mano. */
+    private fun menuAnadirPropiedad(id: Int, despues: () -> Unit) {
+        elegirDeLista("Añadir propiedad", GRUPOS.map { it.first } + "Escribir otra propiedad…") { g ->
+            if (g < GRUPOS.size) {
+                val props = GRUPOS[g].second
+                elegirDeLista(GRUPOS[g].first, props) { k ->
+                    val nombre = props[k]
+                    consulta("calculada($id, " + AgenteDev.lit(nombre) + ")") { v -> editarValorProp(id, nombre, v ?: "", despues) }
+                }
+            } else {
+                pedirDos("Añadir propiedad", "propiedad (p. ej. letter-spacing)", "valor") { n, v ->
+                    if (n.isNotBlank()) ponerProp(id, n.trim(), v, despues)
+                }
+            }
+        }
+    }
+
+    /**
+     * Abre el Estilo rápido sobre el elemento que cumple [sel]: lo usa «Personalizar este sitio › Cambiar su apariencia»,
+     * así hay un único editor de estilos.
+     */
+    fun abrirEstiloRapido(sel: String) {
+        val web = webActual() ?: return
+        if (!visible) mostrar() else restaurar()
+        agente.asegurar(web) {
+            consultaObj("idPorSelector(" + AgenteDev.lit(sel) + ")") { o ->
+                if (o.has("err")) {
+                    avisar(o.optString("err"))
+                    return@consultaObj
+                }
+                val id = o.optInt("id")
+                if (modoSencillo()) seleccionado = id else irANodo(id)
+                consulta("resaltar($id)") { }
+                mostrarEstiloRapido(id)
+            }
+        }
+    }
+
     private fun mostrarEstiloRapido(id: Int) {
         val col = LinearLayout(act)
         col.orientation = LinearLayout.VERTICAL
@@ -1465,34 +1670,81 @@ class PanelDev(
                 val sb = StringBuilder(DevFormato.cortar(o.optString("sel"), 70))
                     .append("  ·  ").append(n).append(if (n == 1) " elemento" else " elementos").append("\n")
                 val props = o.optJSONObject("props")
-                if (props == null || props.length() == 0) {
+                val nExtras = o.optJSONArray("extras")?.length() ?: 0
+                if ((props == null || props.length() == 0) && nExtras == 0) {
                     sb.append("Sin cambios todavía: toca un ajuste y se ve arriba al momento")
                 } else {
                     sb.append("Sin guardar: ")
-                    val ks = props.keys()
                     var primero = true
-                    while (ks.hasNext()) {
-                        val k = ks.next()
+                    if (props != null) {
+                        val ks = props.keys()
+                        while (ks.hasNext()) {
+                            val k = ks.next()
+                            if (!primero) sb.append(", ")
+                            sb.append(k).append(" ").append(DevFormato.cortar(props.optString(k), 18))
+                            primero = false
+                        }
+                    }
+                    if (nExtras > 0) {
                         if (!primero) sb.append(", ")
-                        sb.append(k).append(" ").append(DevFormato.cortar(props.optString(k), 18))
-                        primero = false
+                        sb.append(nExtras).append(if (nExtras == 1) " atajo" else " atajos")
                     }
                 }
                 resumen.text = sb.toString()
             }
         }
 
+        fun seccion(titulo: String) {
+            val t = texto(titulo, 12f, paleta.acento)
+            t.typeface = Typeface.DEFAULT_BOLD
+            t.setPadding(dp(4), dp(14), dp(4), dp(2))
+            lista.addView(t, lp(MATCH, WRAP))
+        }
+
+        // Propiedades que el elemento tiene de verdad (style en línea y reglas de la página), con su valor calculado.
+        val contProps = LinearLayout(act)
+        contProps.orientation = LinearLayout.VERTICAL
+        fun cargarProps() {
+            consultaObj("propiedades($id)") { o ->
+                contProps.removeAllViews()
+                if (o.has("err")) {
+                    contProps.addView(texto(o.optString("err"), 12f, paleta.tenue), lp(MATCH, WRAP))
+                    return@consultaObj
+                }
+                val arr = o.optJSONArray("props")
+                if (arr == null || arr.length() == 0) {
+                    contProps.addView(texto("Este elemento no tiene propiedades propias: añade las que quieras con ＋ Propiedad.", 12f, paleta.tenue), lp(MATCH, WRAP))
+                } else {
+                    for (k in 0 until arr.length()) {
+                        val e = arr.optJSONObject(k) ?: continue
+                        contProps.addView(filaPropiedad(id, e.optString("p"), e.optString("v")) { refrescarResumen(); cargarProps() }, lp(MATCH, WRAP))
+                    }
+                }
+            }
+        }
+        fun todo() {
+            refrescarResumen()
+            cargarProps()
+        }
+
         fun aplicar(decl: String) {
             consulta("estiloAdd($id, " + AgenteDev.lit(decl) + ")") { r ->
                 if (r != "ok") avisar(r ?: "Error")
-                refrescarResumen()
+                todo()
             }
         }
 
         fun ajustar(props: String, delta: Int, minimo: Int) {
             consulta("ajustarPx($id, " + AgenteDev.lit(props) + ", $delta, $minimo)") { r ->
                 if (r != "ok") avisar(r ?: "Error")
-                refrescarResumen()
+                todo()
+            }
+        }
+
+        fun aplicarExtra(plantilla: String) {
+            consulta("extraAdd($id, " + AgenteDev.lit(plantilla) + ")") { r ->
+                if (r != "ok") avisar(r ?: "Error")
+                todo()
             }
         }
 
@@ -1513,6 +1765,15 @@ class PanelDev(
             lista.addView(hs, lp(MATCH, WRAP))
         }
 
+        seccion("Propiedades de este elemento")
+        lista.addView(contProps, lp(MATCH, WRAP))
+        fila(
+            "",
+            chip("＋ Propiedad") { menuAnadirPropiedad(id) { todo() } },
+            chip("Atributos HTML…") { editarAtributo(id) }
+        )
+
+        seccion("Ajustes rápidos")
         val colTexto = ArrayList<View>()
         for (c in coloresRapidos) colTexto.add(muestraColor(c) { aplicar("color:$c") })
         fila("Color del texto", *colTexto.toTypedArray())
@@ -1562,17 +1823,29 @@ class PanelDev(
             chip("Sin sombra") { aplicar("box-shadow:none") }
         )
 
+        seccion("Atajos (también para sus hijos)")
+        val atajos = ArrayList<View>()
+        for ((nombre, plantilla) in AtajosEstilo.LISTA) atajos.add(chip(nombre) { aplicarExtra(plantilla) })
+        atajos.add(chip("Escribir CSS…") {
+            consultaObj("guardable($id)") { o ->
+                pedirTexto("CSS de este elemento", o.optString("sel") + " {\n  \n}", true) { css ->
+                    if (css.isNotBlank()) aplicarExtra(css.trim())
+                }
+            }
+        })
+        fila("", *atajos.toTypedArray())
+
         val acciones: List<Pair<String, () -> Unit>> = listOf(
             "↶ Deshacer" to {
                 consulta("deshacerEstilos($id)") { r ->
                     avisar(if (r == "ok") "Cambios de estilo deshechos" else (r ?: "Error"))
-                    refrescarResumen()
+                    todo()
                 }
             },
-            "💾 Guardar" to { guardarEstiloSitio(id, true) { refrescarResumen() } }
+            "💾 Guardar" to { guardarEstiloSitio(id, true) { todo() } }
         )
         empujar("🎨 Estilo rápido", col, acciones)
-        refrescarResumen()
+        todo()
     }
 
     private fun editarAtributo(id: Int) {
