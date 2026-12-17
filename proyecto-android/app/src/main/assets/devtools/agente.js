@@ -391,7 +391,7 @@
     return w ? (w.deref() || null) : null;
   }
   function propio(c) {
-    return c.nodeType === 1 && ((c.hasAttribute && c.hasAttribute('data-optimo-dev')) || c.id === '__optimo_dev_css');
+    return c.nodeType === 1 && ((c.hasAttribute && c.hasAttribute('data-optimo-dev')) || c.id === '__optimo_dev_css' || c.id === '__optimo_dev_extras');
   }
   function abrir(c) {
     var s = '<' + c.localName, at = c.attributes, n = Math.min(at.length, 6);
@@ -538,17 +538,51 @@
     if (n === document.documentElement || n === document.body) return JSON.stringify({ err: 'No se guardan reglas sobre <html> ni <body>' });
     var r = selFinal(n), sel = r.sel, c = r.n;
     if (!sel) return JSON.stringify({ err: 'No se pudo construir un selector' });
-    var props = cambios[i] || {}, partes = [], k;
+    var props = cambios[i] || {}, partes = [], k, reglas = [];
     for (k in props) partes.push(k + ':' + props[k] + '!important');
-    return JSON.stringify({ sel: sel, n: c, tag: n.localName, props: props, css: partes.length ? sel + '{' + partes.join(';') + '}' : '' });
+    if (partes.length) reglas.push(sel + '{' + partes.join(';') + '}');
+    var ex = (extras[i] || []).map(function (t) { return t.split('§').join(sel); });
+    for (k = 0; k < ex.length; k++) reglas.push(ex[k]);
+    return JSON.stringify({ sel: sel, n: c, tag: n.localName, props: props, extras: ex, css: reglas.join('\n') });
   }
-  function olvidar(i) { delete cambios[i]; delete bases[i]; return 'ok'; }
+  // Atajos que afectan también a los hijos (p. ej. «fondo oscuro, texto claro»): plantillas con § en lugar del selector del elemento.
+  var extras = {};
+  function pintarExtras() {
+    var css = '', k, j;
+    for (k in extras) {
+      var n = nodo(+k);
+      if (!n) continue;
+      var sel = selFinal(n).sel;
+      if (!sel) continue;
+      for (j = 0; j < extras[k].length; j++) css += extras[k][j].split('§').join(sel) + '\n';
+    }
+    var st = document.getElementById('__optimo_dev_extras');
+    if (!st) {
+      st = document.createElement('style');
+      st.id = '__optimo_dev_extras';
+      (document.head || document.documentElement).appendChild(st);
+    }
+    st.textContent = css;
+  }
+  function extraAdd(i, plantilla) {
+    try {
+      var n = nodo(i);
+      if (!n || n.nodeType !== 1) return 'El elemento ya no existe';
+      if (!selFinal(n).sel) return 'No se pudo construir un selector';
+      var l = extras[i] || (extras[i] = []);
+      if (l.indexOf(plantilla) < 0) l.push(plantilla);
+      pintarExtras();
+      return 'ok';
+    } catch (e) { return 'Error: ' + e.message; }
+  }
+  function olvidar(i) { delete cambios[i]; delete bases[i]; if (extras[i]) { delete extras[i]; pintarExtras(); } return 'ok'; }
   function deshacerEstilos(i) {
     try {
       var n = nodo(i);
       if (!n || n.nodeType !== 1) return 'El elemento ya no existe';
       if (i in bases) { if (bases[i] === null) n.removeAttribute('style'); else n.setAttribute('style', bases[i]); }
       delete cambios[i]; delete bases[i];
+      if (extras[i]) { delete extras[i]; pintarExtras(); }
       return 'ok';
     } catch (e) { return 'Error: ' + e.message; }
   }
@@ -626,6 +660,61 @@
     return JSON.stringify({ inline: el.getAttribute('style') || '', reglas: reglas.slice(0, 80), bloq: bloq, comp: comp });
   }
 
+  // Propiedades CSS que el elemento tiene de verdad (style en línea y reglas que le afectan), con su valor calculado.
+  function propiedades(i) {
+    var el = nodo(i);
+    if (!el || el.nodeType !== 1) return JSON.stringify({ err: 'No es un elemento' });
+    var cs = getComputedStyle(el), orden = [], vistos = {};
+    function add(p, origen) {
+      p = String(p).toLowerCase();
+      if (!p || p.charAt(0) === '-' || vistos[p]) return;
+      vistos[p] = 1;
+      orden.push({ p: p, v: cs.getPropertyValue(p), o: origen });
+    }
+    var k;
+    for (k = 0; k < el.style.length; k++) add(el.style[k], 'style en línea');
+    function visita(rs, origen) {
+      for (var q = rs.length - 1; q >= 0; q--) {
+        var r = rs[q];
+        try {
+          if (r.type === 1) {
+            if (el.matches(r.selectorText)) for (var j = 0; j < r.style.length; j++) add(r.style[j], r.selectorText);
+          } else if (r.type === 4) {
+            if (!r.media || window.matchMedia(r.media.mediaText).matches) visita(r.cssRules, origen);
+          } else if (r.type === 12) {
+            visita(r.cssRules, origen);
+          }
+        } catch (e) { }
+      }
+    }
+    var hojas = Array.prototype.slice.call(document.styleSheets || []);
+    try { if (document.adoptedStyleSheets) hojas = hojas.concat(Array.prototype.slice.call(document.adoptedStyleSheets)); } catch (e) { }
+    hojas.reverse().forEach(function (h) { try { visita(h.cssRules, h.href || 'style en línea'); } catch (e) { } });
+    // margin-* y padding-* iguales en los cuatro lados se muestran como una sola propiedad.
+    ['margin', 'padding'].forEach(function (base) {
+      var lados = ['top', 'right', 'bottom', 'left'].map(function (l) { return base + '-' + l; });
+      var pres = orden.filter(function (e) { return lados.indexOf(e.p) >= 0; });
+      if (pres.length === 4 && pres.every(function (e) { return e.v === pres[0].v; })) {
+        var pos = orden.indexOf(pres[0]);
+        orden = orden.filter(function (e) { return lados.indexOf(e.p) < 0; });
+        orden.splice(pos, 0, { p: base, v: pres[0].v, o: pres[0].o });
+      }
+    });
+    return JSON.stringify({ tag: el.localName, props: orden.slice(0, 80), mas: Math.max(0, orden.length - 80) });
+  }
+  function calculada(i, p) {
+    var n = nodo(i);
+    return (n && n.nodeType === 1) ? getComputedStyle(n).getPropertyValue(String(p)) : '';
+  }
+  // Busca un elemento por selector (para abrir el Estilo rápido desde «Personalizar este sitio»).
+  function idPorSelector(s) {
+    try {
+      var n = document.querySelector(s);
+      if (!n) return JSON.stringify({ err: 'El elemento ya no está en la página' });
+      return JSON.stringify({ id: idDe(n) });
+    } catch (e) { return JSON.stringify({ err: 'Selector no válido' }); }
+  }
+
   function attr(i, nombre, valor) {
     try {
       var n = nodo(i);
@@ -661,13 +750,17 @@
       return 'ok';
     } catch (e) { return 'Error: ' + e.message; }
   }
+  // Añade declaraciones al style del elemento con !important: lo que se ve ahora es lo que se guardará como regla del sitio.
   function estiloAdd(i, decl) {
     try {
       var n = nodo(i);
       if (!n || n.nodeType !== 1) return 'El nodo ya no existe';
+      var t = document.createElement('div');
+      t.style.cssText = decl;
+      if (!t.style.length) return 'La declaración no es válida';
       guardarBase(i, n);
       var antes = n.style.cssText;
-      n.style.cssText = (antes ? antes + ';' : '') + decl;
+      for (var k = 0; k < t.style.length; k++) n.style.setProperty(t.style[k], t.style.getPropertyValue(t.style[k]), 'important');
       return registrarDiff(i, antes, n.style.cssText) ? 'ok' : 'Ya estaba así, o la declaración no es válida';
     } catch (e) { return 'Error: ' + e.message; }
   }
@@ -1225,6 +1318,7 @@
     attr: attr, html: html, texto: texto, borrar: borrar, estiloAdd: estiloAdd, css: css, cssActual: cssActual,
     selGuardar: selGuardar, toqueInfo: toqueInfo, xpath: xpath, duplicar: duplicar, pausar: pausar,
     guardable: guardable, olvidar: olvidar, deshacerEstilos: deshacerEstilos, ajustarPx: ajustarPx,
+    propiedades: propiedades, extraAdd: extraAdd, idPorSelector: idPorSelector, calculada: calculada,
     resaltar: resaltar, quitarResalte: quitarResalte, elegir: elegir, elegido: elegido,
     ev: ev, almacen: almacen, almSet: almSet, almDel: almDel, almVer: almVer,
     fuentes: fuentes, rend: rend, traer: traer, bd: bd, leer: leer, auditar: auditar
