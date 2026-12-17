@@ -3939,6 +3939,7 @@ class MainActivity : Activity() {
         override fun ocultarSiempre(web: WebView, host: String, sitio: String, sel: String): String =
             this@MainActivity.ocultarSiempre(web, host, sitio, sel)
         override fun aplicarCss(web: WebView, css: String) = anuncios.aplicarCssAhora(web, css)
+        override fun estiloRapido(web: WebView, p: Pestana, sel: String) = herramientas.abrirEstiloRapido(sel)
 
         override fun editarCss(titulo: String, inicial: String, pista: String, conAyuda: Boolean, alGuardar: (String) -> Unit) =
             this@MainActivity.editarCss(titulo, inicial, pista, conAyuda, alGuardar)
