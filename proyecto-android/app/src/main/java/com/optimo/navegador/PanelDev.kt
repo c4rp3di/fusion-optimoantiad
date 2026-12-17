@@ -470,6 +470,7 @@ class PanelDev(
 
     fun ocultar() {
         if (eligiendo) detenerElegir()
+        consulta("redimStop(true)") { }
         consulta("quitarResalte()") { }
         // Con el panel cerrado el agente no registra nada (salvo que se pidiera captura desde el inicio).
         if (!ajustes.devCaptura) consulta("pausar(true)") { }
@@ -1643,6 +1644,146 @@ class PanelDev(
         }
     }
 
+    // --- Redimensionar y mover el elemento con asas sobre la página
+
+    private var rzModo = "tam"
+    private var rzProp = false
+    private var rzHijos = true
+    private var rzPaso = 4
+
+    private fun filaChips(destino: LinearLayout, titulo: String, vararg chips: View) {
+        val t = texto(titulo, 11f, paleta.tenue)
+        t.setPadding(dp(4), dp(10), dp(4), dp(3))
+        destino.addView(t, lp(MATCH, WRAP))
+        val hs = HorizontalScrollView(act)
+        hs.isHorizontalScrollBarEnabled = false
+        val linea = LinearLayout(act)
+        linea.orientation = LinearLayout.HORIZONTAL
+        for (c in chips) {
+            val par = lp(WRAP, dp(38))
+            par.setMargins(0, 0, dp(6), 0)
+            linea.addView(c, par)
+        }
+        hs.addView(linea, FrameLayout.LayoutParams(WRAP, WRAP))
+        destino.addView(hs, lp(MATCH, WRAP))
+    }
+
+    private fun chipOpcion(t: String, activo: Boolean, accion: () -> Unit): TextView {
+        val c = chip(if (activo) "✓ $t" else t, accion)
+        c.setTextColor(if (activo) paleta.acento else paleta.texto)
+        return c
+    }
+
+    /**
+     * Dibuja asas sobre el elemento en la página (esquinas y lados cambian el tamaño, ✥ lo mueve). «Reflujo» cambia su ancho y alto
+     * y el contenido se recoloca dentro; «Escalar» lo agranda o encoge entero con todo lo que lleva dentro.
+     */
+    private fun mostrarRedimensionar(id: Int, despues: () -> Unit) {
+        consulta("redimStart($id)") { r ->
+            if (r != "ok") {
+                avisar(r ?: "Error")
+                return@consulta
+            }
+            enviarOpcionesRz()
+            val col = LinearLayout(act)
+            col.orientation = LinearLayout.VERTICAL
+            val estado = texto("Arrastra las asas naranjas de la página", 12f, paleta.texto, true)
+            estado.setPadding(dp(10), dp(6), dp(10), dp(6))
+            estado.setBackgroundColor(paleta.barra)
+            col.addView(estado, lp(MATCH, WRAP))
+            val lista = LinearLayout(act)
+            lista.orientation = LinearLayout.VERTICAL
+            lista.setPadding(dp(8), dp(2), dp(8), dp(14))
+            val sv = ScrollView(act)
+            sv.setBackgroundColor(paleta.fondo)
+            sv.addView(lista, FrameLayout.LayoutParams(MATCH, WRAP))
+            col.addView(sv, lp(MATCH, 0, 1f))
+
+            val ayuda = texto("Esquinas y lados: cambian el tamaño. ✥ (centro): mueve la caja. Para precisión, usa los botones de abajo.", 11f, paleta.tenue)
+            ayuda.setPadding(dp(4), dp(8), dp(4), dp(2))
+
+            lateinit var pintar: () -> Unit
+            val nudge = { dx: Int, dy: Int, dw: Int, dh: Int ->
+                consulta("redimNudge($dx, $dy, $dw, $dh)") { res -> if (res != "ok") avisar(res ?: "Error") }
+            }
+            pintar = {
+                lista.removeAllViews()
+                lista.addView(ayuda, lp(MATCH, WRAP))
+                filaChips(
+                    lista, "Modo",
+                    chipOpcion("Reflujo (cambia el tamaño)", rzModo == "tam") { rzModo = "tam"; enviarOpcionesRz(); pintar() },
+                    chipOpcion("Escalar (todo crece junto)", rzModo == "esc") { rzModo = "esc"; enviarOpcionesRz(); pintar() }
+                )
+                filaChips(
+                    lista, "Opciones",
+                    chipOpcion("Mantener proporción", rzProp) { rzProp = !rzProp; enviarOpcionesRz(); pintar() },
+                    chipOpcion("Los hijos se adaptan", rzHijos) { rzHijos = !rzHijos; enviarOpcionesRz(); pintar() }
+                )
+                filaChips(
+                    lista, "Si el contenido no cabe",
+                    chip("Dejar visible") { rzOverflow("visible") },
+                    chip("Recortar") { rzOverflow("hidden") },
+                    chip("Con desplazamiento") { rzOverflow("auto") }
+                )
+                filaChips(lista, "Paso del ajuste fino", chipOpcion("1 px", rzPaso == 1) { rzPaso = 1; pintar() }, chipOpcion("4 px", rzPaso == 4) { rzPaso = 4; pintar() }, chipOpcion("16 px", rzPaso == 16) { rzPaso = 16; pintar() })
+                filaChips(
+                    lista, "Mover",
+                    chip("◀") { nudge(-rzPaso, 0, 0, 0) }, chip("▶") { nudge(rzPaso, 0, 0, 0) },
+                    chip("▲") { nudge(0, -rzPaso, 0, 0) }, chip("▼") { nudge(0, rzPaso, 0, 0) }
+                )
+                filaChips(
+                    lista, "Tamaño",
+                    chip("Ancho −") { nudge(0, 0, -rzPaso, 0) }, chip("Ancho ＋") { nudge(0, 0, rzPaso, 0) },
+                    chip("Alto −") { nudge(0, 0, 0, -rzPaso) }, chip("Alto ＋") { nudge(0, 0, 0, rzPaso) }
+                )
+            }
+            pintar()
+
+            val acciones: List<Pair<String, () -> Unit>> = listOf(
+                "↶ Deshacer" to {
+                    consulta("deshacerEstilos($id)") { res -> avisar(if (res == "ok") "Cambios de estilo deshechos" else (res ?: "Error")) }
+                },
+                "💾 Guardar" to { guardarEstiloSitio(id, true) { } },
+                "✔ Listo" to { alAtras() }
+            )
+            empujar("↔ Redimensionar", col, acciones)
+
+            // Mientras la pantalla esté abierta se muestra la medida; al salir se quitan las asas y se refresca el Estilo rápido.
+            val sondeoRz = object : Runnable {
+                override fun run() {
+                    if (!col.isAttachedToWindow) {
+                        consulta("redimStop()") { }
+                        despues()
+                        return
+                    }
+                    consultaObj("redimEstado()") { o ->
+                        if (!o.optBoolean("activo")) {
+                            avisar("El elemento ya no está en la página")
+                            alAtras()
+                            return@consultaObj
+                        }
+                        val sb = StringBuilder().append(o.optInt("w")).append(" × ").append(o.optInt("h")).append(" px  ·  x ").append(o.optInt("x")).append(", y ").append(o.optInt("y"))
+                        if (o.optDouble("sx", 1.0) != 1.0 || o.optDouble("sy", 1.0) != 1.0) sb.append("  ·  escala ×").append(o.optDouble("sx"))
+                        estado.text = sb.toString()
+                    }
+                    h.postDelayed(this, 400)
+                }
+            }
+            h.postDelayed(sondeoRz, 400)
+        }
+    }
+
+    private fun enviarOpcionesRz() {
+        val o = JSONObject().put("modo", rzModo).put("prop", rzProp).put("hijos", rzHijos)
+        consulta("redimOpts(" + AgenteDev.lit(o.toString()) + ")") { }
+    }
+
+    private fun rzOverflow(v: String) {
+        consulta("redimOpts(" + AgenteDev.lit(JSONObject().put("overflow", v).toString()) + ")") { r ->
+            if (r != "ok") avisar(r ?: "Error")
+        }
+    }
+
     private fun mostrarEstiloRapido(id: Int) {
         val col = LinearLayout(act)
         col.orientation = LinearLayout.VERTICAL
@@ -1769,6 +1910,7 @@ class PanelDev(
         lista.addView(contProps, lp(MATCH, WRAP))
         fila(
             "",
+            chip("↔ Redimensionar elemento") { mostrarRedimensionar(id) { todo() } },
             chip("＋ Propiedad") { menuAnadirPropiedad(id) { todo() } },
             chip("Atributos HTML…") { editarAtributo(id) }
         )
