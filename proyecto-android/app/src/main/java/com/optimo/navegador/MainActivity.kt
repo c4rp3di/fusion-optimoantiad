@@ -1035,7 +1035,17 @@ class MainActivity : Activity() {
             { actual?.let { controlLectura.abrir(it) } },
             { actual?.let { if (!it.privada) proteccionSitio.alternar(it.url) } },
             { val q = actual; q != null && !q.privada && ajustes.bloquearAnuncios && !proteccionSitio.pausadoEn(q.url) },
-            { dominio, todos -> permitirDominioDevTools(dominio, todos) }
+            { dominio, todos -> permitirDominioDevTools(dominio, todos) },
+            {
+                // «CSS propio de este sitio» desde las herramientas: el mismo editor que «Personalizar este sitio».
+                val p = actual
+                val w = p?.web
+                if (p != null && w != null) {
+                    val host = (try { Uri.parse(w.url ?: p.url).host } catch (e: Exception) { null } ?: "").lowercase()
+                    val sitio = ReglasUsuario.clave(host)
+                    if (sitio.isEmpty()) toast("Solo se guardan reglas en páginas http/https") else editarCssSitio(p, sitio)
+                }
+            }
         )
         principal.addView(herramientas.vista, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 5f))
 
@@ -3926,6 +3936,8 @@ class MainActivity : Activity() {
         override fun escala(web: WebView): Float = if (web.scale > 0f) web.scale else resources.displayMetrics.density
 
         override fun aplicarReglas(web: WebView, host: String) = anuncios.aplicarAhora(web, host)
+        override fun ocultarSiempre(web: WebView, host: String, sitio: String, sel: String): String =
+            this@MainActivity.ocultarSiempre(web, host, sitio, sel)
         override fun aplicarCss(web: WebView, css: String) = anuncios.aplicarCssAhora(web, css)
 
         override fun editarCss(titulo: String, inicial: String, pista: String, conAyuda: Boolean, alGuardar: (String) -> Unit) =
@@ -3982,6 +3994,28 @@ class MainActivity : Activity() {
 
     // ---------------------------------------------------------------- reglas permanentes desde las herramientas de desarrollo
 
+    /**
+     * Único flujo de «Ocultar siempre en este sitio»: lo usan el selector de «Personalizar este sitio» y las herramientas de
+     * desarrollo. Guarda la regla, la aplica ya y avisa con «Deshacer». Devuelve un mensaje si no se guardó (vacío si ya avisó).
+     */
+    private fun ocultarSiempre(w: WebView, host: String, sitio: String, sel: String): String {
+        if (!ReglasUsuario.agregarOcultar(sitio, sel)) return "Ya estaba oculto en $sitio"
+        reinstalarAnuncios()
+        anuncios.aplicarAhora(w, host)
+        avisoAccion.mostrar("Oculto en $sitio", "Deshacer", 7000L) {
+            // Se quita la regla y se recarga para que el elemento vuelva a verse (las hojas inyectadas no se pueden retirar una a una).
+            ReglasUsuario.quitarOcultar(sitio, sel)
+            reinstalarAnuncios()
+            try {
+                w.reload()
+            } catch (e: Exception) {
+                // La pestaña ya se cerró.
+            }
+            toast("Deshecho")
+        }
+        return ""
+    }
+
     /** Guarda una regla del sitio abierto (la misma que «Personalizar este sitio») y la aplica ya en la página. */
     private fun reglaDevTools(modo: String, a: String, b: String): String {
         val p = actual ?: return "No hay pestaña activa"
@@ -4015,24 +4049,11 @@ class MainActivity : Activity() {
             reinstalarAnuncios()
             return "Añadido al script de $sitio. Se ejecutará en tus visitas (Personalizar este sitio › Script propio)"
         }
-        val nuevo: Boolean
-        val css: String
-        when (modo) {
-            "ocultar" -> {
-                nuevo = ReglasUsuario.agregarOcultar(sitio, a)
-                css = a + "{display:none!important}"
-            }
-            "estilo" -> {
-                nuevo = ReglasUsuario.agregarCss(sitio, a, b)
-                css = b
-            }
-            "cssPropio" -> {
-                nuevo = ReglasUsuario.fijarCssPropio(sitio, a)
-                css = a
-            }
-            else -> return "Regla desconocida"
-        }
-        if (!nuevo) return if (modo == "cssPropio") "El CSS es demasiado largo (máximo 20 000 caracteres)" else "Esa regla ya estaba guardada en $sitio"
+        // Ocultar un elemento tiene un único flujo, el mismo que «Personalizar este sitio» (con «Deshacer»); vacío = ya avisó.
+        if (modo == "ocultar") return ocultarSiempre(w, host, sitio, a)
+        if (modo != "estilo") return "Regla desconocida"
+        val css = b
+        if (!ReglasUsuario.agregarCss(sitio, a, b)) return "Esa regla ya estaba guardada en $sitio"
         reinstalarAnuncios()
         if (css.isNotBlank()) anuncios.aplicarCssAhora(w, css)
         return "Guardado en $sitio. Se aplicará en tus visitas (Reglas de este sitio)"
