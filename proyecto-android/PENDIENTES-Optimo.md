@@ -186,3 +186,20 @@ Mantener activa (por sitio):
 - [ ] Aspecto › Interfaz de Optimo › Mantener activa: el deslizador muestra 5 min … 12 h / Indefinido y se guarda.
 - [ ] Con 5 min: salir de Optimo con Colab marcado, esperar 5 min y comprobar que la notificación desaparece sola.
 - [ ] Con «Indefinido»: la notificación sigue pasados los 5 min; «Parar» la quita.
+
+## Estado tras la entrega «herramientas unificadas» (sobre 1.82.1)
+
+**Altura y minimizado del panel de desarrollo**
+- [ ] Abrir las herramientas: arriba del panel hay un tirador (pastilla gris). Arrastrarlo hacia arriba/abajo cambia la altura al momento; no baja de ~120 dp ni deja menos de ~96 dp de página.
+- [ ] Cerrar y volver a abrir: se mantiene la altura elegida. En modo sencillo y en modo profesional se guarda cada una por separado.
+- [ ] Un toque en el tirador alterna entre la altura elegida y la grande (como ⬍); ⬍ sigue funcionando igual.
+- [ ] Arrastrar el tirador hasta abajo (o pulsar ▾) deja solo la barra de pestañas; ▴, el tirador o tocar una pestaña lo despliegan. La consola y la red siguen registrando mientras está minimizado.
+- [ ] Con el teclado abierto en el panel y con la pantalla girada, el panel no se sale de la pantalla. Arrastrar el tirador no hace scroll ni zoom en la página.
+
+**Ocultar y CSS: un solo flujo**
+- [ ] Elementos › ✎ › «👁 Ocultar siempre en este sitio…»: con un elemento único guarda al momento y sale «Oculto en … · Deshacer» (igual que Personalizar). Con varios coincidentes pregunta antes. «Deshacer» recarga y el elemento vuelve.
+- [ ] Personalizar › Ocultar o cambiar un elemento › «Ocultar siempre»: con varios coincidentes pregunta antes; con uno solo guarda y avisa con «Deshacer».
+- [ ] Mismo elemento tocado desde Personalizar y elegido en Elementos: el selector que se guarda es idéntico (ya comparten el mismo código).
+- [ ] Escribir CSS propio en Personalizar, luego Elementos › 🎨 › «CSS…» o ✎ › «CSS propio de este sitio…»: el editor sale con tu CSS guardado (ya no lo pisa). «Probar sin guardar», «Guardar» y «Borrar el CSS» funcionan igual que en Personalizar.
+- [ ] En una pestaña privada, «CSS propio de este sitio…» solo prueba en la página (no guarda) y «Ocultar siempre» avisa de que no se guardan reglas.
+
