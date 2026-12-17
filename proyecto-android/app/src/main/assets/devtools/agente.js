@@ -478,26 +478,14 @@
   try { new PerformanceObserver(function (l) { var e = l.getEntries(); if (e.length) lcpMs = Math.round(e[e.length - 1].startTime); }).observe({ type: 'largest-contentful-paint', buffered: true }); } catch (e) { }
   try { new PerformanceObserver(function (l) { l.getEntries().forEach(function (x) { if (!x.hadRecentInput) clsVal += x.value; }); }).observe({ type: 'layout-shift', buffered: true }); } catch (e) { }
   function cuentaSel(s) { try { return document.querySelectorAll(s).length; } catch (e) { return 0; } }
-  // Selector corto y estable (id o clases; posicional si no hay otra forma): el que se guarda en las reglas del sitio.
-  function selEstable(n0, posicional) {
-    var p = [], m = n0;
-    for (var d = 0; m && m.nodeType === 1 && m !== document.body && m !== document.documentElement && d < (posicional ? 12 : 5); d++, m = m.parentElement) {
-      var t = m.localName;
-      if (m.id && !/\d{4,}/.test(m.id)) { p.unshift(t + '#' + esc(m.id)); break; }
-      var cl = posicional ? [] : (typeof m.className === 'string' ? m.className : '').trim().split(/\s+/).filter(function (c) { return c && !/\d{3,}/.test(c); }).slice(0, 2);
-      if (cl.length) { t += '.' + cl.map(esc).join('.'); }
-      else { var k = 1, s2 = m; while ((s2 = s2.previousElementSibling)) { if (s2.localName === m.localName) k++; } t += ':nth-of-type(' + k + ')'; }
-      p.unshift(t);
-      if (!posicional && cuentaSel(p.join('>')) === 1) break;
-    }
-    return p.join('>');
-  }
+  // Selector corto y estable: el mismo algoritmo que usa «Personalizar este sitio» (assets/comun/selector_estable.js, lo inserta la app).
+  var selCompartido = /*__SELECTOR_ESTABLE__*/null;
+  function selFinal(n) { try { return selCompartido ? selCompartido(n) : { sel: '', n: 0 }; } catch (e) { return { sel: '', n: 0 }; } }
   function selGuardar(i) {
     var n = nodo(i);
     if (!n || n.nodeType !== 1) return JSON.stringify({ err: 'Selecciona un elemento (no un nodo de texto)' });
     if (n === document.documentElement || n === document.body) return JSON.stringify({ err: 'No se guardan reglas sobre <html> ni <body>' });
-    var s = selEstable(n, false), c = cuentaSel(s);
-    if (c > 6) { s = selEstable(n, true); c = cuentaSel(s); }
+    var r = selFinal(n), s = r.sel, c = r.n;
     if (!s) return JSON.stringify({ err: 'No se pudo construir un selector' });
     return JSON.stringify({ sel: s, n: c, tag: n.localName });
   }
@@ -507,8 +495,7 @@
     if (!n || n.nodeType !== 1) return JSON.stringify({ err: 'Selecciona un elemento (no un nodo de texto)' });
     if (n === document.documentElement || n === document.body) return JSON.stringify({ err: 'Elige un elemento concreto, no <html> ni <body>' });
     var t = (n.textContent || n.value || n.getAttribute('aria-label') || '').replace(/\s+/g, ' ').trim();
-    var s = selEstable(n, false), c = cuentaSel(s);
-    if (c > 6) { s = selEstable(n, true); c = cuentaSel(s); }
+    var r = selFinal(n), s = r.sel, c = r.n;
     return JSON.stringify({ texto: t.slice(0, 120), sel: s || '', n: c, tag: n.localName });
   }
   function xpath(i) {
@@ -549,8 +536,7 @@
     var n = nodo(i);
     if (!n || n.nodeType !== 1) return JSON.stringify({ err: 'Selecciona un elemento (no un nodo de texto)' });
     if (n === document.documentElement || n === document.body) return JSON.stringify({ err: 'No se guardan reglas sobre <html> ni <body>' });
-    var sel = selEstable(n, false), c = cuentaSel(sel);
-    if (c > 6) { sel = selEstable(n, true); c = cuentaSel(sel); }
+    var r = selFinal(n), sel = r.sel, c = r.n;
     if (!sel) return JSON.stringify({ err: 'No se pudo construir un selector' });
     var props = cambios[i] || {}, partes = [], k;
     for (k in props) partes.push(k + ':' + props[k] + '!important');
