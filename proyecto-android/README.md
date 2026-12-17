@@ -1372,3 +1372,10 @@ Para que una pestaña (p. ej. un cuaderno de Colab con una celda en marcha) siga
 - **Atajos** (los de «Cambiar su apariencia» de Personalizar, también los que afectan a los hijos, como «Fondo oscuro, texto claro») y «Escribir CSS…», ahora dentro del Estilo rápido: se ven en vivo y se guardan junto con el resto en una sola regla.
 - **Personalizar › Cambiar su apariencia…** abre este mismo Estilo rápido sobre el elemento elegido: un único editor de estilos. Lo que se ve en vivo lleva `!important`, igual que lo que se guarda.
 
+## 1.82.4 — Redimensionar y mover elementos con asas
+
+- **↔ Redimensionar elemento** (dentro del Estilo rápido): dibuja asas naranjas sobre el elemento en la página. Las esquinas y los lados cambian el tamaño, el ✥ del centro lo mueve; con el dedo no se desplaza la página. Las asas se quedan dentro de la pantalla aunque el elemento sea más grande.
+- **Los hijos respetan el cambio.** Modo **Reflujo**: se fija `width`/`height` (con `box-sizing:border-box`, sin que un mínimo o máximo de la página lo impida, y con `flex:none` si el padre es flex) y los descendientes se adaptan al nuevo ancho (`max-width:100%` en hijos, imágenes y vídeos con su proporción); los hijos con `position:absolute` se miden contra esta caja. Modo **Escalar**: se escala el elemento entero con todo lo que lleva dentro. Mover usa `translate`, que arrastra a todos los descendientes. «Los hijos se adaptan» se puede desactivar.
+- **Opciones:** mantener proporción; qué hacer si el contenido no cabe (visible, recortar, desplazamiento); ajuste fino con botones (paso de 1, 4 o 16 px) y medida en vivo.
+- Todo se ve en vivo, se deshace con ↶ y se guarda como una sola regla del sitio con 💾 (tamaños en px).
+
