@@ -187,7 +187,7 @@ Mantener activa (por sitio):
 - [ ] Con 5 min: salir de Optimo con Colab marcado, esperar 5 min y comprobar que la notificación desaparece sola.
 - [ ] Con «Indefinido»: la notificación sigue pasados los 5 min; «Parar» la quita.
 
-## Estado tras la entrega «herramientas unificadas» (sobre 1.82.1)
+## Estado a 1.82.2 — herramientas unificadas (altura, minimizado, ocultar y CSS)
 
 **Altura y minimizado del panel de desarrollo**
 - [ ] Abrir las herramientas: arriba del panel hay un tirador (pastilla gris). Arrastrarlo hacia arriba/abajo cambia la altura al momento; no baja de ~120 dp ni deja menos de ~96 dp de página.
@@ -202,4 +202,12 @@ Mantener activa (por sitio):
 - [ ] Mismo elemento tocado desde Personalizar y elegido en Elementos: el selector que se guarda es idéntico (ya comparten el mismo código).
 - [ ] Escribir CSS propio en Personalizar, luego Elementos › 🎨 › «CSS…» o ✎ › «CSS propio de este sitio…»: el editor sale con tu CSS guardado (ya no lo pisa). «Probar sin guardar», «Guardar» y «Borrar el CSS» funcionan igual que en Personalizar.
 - [ ] En una pestaña privada, «CSS propio de este sitio…» solo prueba en la página (no guarda) y «Ocultar siempre» avisa de que no se guardan reglas.
+
+## Estado a 1.82.3 — Estilo rápido con las propiedades reales del elemento
+- [ ] Elementos › elegir un elemento › 🎨: arriba aparece «Propiedades de este elemento» con las que tiene de verdad; tocar el valor de una de color abre la paleta (y campo libre), una de valores fijos abre su lista, y las medidas en px tienen − y ＋.
+- [ ] «＋ Propiedad»: elegir grupo y propiedad parte del valor actual; «Escribir otra propiedad…» acepta cualquiera. «Atributos HTML…» abre el editor de atributos.
+- [ ] Cada cambio se ve arriba al momento y el resumen muestra «Sin guardar: …»; ↶ Deshacer lo quita todo (también los atajos); 💾 Guardar crea una sola regla del sitio con propiedades y atajos.
+- [ ] Atajos: «Fondo oscuro, texto claro» y los demás se ven en vivo, también en los hijos, y aparecen en la vista previa de Guardar.
+- [ ] Personalizar › Ocultar o cambiar un elemento › «Cambiar su apariencia…»: se abre el panel de desarrollo con el Estilo rápido de ese elemento (en modo sencillo también). En pestaña privada se ve en vivo pero no se guarda.
+- [ ] Lo que se guarda se ve igual que en vivo (los estilos en vivo llevan !important).
 
