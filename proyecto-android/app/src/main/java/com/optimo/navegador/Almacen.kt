@@ -1242,6 +1242,13 @@ class Ajustes(contexto: Context) {
             sp.edit().putBoolean("dev_sencillo", v).apply()
         }
 
+    /** Alto del panel de desarrollo como fracción (0–1) del espacio que comparte con la página; uno por modo (sencillo y profesional). */
+    var devAlto: Float
+        get() = sp.getFloat(if (devSencillo) "dev_alto_sencillo" else "dev_alto", 0.5f)
+        set(v) {
+            sp.edit().putFloat(if (devSencillo) "dev_alto_sencillo" else "dev_alto", v).apply()
+        }
+
     // ---------------------------------------------------------------- bloqueo de anuncios pausado por sitio
 
     /** Sitio → cuándo caduca la pausa (ms; 0 = hasta que se reanude a mano). */
