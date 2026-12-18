@@ -1399,3 +1399,11 @@ Para que una pestaña (p. ej. un cuaderno de Colab con una celda en marcha) siga
 ## 1.83.1 — Arreglo de compilación
 
 - Error de Kotlin «Type checking has run into a recursive problem» en `MainActivity`: `anfitrionScripts` e `importarScript` se usaban entre sí sin tipo declarado. Ahora llevan el tipo explícito.
+
+## 1.84.0 — Pestaña «Script» en las herramientas de desarrollo
+
+- **Pestaña «Script»** (entre Red y Almacén; no sale en el modo sencillo). Código nuevo en `VistaScripts.kt`, sin tocar el agente.
+- **Tus scripts en el sitio:** lista con estado, tamaño y páginas de cada uno, botón Pausar/Activar y «＋ / Editar mis scripts» (la misma lista de Esta página: crear, probar, guardar, borrar, importar `.user.js`).
+- **Scripts que carga la página:** los de archivo (de `document.scripts` y los que se añadieron y retiraron solos, vía recursos ya cargados), con su dominio, si son del propio sitio o de otro dominio (en ámbar) y marcas async/defer/módulo. Pulsar copia la URL. «Bloquear» abre el mismo diálogo de la pestaña Red; si ya hay regla, muestra «⛔ Regla…» y «Quitar regla». Los scripts escritos en la propia página solo se cuentan (no se pueden bloquear por separado).
+- Solo lee la página: no descarga nada. Ver código, Copiar y Dar formato llegan en la Entrega 3.
+- Prueba nueva: `pruebas/scripts/probar_lista_scripts.py`.
