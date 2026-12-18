@@ -11,8 +11,8 @@ android {
         applicationId 'com.optimo.navegador'
         minSdk 26
         targetSdk 34
-        versionCode 169
-        versionName '1.85.4'
+        versionCode 170
+        versionName '1.85.5'
     }
 
     // Firma propia de Optimo: el workflow de Fusion genera apk-build/debug.keystore
