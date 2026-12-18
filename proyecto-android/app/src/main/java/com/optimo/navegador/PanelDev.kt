@@ -1646,10 +1646,57 @@ class PanelDev(
 
     // --- Redimensionar y mover el elemento con asas sobre la página
 
+    /** Estilo copiado de un elemento (JSON del agente); se conserva al cambiar de elemento y de página. */
+    private var estiloCopiado: String? = null
+
+    private fun copiarEstiloDe(id: Int) {
+        consulta("copiarEstilo($id)") { r ->
+            val o = DevFormato.objeto(r)
+            if (o == null || o.has("err")) {
+                avisar(o?.optString("err") ?: "Error")
+                return@consulta
+            }
+            estiloCopiado = r
+            avisar("Estilo copiado de " + DevFormato.cortar(o.optString("origen"), 40) + ". Elige otro elemento y pulsa «Pegar estilo»")
+        }
+    }
+
+    private fun pegarEstiloEn(id: Int, conTamano: Boolean, despues: () -> Unit) {
+        val c = estiloCopiado
+        if (c == null) {
+            avisar("Primero copia el estilo de otro elemento")
+            return
+        }
+        consulta("pegarEstilo($id, " + AgenteDev.lit(c) + ", $conTamano)") { r ->
+            val o = DevFormato.objeto(r)
+            if (o == null || o.has("err")) {
+                avisar(o?.optString("err") ?: "Error")
+                return@consulta
+            }
+            val n = o.optInt("n")
+            val e = o.optInt("extras")
+            avisar(if (n == 0 && e == 0) "Ya tenía ese aspecto" else "Estilo pegado: $n propiedades" + (if (e > 0) " y $e atajos" else ""))
+            despues()
+        }
+    }
+
+    /** Deshacer o rehacer un paso del historial del elemento («nada» si no queda ninguno). */
+    private fun pasoHistorial(id: Int, fn: String, vacio: String, despues: () -> Unit) {
+        consulta("$fn($id)") { r ->
+            when (r) {
+                "ok" -> despues()
+                "nada" -> avisar(vacio)
+                else -> avisar(r ?: "Error")
+            }
+        }
+    }
+
     private var rzModo = "tam"
     private var rzProp = false
     private var rzHijos = true
     private var rzPaso = 4
+    private var rzIman = true
+    private var rzUnidad = "px"
 
     private fun filaChips(destino: LinearLayout, titulo: String, vararg chips: View) {
         val t = texto(titulo, 11f, paleta.tenue)
@@ -1717,7 +1764,13 @@ class PanelDev(
                 filaChips(
                     lista, "Opciones",
                     chipOpcion("Mantener proporción", rzProp) { rzProp = !rzProp; enviarOpcionesRz(); pintar() },
-                    chipOpcion("Los hijos se adaptan", rzHijos) { rzHijos = !rzHijos; enviarOpcionesRz(); pintar() }
+                    chipOpcion("Los hijos se adaptan", rzHijos) { rzHijos = !rzHijos; enviarOpcionesRz(); pintar() },
+                    chipOpcion("Imán a bordes", rzIman) { rzIman = !rzIman; enviarOpcionesRz(); pintar() }
+                )
+                filaChips(
+                    lista, "Guardar el ancho en",
+                    chipOpcion("píxeles", rzUnidad == "px") { rzUnidad = "px"; enviarOpcionesRz(); pintar() },
+                    chipOpcion("% del contenedor", rzUnidad == "%") { rzUnidad = "%"; enviarOpcionesRz(); pintar() }
                 )
                 filaChips(
                     lista, "Si el contenido no cabe",
@@ -1740,10 +1793,9 @@ class PanelDev(
             pintar()
 
             val acciones: List<Pair<String, () -> Unit>> = listOf(
-                "↶ Deshacer" to {
-                    consulta("deshacerEstilos($id)") { res -> avisar(if (res == "ok") "Cambios de estilo deshechos" else (res ?: "Error")) }
-                },
-                "💾 Guardar" to { guardarEstiloSitio(id, true) { } },
+                "↶" to { pasoHistorial(id, "deshacerPaso", "Nada que deshacer") { } },
+                "↷" to { pasoHistorial(id, "rehacerPaso", "Nada que rehacer") { } },
+                "💾" to { guardarEstiloSitio(id, true) { } },
                 "✔ Listo" to { alAtras() }
             )
             empujar("↔ Redimensionar", col, acciones)
@@ -1774,7 +1826,7 @@ class PanelDev(
     }
 
     private fun enviarOpcionesRz() {
-        val o = JSONObject().put("modo", rzModo).put("prop", rzProp).put("hijos", rzHijos)
+        val o = JSONObject().put("modo", rzModo).put("prop", rzProp).put("hijos", rzHijos).put("iman", rzIman).put("unidad", rzUnidad)
         consulta("redimOpts(" + AgenteDev.lit(o.toString()) + ")") { }
     }
 
@@ -1792,6 +1844,12 @@ class PanelDev(
         resumen.setPadding(dp(10), dp(6), dp(10), dp(6))
         resumen.setBackgroundColor(paleta.barra)
         col.addView(resumen, lp(MATCH, WRAP))
+        // Si el selector coincide con varios elementos: elegir si lo que se ve y se guarda es para todos o solo para este.
+        val contAmbito = LinearLayout(act)
+        contAmbito.orientation = LinearLayout.VERTICAL
+        contAmbito.setBackgroundColor(paleta.barra)
+        contAmbito.setPadding(dp(6), 0, dp(6), dp(4))
+        col.addView(contAmbito, lp(MATCH, WRAP))
 
         val lista = LinearLayout(act)
         lista.orientation = LinearLayout.VERTICAL
@@ -1832,6 +1890,16 @@ class PanelDev(
                     }
                 }
                 resumen.text = sb.toString()
+                val parecidos = o.optInt("parecidos", 1)
+                contAmbito.removeAllViews()
+                if (parecidos > 1) {
+                    val soloEste = o.optString("ambito") == "este"
+                    filaChips(
+                        contAmbito, "Aplicar a (lo que se ve y lo que se guarda)",
+                        chipOpcion("Todos los parecidos ($parecidos)", !soloEste) { consulta("ambitoSet($id, 'todos')") { refrescarResumen() } },
+                        chipOpcion("Solo este", soloEste) { consulta("ambitoSet($id, 'este')") { refrescarResumen() } }
+                    )
+                }
             }
         }
 
@@ -1915,6 +1983,19 @@ class PanelDev(
             chip("Atributos HTML…") { editarAtributo(id) }
         )
 
+        fila(
+            "Copiar y pegar estilo entre elementos",
+            chip("📋 Copiar estilo") { copiarEstiloDe(id) },
+            chip("Pegar estilo") { pegarEstiloEn(id, false) { todo() } },
+            chip("Pegar con tamaño") { pegarEstiloEn(id, true) { todo() } },
+            chip("Quitar todos los cambios") {
+                consulta("deshacerEstilos($id)") { r ->
+                    avisar(if (r == "ok") "Cambios quitados (↶ los recupera)" else (r ?: "Error"))
+                    todo()
+                }
+            }
+        )
+
         seccion("Ajustes rápidos")
         val colTexto = ArrayList<View>()
         for (c in coloresRapidos) colTexto.add(muestraColor(c) { aplicar("color:$c") })
@@ -1978,12 +2059,8 @@ class PanelDev(
         fila("", *atajos.toTypedArray())
 
         val acciones: List<Pair<String, () -> Unit>> = listOf(
-            "↶ Deshacer" to {
-                consulta("deshacerEstilos($id)") { r ->
-                    avisar(if (r == "ok") "Cambios de estilo deshechos" else (r ?: "Error"))
-                    todo()
-                }
-            },
+            "↶" to { pasoHistorial(id, "deshacerPaso", "Nada que deshacer") { todo() } },
+            "↷" to { pasoHistorial(id, "rehacerPaso", "Nada que rehacer") { todo() } },
             "💾 Guardar" to { guardarEstiloSitio(id, true) { todo() } }
         )
         empujar("🎨 Estilo rápido", col, acciones)
