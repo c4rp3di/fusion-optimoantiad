@@ -1438,6 +1438,11 @@ Para que una pestaña (p. ej. un cuaderno de Colab con una celda en marcha) siga
 - **Arreglo:** se prueban las variantes con y sin `Secure`, y `Expires` en el pasado además de `Max-Age=0`. Sirve también para «Borrar cookies» de un solo sitio.
 - **Aviso honesto:** `borrarCookiesYAlmacenamiento` devuelve cuántas cookies de sitios no conservados siguen ahí; si quedan, el aviso lo dice en vez de «borrados».
 
+## 1.85.9 — Rastreo: «Pausar» detiene el reloj al instante
+
+- **Fallo (visto en el móvil con la 1.85.8):** al pausar, el reloj seguía hasta que el hilo llegaba al bucle de espera (tras acabar la descarga en curso), porque el tiempo en pausa solo se descontaba allí.
+- **Arreglo (`Rastreador.kt`):** `pausar()` anota el instante y `reanudar()` suma lo pausado; `transcurrido()` descuenta también la pausa en curso. El tope de minutos y el tiempo del progreso usan `transcurrido()` (se quita `t0`), así que la pausa no gasta tiempo en ningún caso. El hilo solo espera (`esperarPausa`), sin contar nada.
+
 ## 1.85.8 — Rastreo: siempre hay salida (Descartar, Terminar y Pausar ya no se quedan colgados)
 
 - **Fallo (visto en el móvil con la 1.85.6):** «Pausar» cambiaba a «Reanudar» pero el reloj seguía; «Descartar» y «Terminar» no reaccionaban; solo «Ver ahora» funcionaba. El hilo del rastreo solo miraba la pausa y la parada al empezar cada página, y en una fase larga (lectura de sitemaps, una descarga lenta) no las veía hasta que acababa.
