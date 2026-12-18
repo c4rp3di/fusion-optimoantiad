@@ -74,7 +74,10 @@ class PanelDev(
     /** Abre la lista de scripts del sitio abierto (crear, editar, probar, borrar, importar). */
     private val scriptsDelSitio: () -> Unit = {},
     /** Tras pausar o reactivar un script propio: reinstala los guiones de inicio. */
-    private val alCambiarScripts: () -> Unit = {}
+    private val alCambiarScripts: () -> Unit = {},
+    /** Descarga un archivo al dispositivo (Descargas), para scripts demasiado grandes para verlos en el panel. */
+    private val descargarArchivo: (String) -> Unit = {},
+    private val agenteUsuario: () -> String? = { null }
 ) {
     private val h = Handler(Looper.getMainLooper())
     private val raiz = LinearLayout(act)
@@ -496,6 +499,10 @@ class PanelDev(
     fun alAtras(): Boolean {
         if (pila.isNotEmpty()) {
             cuerpo.removeView(pila.removeAt(pila.size - 1))
+            return true
+        }
+        if (tab == TAB_SCRIPT && vistaScr.visorAbierto()) {
+            vistaScr.cerrarVisor()
             return true
         }
         if (visible) {
@@ -2604,7 +2611,9 @@ class PanelDev(
             bloquear = { url -> preguntarBloquearUrl(url) },
             quitarRegla = { r -> ReglasUsuario.quitarUrl(r); avisar("Regla quitada; recarga la página") },
             copiar = { t -> copiar(t) },
-            avisar = { t -> avisar(t) }
+            avisar = { t -> avisar(t) },
+            descargar = { url -> descargarArchivo(url) },
+            agenteUsuario = { agenteUsuario() }
         )
     )
 
