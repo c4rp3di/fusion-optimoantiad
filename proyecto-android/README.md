@@ -1438,6 +1438,11 @@ Para que una pestaña (p. ej. un cuaderno de Colab con una celda en marcha) siga
 - **Arreglo:** se prueban las variantes con y sin `Secure`, y `Expires` en el pasado además de `Max-Age=0`. Sirve también para «Borrar cookies» de un solo sitio.
 - **Aviso honesto:** `borrarCookiesYAlmacenamiento` devuelve cuántas cookies de sitios no conservados siguen ahí; si quedan, el aviso lo dice en vez de «borrados».
 
+## 1.85.6 — «Editar» de Elementos, dentro del panel
+
+- «Editar» (botón y pulsación larga en una fila del árbol) abría un diálogo nativo a pantalla casi completa con 14 entradas seguidas. Ahora es una pantalla del propio panel (como Detalle y Estilos), con el nombre del elemento en la cabecera y las acciones agrupadas: **Estilo**, **Reglas del sitio**, **Atributos y contenido**, **Copiar** y **Elemento** (Eliminar en rojo).
+- Mismas acciones que antes; tocar una fila cierra la pantalla y la lanza, y el árbol conserva la selección. Solo cambia `menuEditar` en `PanelDev.kt`. «CSS propio de este sitio…» sigue abriendo el editor existente.
+
 ## 1.85.5 — El resalte del elemento sigue a la página al desplazar
 
 - **Fallo:** el recuadro azul del elemento elegido en «Elementos» es `position:fixed` y se pintaba una sola vez; al hacer scroll en la página se quedaba quieto en pantalla en vez de acompañar al elemento.
