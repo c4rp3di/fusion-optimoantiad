@@ -536,12 +536,32 @@ class RastreadorUI(
                         if (pausado) r.reanudar() else r.pausar()
                         pintarProgreso()
                     }),
-                    Triple("Descartar", true, { r.parar("descartado") }),
+                    Triple("Descartar", true, { pararConSalida(r, "descartado") }),
                     Triple("Ver ahora", false, { verEncontrado(r) }),
-                    Triple("Terminar", false, { r.parar("detenido") })
-                )
+                    Triple("Terminar", false, { pararConSalida(r, "detenido") })
+                ),
+                true
             )
         }
+    }
+
+    /**
+     * Pide parar y, si el hilo no responde en 1,5 s (está en una descarga o una fase larga), sale por la interfaz: lo suelta,
+     * cierra la hoja y muestra lo encontrado (o lo descarta), para que el rastreo nunca deje al usuario sin salida.
+     */
+    private fun pararConSalida(r: Rastreador, motivo: String) {
+        g.avisar(if (motivo == "descartado") "Descartando…" else "Terminando…")
+        r.parar(motivo)
+        reloj.postDelayed({
+            if (rastreador === r) {
+                r.abandonar()
+                val descartar = motivo == "descartado"
+                if (descartar) AlmacenRastreo.borrar(act, ajustes)
+                terminar(ResultadoRastreo(
+                    if (descartar) emptyList() else r.instantanea(), ultimoProgreso?.paginas ?: 0, motivo, cfgActual?.inicio ?: "", "", false
+                ))
+            }
+        }, 1500)
     }
 
     private fun terminar(res: ResultadoRastreo) {
