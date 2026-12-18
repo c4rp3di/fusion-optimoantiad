@@ -221,3 +221,12 @@ Mantener activa (por sitio):
 - [ ] ↶ Deshacer vuelve a la posición y tamaño originales; 💾 Guardar crea una regla con width, height, translate (y scale) y los ajustes de los hijos. Al recargar la página la regla se aplica igual que se veía.
 - [ ] Salir de la pantalla (←, ✔ Listo, cerrar el panel o cambiar de pestaña) quita las asas. Al volver al Estilo rápido, la lista de propiedades muestra los nuevos width/height/translate.
 
+## Estado a 1.82.5 — pasos, ámbito, imán, porcentaje y copiar/pegar
+- [ ] Estilo rápido: hacer 3 cambios; ↶ los deshace de uno en uno, ↷ los rehace, y un cambio nuevo borra lo que se podía rehacer. Sin pasos avisa «Nada que deshacer/rehacer».
+- [ ] Redimensionar: un arrastre de asa es un solo paso; ↶ devuelve tamaño y posición. «Quitar todos los cambios» se recupera con ↶.
+- [ ] Elemento repetido (p. ej. varias tarjetas iguales): aparece «Aplicar a: Todos los parecidos (N) / Solo este». Con «todos», el cambio se ve en todos; con «solo este», solo en el elegido y 💾 Guardar guarda con un selector único.
+- [ ] Imán: al mover o estirar una caja a menos de ~6 px de un borde, del centro de la pantalla, del contenedor o de un hermano se pega y sale una guía azul. De más lejos no atrae. Con «Imán a bordes» desactivado no se pega.
+- [ ] «Guardar el ancho en: % del contenedor»: tras estirar, el ancho de la regla guardada está en %. Al girar la pantalla la caja mantiene su proporción respecto al contenedor.
+- [ ] 📋 Copiar estilo en un elemento y Pegar estilo en otro (también en otra página del sitio): copia colores, fondo, letra, bordes, esquinas y relleno, sin tocar el tamaño; «Pegar con tamaño» copia también ancho y alto. Pegar dos veces avisa de que ya tenía ese aspecto.
+- [ ] Tras 💾 Guardar el historial del elemento empieza de nuevo (↶ ya no recupera lo guardado).
+
