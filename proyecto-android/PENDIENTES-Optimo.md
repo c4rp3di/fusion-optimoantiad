@@ -239,3 +239,10 @@ Mantener activa (por sitio):
 - [ ] Importar `.user.js`: diálogo de revisión, avisos (`@require`, `GM_xmlhttpRequest`), instalar y cancelar.
 - [ ] Exportar/importar copia: nombre e interruptor se conservan.
 - [ ] Toque automático: Aviso / Consulta / Ambos en Aspecto; con Aviso no hay consulta periódica y aun así toca.
+
+## Estado a 1.84.0 — por probar
+- [ ] Panel de desarrollo › pestaña «Script» (entre Red y Almacén): aparece en modo profesional, no en sencillo.
+- [ ] «Tus scripts»: salen los del sitio, Pausar/Activar funciona en la página tras recargar; «＋ / Editar» abre la lista y al cerrarla la pestaña se actualiza sola.
+- [ ] «Scripts que carga la página»: salen los de archivo con dominio y «de otro dominio» en ámbar; los de en línea solo cuentan.
+- [ ] Bloquear un script de archivo → recargar → no carga (verlo en Red); «Quitar regla» lo devuelve.
+- [ ] Cambiar de página con la pestaña abierta: se vacía y se relee.
