@@ -242,6 +242,30 @@ class Rastreador(
     fun parar(motivo: String) {
         if (motivoParada == null) motivoParada = motivo
         hilo?.interrupt()
+        // Una lectura de red bloqueada no obedece a interrupt(): se cierra la conexión en curso (fuera del hilo principal).
+        val c = conexionActual
+        if (c != null) Thread { try { c.disconnect() } catch (e: Exception) { } }.start()
+    }
+
+    @Volatile
+    private var conexionActual: HttpURLConnection? = null
+
+    /** La interfaz ya no espera a este hilo (no obedecía): al acabar no guarda estado ni avisa, para no pisar un rastreo nuevo. */
+    @Volatile
+    private var silenciado = false
+
+    fun abandonar() {
+        silenciado = true
+        parar(motivoParada ?: "detenido")
+    }
+
+    /** Espera mientras esté en pausa (sin contar ese tiempo); sale al reanudar o al pedir parar. */
+    private fun esperarPausa() {
+        while (pausado && motivoParada == null) {
+            val ini = SystemClock.elapsedRealtime()
+            Thread.sleep(200)
+            msPausa += SystemClock.elapsedRealtime() - ini
+        }
     }
 
     private class Pagina(val url: String, val html: String)
@@ -282,6 +306,7 @@ class Rastreador(
         // Nunca direcciones de la red local o del propio móvil, salvo que el sitio de partida también lo sea.
         if (!RedSegura.permitido(hostDe(url), hostBase)) throw java.io.IOException("direccion privada")
         val c = URL(url).openConnection() as HttpURLConnection
+        conexionActual = c
         c.connectTimeout = 8000
         c.readTimeout = 10000
         c.instanceFollowRedirects = false
@@ -431,6 +456,8 @@ class Rastreador(
         var archivos = 0
         val antes = cola.size
         while (pendientes.isNotEmpty() && archivos < MAX_SITEMAPS && motivoParada == null) {
+            esperarPausa()
+            if (motivoParada != null) break
             val mapa = pendientes.removeFirst()
             if (!leidos.add(mapa) || !dentroDelAlcance(hostDe(mapa), hostInicio)) continue
             val bytes = descargarBytes(mapa, MAX_BYTES_SITEMAP, hostInicio) ?: continue
@@ -438,10 +465,12 @@ class Rastreador(
             val c = Sitemaps.interpretar(textoDeSitemap(bytes), MAX_URLS_SITEMAP)
             for (s in c.submapas) if (pendientes.size < 60) pendientes.addLast(s)
             for (m in c.medios) {
+                if (motivoParada != null) break
                 val e = Enlaces.clasificar(EnlaceCrudo(m, "", "", "", ""), hostInicio, "", cfg.propio, quiereOtros) ?: continue
                 anadirResultado(e, mapa, resultados)
             }
             for (pg in c.paginas) {
+                if (motivoParada != null) break
                 val e = Enlaces.clasificar(EnlaceCrudo(pg, "", "", "", ""), hostInicio, "", cfg.propio, quiereOtros)
                 if (e != null) {
                     anadirResultado(e, mapa, resultados)
@@ -518,8 +547,10 @@ class Rastreador(
             if (cfg.sitemaps && !cfg.soloPagina && estado == null) {
                 accionActual = "Leyendo sitemaps…"
                 val p0 = ProgresoRastreo(0, resultados.size, 0, cola.size, "", contTipo.copyOf(), repetidos, emptyList(), transcurrido(), 0)
-                principal.post { alProgreso(p0) }
+                principal.post { if (!silenciado) alProgreso(p0) }
+                val pausaAntes = msPausa
                 delSitemap = cargarSitemaps(hostInicio, resultados, vistas, cola)
+                t0 += msPausa - pausaAntes
                 accionActual = ""
             }
             while (cola.isNotEmpty()) {
@@ -536,7 +567,7 @@ class Rastreador(
                 if (intentos >= cfg.maxPaginas * 3) { motivo = "demasiados fallos"; break }
                 if (SystemClock.elapsedRealtime() - t0 > cfg.maxMs) { motivo = "tiempo agotado"; break }
                 if (resultados.size >= Enlaces.MAX_ENLACES) { motivo = "tope de enlaces"; break }
-                if (alGuardar != null && SystemClock.elapsedRealtime() - ultimoGuardado > 15000) {
+                if (alGuardar != null && !silenciado && SystemClock.elapsedRealtime() - ultimoGuardado > 15000) {
                     alGuardar.invoke(capturar())
                     ultimoGuardado = SystemClock.elapsedRealtime()
                 }
@@ -547,7 +578,7 @@ class Rastreador(
                 val pAntes = ProgresoRastreo(
                     paginas, resultados.size, minOf(prof, 999), cola.size, url, contTipo.copyOf(), repetidos, recientes.toList(), transcurrido(), delSitemap
                 )
-                principal.post { alProgreso(pAntes) }
+                principal.post { if (!silenciado) alProgreso(pAntes) }
                 val pagina = descargarPagina(url, hostInicio) ?: continue
                 paginas++
                 val titulo = RE_TITULO.find(pagina.html)?.let { limpio(it.groupValues[1], 120) } ?: ""
@@ -558,7 +589,7 @@ class Rastreador(
                     paginas, resultados.size, minOf(prof, 999), cola.size, pagina.url,
                     contTipo.copyOf(), repetidos, recientes.toList(), SystemClock.elapsedRealtime() - t0, delSitemap
                 )
-                principal.post { alProgreso(p) }
+                principal.post { if (!silenciado) alProgreso(p) }
                 if (cola.isNotEmpty() && cfg.pausaMs > 0) Thread.sleep(cfg.pausaMs)
             }
         } catch (e: InterruptedException) {
@@ -567,7 +598,7 @@ class Rastreador(
             motivo = "error"
         }
         var continuable = false
-        if (alGuardar != null) {
+        if (alGuardar != null && !silenciado) {
             if (motivo == "completo" || motivo == "descartado" || cola.isEmpty()) {
                 alGuardar.invoke(null)
             } else {
@@ -576,7 +607,7 @@ class Rastreador(
             }
         }
         val res = ResultadoRastreo(instantanea(), paginas, motivo, cfg.inicio, tituloInicio, continuable)
-        principal.post { alTerminar(res) }
+        if (!silenciado) principal.post { alTerminar(res) }
     }
 
     private fun anadirResultado(e: EnlaceEncontrado, origen: String, resultados: MutableMap<String, EnlaceEncontrado>) {
