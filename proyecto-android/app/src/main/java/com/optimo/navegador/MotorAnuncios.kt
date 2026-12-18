@@ -385,26 +385,38 @@ class MotorAnuncios(contexto: Context, private val ajustes: Ajustes) {
      * Canal de la página hacia la app para el toque automático. Solo en los sitios con reglas de toque, solo la ventana principal
      * y con un único mensaje sin contenido: la app no se fía de él (vuelve a buscar el elemento antes de tocar).
      */
-    private val conCanalToque = java.util.Collections.newSetFromMap(java.util.WeakHashMap<WebView, Boolean>())
+    /** Orígenes con los que se registró el canal del aviso en cada pestaña (con webkit 1.11 no se puede quitar ni ampliar). */
+    private val canalToque = java.util.WeakHashMap<WebView, Set<String>>()
+
+    /** ¿Están todos los sitios con toque automático cubiertos por el canal de [web]? Si no, ToqueAuto consulta aunque el método sea «Aviso». */
+    fun canalToqueCompleto(web: WebView): Boolean {
+        val hoy = ReglasUsuario.hostsConToques().flatMap { reglasDeOrigen(it) }.toSet()
+        val reg = canalToque[web] ?: return hoy.isEmpty()
+        return reg.containsAll(hoy)
+    }
 
     private fun instalarSenalToque(web: WebView, lista: MutableList<ScriptHandler>) {
         val hosts = ReglasUsuario.hostsConToques()
         if (hosts.isEmpty() || !WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)) return
         val js = leerTexto("toque_senal.js")
         if (js.isBlank()) return
-        // El canal se registra una sola vez por pestaña (con webkit 1.11 no se puede quitar); quién lo usa lo decide el guion,
-        // que solo se instala en los sitios con reglas de toque, y la app vuelve a comprobar el elemento por su cuenta.
-        if (web !in conCanalToque) {
+        // El canal solo existe en las páginas de los sitios con reglas de toque (nunca «*»: así el resto de webs no ve ningún objeto de
+        // Optimo ni puede detectarlo). Se registra una vez por pestaña (con webkit 1.11 no se puede quitar ni ampliar): si luego se añade
+        // otro sitio, ToqueAuto consulta en esa pestaña (canalToqueCompleto) y las pestañas nuevas ya lo incluyen.
+        if (web !in canalToque) {
+            val origenes = hosts.flatMap { reglasDeOrigen(it) }.toSet()
             try {
-                WebViewCompat.addWebMessageListener(web, NOMBRE_TOQUE, setOf("*")) { vista, _, _, esPrincipal, _ ->
+                WebViewCompat.addWebMessageListener(web, NOMBRE_TOQUE, origenes) { vista, _, _, esPrincipal, _ ->
                     if (esPrincipal) alSenalToque?.invoke(vista)
                 }
-                conCanalToque.add(web)
+                canalToque[web] = origenes
             } catch (e: Exception) {
                 return
             }
         }
+        val cubiertos = canalToque[web] ?: emptySet()
         for (h in hosts) {
+            if (!cubiertos.containsAll(reglasDeOrigen(h))) continue
             try {
                 lista.add(WebViewCompat.addDocumentStartJavaScript(web, js, reglasDeOrigen(h)))
             } catch (e: Exception) { }
