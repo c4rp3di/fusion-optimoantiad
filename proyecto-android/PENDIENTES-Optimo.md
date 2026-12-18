@@ -267,3 +267,6 @@ Mantener activa (por sitio):
 - [ ] Con sitios conservados: Datos por sitio › «Borrar cookies y datos de todos los sitios» → accounts.google.com, colab y mail.google.com pasan a 0 cookies (lista «Con cookies»), y los conservados siguen igual.
 - [ ] Borrar las cookies de un solo sitio (accounts.google.com) también las quita.
 - [ ] Tras borrar, iniciar sesión en Google en una pestaña normal y volver a conectar Drive en Colab.
+
+## Estado a 1.85.4 — por probar
+- [ ] «Borrar cookies y datos de todos los sitios» con sitios conservados: `cf_clearance` de yifytorrentyify.net desaparece y el aviso es «Cookies y datos de sitios borrados».
