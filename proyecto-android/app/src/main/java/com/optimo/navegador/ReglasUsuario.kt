@@ -11,8 +11,13 @@ class ReglaOcultar(val host: String, val sel: String)
 /** Regla de estilo: en el sitio [host] (y subdominios) se aplica la hoja CSS [css]. [nombre] es la etiqueta que ve el usuario. */
 class ReglaCss(val host: String, val nombre: String, val css: String)
 
-/** Script propio: en el sitio [host] (y subdominios) se ejecuta el JavaScript [js] al cargar cada página (solo en la ventana principal). */
-class ReglaJs(val host: String, val js: String)
+/**
+ * Script propio: en el sitio [host] (y subdominios) se ejecuta el JavaScript [js] al cargar cada página (solo en la ventana principal).
+ * Un sitio puede tener varios. [nombre] es la etiqueta del usuario (vacía: la de @name de su cabecera) y [activa] lo pausa sin borrarlo.
+ */
+class ReglaJs(val host: String, val js: String, val nombre: String = "", val activa: Boolean = true) {
+    val titulo: String get() = nombre.ifBlank { Userscripts.cabecera(js).nombre }.ifBlank { "Script" }
+}
 
 /** Bloqueo por URL: en las páginas de [sitio] (y subdominios) no se carga ninguna petición cuya URL contenga [patron] (en minúsculas). */
 class ReglaUrl(val sitio: String, val patron: String, val activa: Boolean = true)
@@ -205,6 +210,9 @@ object ReglasUsuario {
 
     fun hayToques(): Boolean = toques.any { it.activa }
 
+    /** Sitios con alguna regla de toque activa: solo ahí se instala el aviso de la página (MotorAnuncios.instalar). */
+    fun hostsConToques(): List<String> = toques.filter { it.activa }.map { it.host }.distinct()
+
     /** Reglas de toque que aplican a la página en [host] (las suyas y las de sus dominios padre). */
     fun toquesPara(host: String): List<ReglaToque> {
         val h = host.lowercase()
@@ -234,24 +242,45 @@ object ReglasUsuario {
     }
 
     /** Máximo de caracteres de un script propio. */
-    const val MAX_JS = 50000
+    const val MAX_JS = 200000
+
+    /** Máximo de scripts por sitio y en total. */
+    const val MAX_SCRIPTS_SITIO = 20
+    private const val MAX_SCRIPTS = 200
+
+    /** Nombre del script donde la consola de desarrollo (💾) va añadiendo código. */
+    const val NOMBRE_CONSOLA = "Consola"
 
     fun listaJs(): List<ReglaJs> = scripts
 
-    fun jsPropio(host: String): String {
-        val h = clave(host)
-        return scripts.firstOrNull { it.host == h }?.js ?: ""
-    }
+    /** Todos los scripts guardados exactamente para [host] (activos o no). */
+    fun scriptsDe(host: String): List<ReglaJs> = scripts.filter { it.host == clave(host) }
 
-    /** Fija (o, si [js] está vacío, borra) el script propio del sitio. Devuelve false si es demasiado largo. */
-    fun fijarJsPropio(host: String, js: String): Boolean {
+    /** Añade un script al sitio. Devuelve null si está vacío, es demasiado largo o ya hay demasiados. */
+    fun agregarJs(host: String, js: String, nombre: String = ""): ReglaJs? {
         val h = clave(host)
         val c = js.trim()
-        if (h.isEmpty() || c.length > MAX_JS) return false
-        scripts = scripts.filter { it.host != h }
-        if (c.isNotEmpty()) scripts = scripts + ReglaJs(h, c)
+        if (h.isEmpty() || c.isEmpty() || c.length > MAX_JS) return null
+        if (scripts.count { it.host == h } >= MAX_SCRIPTS_SITIO || scripts.size >= MAX_SCRIPTS) return null
+        val r = ReglaJs(h, c, nombre.trim().take(80))
+        scripts = scripts + r
         guardar()
-        return true
+        return r
+    }
+
+    /** Cambia el texto y el nombre de [r] conservando su estado. Devuelve el script nuevo, o null si no cabe. */
+    fun reemplazarJs(r: ReglaJs, js: String, nombre: String): ReglaJs? {
+        val c = js.trim()
+        if (c.isEmpty() || c.length > MAX_JS) return null
+        val n = ReglaJs(r.host, c, nombre.trim().take(80), r.activa)
+        scripts = scripts.map { if (it === r) n else it }
+        guardar()
+        return n
+    }
+
+    fun activarJs(r: ReglaJs, activa: Boolean) {
+        scripts = scripts.map { if (it === r) ReglaJs(r.host, r.js, r.nombre, activa) else it }
+        guardar()
     }
 
     fun quitarJs(r: ReglaJs) {
@@ -259,13 +288,28 @@ object ReglasUsuario {
         guardar()
     }
 
-    /** Scripts guardados exactamente para [host] (los de sus dominios padre los instala el origen de ese padre). */
-    fun jsDe(host: String): List<String> = scripts.filter { it.host == clave(host) }.map { it.js }
+    /**
+     * Desde la consola de desarrollo: añade [codigo] al final del script «Consola» del sitio (lo crea si no existe).
+     * 0 = hecho, 1 = ya estaba, 2 = no cabe.
+     */
+    fun anexarJsConsola(host: String, codigo: String): Int {
+        val h = clave(host)
+        val nuevo = codigo.trim()
+        if (h.isEmpty() || nuevo.isEmpty()) return 2
+        val previo = scripts.firstOrNull { it.host == h && it.nombre == NOMBRE_CONSOLA }
+        if (previo == null) return if (agregarJs(h, nuevo, NOMBRE_CONSOLA) != null) 0 else 2
+        if (previo.js.contains(nuevo)) return 1
+        val unido = previo.js + "\n\n" + (if (nuevo[0] in "([`+-/") ";" else "") + nuevo
+        return if (reemplazarJs(previo, unido, previo.nombre) != null) 0 else 2
+    }
 
-    /** Scripts del usuario que aplican a la página en [host] (el suyo y los de sus dominios padre). */
-    fun jsPara(host: String): List<String> {
+    /** Scripts activos guardados exactamente para [host] (los de sus dominios padre los instala el origen de ese padre). */
+    fun jsDe(host: String): List<ReglaJs> = scripts.filter { it.activa && it.host == clave(host) }
+
+    /** Scripts activos del usuario que aplican a la página en [host] (el suyo y los de sus dominios padre). */
+    fun jsPara(host: String): List<ReglaJs> {
         val h = host.lowercase()
-        return scripts.filter { h == it.host || h.endsWith("." + it.host) }.map { it.js }
+        return scripts.filter { it.activa && (h == it.host || h.endsWith("." + it.host)) }
     }
 
     /** Sitio normalizado: minúsculas y sin «www.» (la regla vale también para sus subdominios). */
@@ -350,7 +394,7 @@ object ReglasUsuario {
             j.optJSONArray("scripts")?.let {
                 for (i in 0 until it.length()) {
                     val x = it.getJSONObject(i)
-                    sj.add(ReglaJs(x.getString("host"), x.getString("js")))
+                    sj.add(ReglaJs(x.getString("host"), x.getString("js"), x.optString("nombre"), x.optBoolean("activa", true)))
                 }
             }
             val uj = ArrayList<ReglaUrl>()
@@ -398,7 +442,7 @@ object ReglasUsuario {
         for (r in estilos) e.put(JSONObject().put("host", r.host).put("nombre", r.nombre).put("css", r.css))
         j.put("estilos", e)
         val sj = JSONArray()
-        for (r in scripts) sj.put(JSONObject().put("host", r.host).put("js", r.js))
+        for (r in scripts) sj.put(JSONObject().put("host", r.host).put("js", r.js).put("nombre", r.nombre).put("activa", r.activa))
         j.put("scripts", sj)
         val uj = JSONArray()
         for (r in urls) uj.put(JSONObject().put("sitio", r.sitio).put("patron", r.patron).put("activa", r.activa))
@@ -439,8 +483,14 @@ object ReglasUsuario {
                 val x = sj.optJSONObject(i) ?: continue
                 val h = clave(x.optString("host"))
                 val js = x.optString("js")
-                // Como el CSS propio: un script por sitio; si ya hay uno, el de la copia no lo pisa.
-                if (h.isNotEmpty() && js.isNotBlank() && jsPropio(h).isEmpty() && fijarJsPropio(h, js)) n++
+                // Un script que ya está (mismo sitio y mismo texto) no se duplica; los demás se añaden.
+                if (h.isNotEmpty() && js.isNotBlank() && scripts.none { it.host == h && it.js == js.trim() }) {
+                    val nuevo = agregarJs(h, js, x.optString("nombre"))
+                    if (nuevo != null) {
+                        n++
+                        if (!x.optBoolean("activa", true)) activarJs(nuevo, false)
+                    }
+                }
             }
         }
         val uj = j.optJSONArray("urls")
@@ -495,7 +545,7 @@ object ReglasUsuario {
         for (r in estilos) if (r.host == h) e.put(JSONObject().put("host", r.host).put("nombre", r.nombre).put("css", r.css))
         j.put("estilos", e)
         val sj = JSONArray()
-        for (r in scripts) if (r.host == h) sj.put(JSONObject().put("host", r.host).put("js", r.js))
+        for (r in scripts) if (r.host == h) sj.put(JSONObject().put("host", r.host).put("js", r.js).put("nombre", r.nombre).put("activa", r.activa))
         j.put("scripts", sj)
         val uj = JSONArray()
         for (r in urls) if (r.sitio == h) uj.put(JSONObject().put("sitio", r.sitio).put("patron", r.patron).put("activa", r.activa))
