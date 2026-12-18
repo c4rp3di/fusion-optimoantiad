@@ -1,0 +1,131 @@
+package com.optimo.navegador
+
+/**
+ * Cabecera de un userscript (el bloque `// ==UserScript== … // ==/UserScript==`).
+ * Optimo entiende @name, @description, @match, @include, @exclude y @run-at. Lo demás se lee solo para avisar de lo que no admite
+ * (@require, permisos @grant que dan acceso a la red o al sistema).
+ */
+class CabeceraUserscript(
+    val hay: Boolean,
+    val nombre: String,
+    val descripcion: String,
+    val matches: List<String>,
+    val includes: List<String>,
+    val excludes: List<String>,
+    val runAt: String,
+    val grants: List<String>,
+    val requires: List<String>
+)
+
+/** En qué sitios quiere ejecutarse un script, según su cabecera. */
+class AlcanceUserscript(val hosts: List<String>, val global: Boolean, val indeterminado: Boolean)
+
+object Userscripts {
+
+    private val RX_BLOQUE = Regex("""//\s*==UserScript==([\s\S]*?)//\s*==/UserScript==""")
+    private val RX_LINEA = Regex("""^\s*//\s*@([\w:.-]+)(?:\s+(.*?))?\s*$""")
+    private val RX_PATRON = Regex("""^(\*|https?)://([^/]+)(/.*)?$""", RegexOption.IGNORE_CASE)
+
+    /** Permisos @grant que Optimo ofrece (o ignora sin problema). El resto se avisa al importar. */
+    private val GRANTS_OK = setOf(
+        "none", "unsafewindow", "gm_addstyle", "gm_getvalue", "gm_setvalue", "gm_deletevalue", "gm_listvalues", "gm_log", "gm_info",
+        "gm.getvalue", "gm.setvalue", "gm.deletevalue", "gm.listvalues", "gm.addstyle", "gm.log", "gm.info",
+        "gm_registermenucommand", "gm.registermenucommand", "gm_unregistermenucommand", "window.focus"
+    )
+
+    /** Lee la cabecera de [js]. Sin cabecera, [CabeceraUserscript.hay] es false y todo viene vacío. */
+    fun cabecera(js: String): CabeceraUserscript {
+        val m = RX_BLOQUE.find(js.take(30000)) ?: return CabeceraUserscript(false, "", "", emptyList(), emptyList(), emptyList(), "", emptyList(), emptyList())
+        var nombre = ""
+        var desc = ""
+        var runAt = ""
+        val mt = ArrayList<String>()
+        val inc = ArrayList<String>()
+        val exc = ArrayList<String>()
+        val gr = ArrayList<String>()
+        val rq = ArrayList<String>()
+        for (linea in m.groupValues[1].lines()) {
+            val l = RX_LINEA.find(linea) ?: continue
+            val clave = l.groupValues[1].lowercase()
+            val valor = l.groupValues[2].trim()
+            if (valor.isEmpty() && clave != "noframes") continue
+            when {
+                clave == "name" -> if (nombre.isEmpty()) nombre = valor
+                clave.startsWith("name:") -> {}
+                clave == "description" -> if (desc.isEmpty()) desc = valor
+                clave == "match" -> mt.add(valor)
+                clave == "include" -> inc.add(valor)
+                clave == "exclude" -> exc.add(valor)
+                clave == "run-at" -> if (runAt.isEmpty()) runAt = valor.lowercase()
+                clave == "grant" -> gr.add(valor)
+                clave == "require" -> rq.add(valor)
+            }
+        }
+        return CabeceraUserscript(true, nombre.take(80), desc.take(200), mt.take(50), inc.take(50), exc.take(50), runAt, gr, rq)
+    }
+
+    /** Momento de arranque que usa la plantilla: start, body o end (por defecto). */
+    fun arranque(c: CabeceraUserscript): String = when (c.runAt) {
+        "document-start" -> "start"
+        "document-body" -> "body"
+        else -> "end"
+    }
+
+    /** Avisos para el usuario antes de instalar: lo que el script pide y Optimo no ofrece. */
+    fun avisos(c: CabeceraUserscript): List<String> {
+        val r = ArrayList<String>()
+        if (c.requires.isNotEmpty()) {
+            r.add("Pide librerías con @require (" + c.requires.size + "): Optimo todavía no las carga, así que el script puede fallar.")
+        }
+        val raros = c.grants.map { it.trim() }.filter { it.isNotEmpty() && !GRANTS_OK.contains(it.lowercase()) }.distinct()
+        if (raros.isNotEmpty()) {
+            r.add("Usa funciones que Optimo no ofrece: " + raros.joinToString(", ") + ". Esa parte fallará con un mensaje en la consola.")
+        }
+        return r
+    }
+
+    /** Sitios que el script nombra en sus @match / @include: hosts normalizados, o «global» si pide todas las páginas. */
+    fun alcance(c: CabeceraUserscript): AlcanceUserscript {
+        val hosts = LinkedHashSet<String>()
+        var global = false
+        var raro = false
+        for (p in c.matches + c.includes) {
+            val t = p.trim()
+            if (t == "<all_urls>" || t == "*") {
+                global = true
+                continue
+            }
+            val m = RX_PATRON.find(t)
+            if (m == null) {
+                raro = true
+                continue
+            }
+            var h = m.groupValues[2].lowercase().substringBefore(':')
+            if (h == "*") {
+                global = true
+                continue
+            }
+            if (h.startsWith("*.")) h = h.substring(2)
+            if (h.contains('*') || h.isEmpty()) {
+                raro = true
+                continue
+            }
+            hosts.add(ReglasUsuario.clave(h))
+        }
+        return AlcanceUserscript(hosts.toList(), global, raro)
+    }
+
+    /** Frase corta con las páginas del script, para listas y diálogos. */
+    fun resumenPaginas(c: CabeceraUserscript): String {
+        val todas = c.matches + c.includes
+        if (todas.isEmpty()) return "Todo el sitio"
+        val s = todas.take(2).joinToString(" · ")
+        return if (todas.size > 2) s + " (+" + (todas.size - 2) + ")" else s
+    }
+
+    fun resumenArranque(c: CabeceraUserscript): String = when (arranque(c)) {
+        "start" -> "al empezar a cargar"
+        "body" -> "en cuanto existe el cuerpo de la página"
+        else -> "al terminar de leer la página"
+    }
+}
