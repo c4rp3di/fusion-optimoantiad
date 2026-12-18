@@ -3907,18 +3907,18 @@ class MainActivity : Activity() {
         ScriptsSitio(this, paleta, anfitrionScripts, p, sitio).mostrar()
     }
 
-    private val anfitrionScripts = object : AnfitrionScripts, ConAviso by comun {
-        override fun reinstalar() = reinstalarAnuncios()
+    private val anfitrionScripts: AnfitrionScripts = object : AnfitrionScripts, ConAviso by comun {
+        override fun reinstalar() { reinstalarAnuncios() }
 
         override fun probar(p: Pestana, js: String, alTerminar: (String?) -> Unit) {
             val w = p.web
             if (w == null) alTerminar("no hay página abierta para probarlo") else anuncios.probarJs(w, js, alTerminar)
         }
 
-        override fun importar(sitio: String, alVolver: () -> Unit) = importarScript.elegir(sitio, alVolver)
+        override fun importar(sitio: String, alVolver: () -> Unit) { importarScript.elegir(sitio, alVolver) }
     }
 
-    private val importarScript by lazy { ImportarUserscript(this, paleta, anfitrionScripts) }
+    private val importarScript: ImportarUserscript by lazy { ImportarUserscript(this, paleta, anfitrionScripts) }
 
     private val anfitrionCapas = object : AnfitrionCapas, ConAviso by comun, ConAnuncios by comun {
         override fun scriptMuros(): String = anuncios.scriptMuros()
