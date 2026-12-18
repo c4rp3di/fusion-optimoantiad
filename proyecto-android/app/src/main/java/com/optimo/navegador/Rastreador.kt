@@ -214,7 +214,16 @@ class Rastreador(
     private var accionActual = ""
 
     /** Tiempo de rastreo en marcha (sin contar las pausas), para que el reloj avance aunque una página tarde. */
-    fun transcurrido(): Long = if (inicioMs == 0L) 0L else (SystemClock.elapsedRealtime() - inicioMs - msPausa).coerceAtLeast(0L)
+    fun transcurrido(): Long {
+        if (inicioMs == 0L) return 0L
+        val ahora = SystemClock.elapsedRealtime()
+        // Pausa en curso: el reloj se detiene al pulsar «Pausar», aunque el hilo siga acabando una descarga.
+        val enCurso = if (pausado && pausaDesde > 0L) ahora - pausaDesde else 0L
+        return (ahora - inicioMs - msPausa - enCurso).coerceAtLeast(0L)
+    }
+
+    @Volatile
+    private var pausaDesde = 0L
 
     /** Qué está haciendo ahora (leer sitemaps, bajar una página); vacío si nada especial. */
     val haciendo: String get() = accionActual
@@ -224,10 +233,15 @@ class Rastreador(
 
     /** Detiene el rastreo sin perder lo encontrado; el tiempo en pausa no cuenta para el tope de minutos. */
     fun pausar() {
+        if (pausado) return
+        pausaDesde = SystemClock.elapsedRealtime()
         pausado = true
     }
 
     fun reanudar() {
+        if (!pausado) return
+        if (pausaDesde > 0L) msPausa += SystemClock.elapsedRealtime() - pausaDesde
+        pausaDesde = 0L
         pausado = false
     }
 
@@ -259,13 +273,9 @@ class Rastreador(
         parar(motivoParada ?: "detenido")
     }
 
-    /** Espera mientras esté en pausa (sin contar ese tiempo); sale al reanudar o al pedir parar. */
+    /** Espera mientras esté en pausa; sale al reanudar o al pedir parar. El tiempo en pausa lo descuenta [pausar]/[reanudar]. */
     private fun esperarPausa() {
-        while (pausado && motivoParada == null) {
-            val ini = SystemClock.elapsedRealtime()
-            Thread.sleep(200)
-            msPausa += SystemClock.elapsedRealtime() - ini
-        }
+        while (pausado && motivoParada == null) Thread.sleep(200)
     }
 
     private class Pagina(val url: String, val html: String)
@@ -540,32 +550,23 @@ class Rastreador(
             tituloInicio, HashMap(variantesPorRuta), paginasAntes + paginas
         )
         var motivo = "completo"
-        var t0 = SystemClock.elapsedRealtime()
-        inicioMs = t0
+        inicioMs = SystemClock.elapsedRealtime()
         val limiteProf = if (cfg.soloPagina) 0 else if (cfg.profMax <= 0) Int.MAX_VALUE else cfg.profMax
         try {
             if (cfg.sitemaps && !cfg.soloPagina && estado == null) {
                 accionActual = "Leyendo sitemaps…"
                 val p0 = ProgresoRastreo(0, resultados.size, 0, cola.size, "", contTipo.copyOf(), repetidos, emptyList(), transcurrido(), 0)
                 principal.post { if (!silenciado) alProgreso(p0) }
-                val pausaAntes = msPausa
                 delSitemap = cargarSitemaps(hostInicio, resultados, vistas, cola)
-                t0 += msPausa - pausaAntes
                 accionActual = ""
             }
             while (cola.isNotEmpty()) {
-                while (pausado && motivoParada == null) {
-                    val ini = SystemClock.elapsedRealtime()
-                    Thread.sleep(200)
-                    val d = SystemClock.elapsedRealtime() - ini
-                    t0 += d
-                    msPausa += d
-                }
+                esperarPausa()
                 val parada = motivoParada
                 if (parada != null) { motivo = parada; break }
                 if (paginas >= cfg.maxPaginas) { motivo = "tope de páginas"; break }
                 if (intentos >= cfg.maxPaginas * 3) { motivo = "demasiados fallos"; break }
-                if (SystemClock.elapsedRealtime() - t0 > cfg.maxMs) { motivo = "tiempo agotado"; break }
+                if (transcurrido() > cfg.maxMs) { motivo = "tiempo agotado"; break }
                 if (resultados.size >= Enlaces.MAX_ENLACES) { motivo = "tope de enlaces"; break }
                 if (alGuardar != null && !silenciado && SystemClock.elapsedRealtime() - ultimoGuardado > 15000) {
                     alGuardar.invoke(capturar())
@@ -587,7 +588,7 @@ class Rastreador(
                 procesarPagina(pagina, titulo, prof, limiteProf, hostInicio, resultados, vistas, cola)
                 val p = ProgresoRastreo(
                     paginas, resultados.size, minOf(prof, 999), cola.size, pagina.url,
-                    contTipo.copyOf(), repetidos, recientes.toList(), SystemClock.elapsedRealtime() - t0, delSitemap
+                    contTipo.copyOf(), repetidos, recientes.toList(), transcurrido(), delSitemap
                 )
                 principal.post { if (!silenciado) alProgreso(p) }
                 if (cola.isNotEmpty() && cfg.pausaMs > 0) Thread.sleep(cfg.pausaMs)
