@@ -1255,7 +1255,24 @@
     document.documentElement.appendChild(ov);
     return ov;
   }
+  // Nodo resaltado: el recuadro es fixed, así que se recoloca al desplazar o redimensionar.
+  var ovNodo = null, ovRaf = 0, ovEscucha = false;
+  function ovSeguir() {
+    if (ovRaf) return;
+    ovRaf = requestAnimationFrame(function () {
+      ovRaf = 0;
+      try {
+        if (ovNodo && ovNodo.isConnected && ov && ov.style.display !== 'none') pintar(ovNodo);
+      } catch (e) { }
+    });
+  }
   function pintar(n) {
+    ovNodo = n;
+    if (!ovEscucha) {
+      ovEscucha = true;
+      window.addEventListener('scroll', ovSeguir, { capture: true, passive: true });
+      window.addEventListener('resize', ovSeguir, { passive: true });
+    }
     var o = overlay(), r = n.getBoundingClientRect();
     o.style.display = 'block';
     o.style.left = r.left + 'px'; o.style.top = r.top + 'px';
@@ -1276,6 +1293,7 @@
     } catch (e) { return 'Error: ' + e.message; }
   }
   function quitarResalte() {
+    ovNodo = null;
     try { if (ov) ov.style.display = 'none'; } catch (e) { }
     return 'ok';
   }
