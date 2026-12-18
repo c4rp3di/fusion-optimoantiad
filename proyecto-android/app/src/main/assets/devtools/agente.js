@@ -5,6 +5,24 @@
     if (window.__optimoDev) return;
   } catch (e) { return; }
 
+  // Librerías como Prototype.js redefinen Array.prototype.toJSON y devuelven un TEXTO en vez de la lista: cada lista dentro de un
+  // JSON.stringify llegaría a la app como un texto con comillas y rompería su lectura. Dentro del agente se usa esta versión, que
+  // quita ese método solo mientras convierte y lo devuelve después.
+  var JSON = (function (R) {
+    return {
+      parse: function () { return R.parse.apply(R, arguments); },
+      stringify: function () {
+        var a = Array.prototype.toJSON, hay = typeof a === 'function';
+        try {
+          if (hay) Array.prototype.toJSON = undefined;
+          return R.stringify.apply(R, arguments);
+        } finally {
+          if (hay) Array.prototype.toJSON = a;
+        }
+      }
+    };
+  })(window.JSON);
+
   var NONCE = '__NONCE__';
   var MARCA = '\u2063' + NONCE + '\u2063';
   var MAX = 500;
