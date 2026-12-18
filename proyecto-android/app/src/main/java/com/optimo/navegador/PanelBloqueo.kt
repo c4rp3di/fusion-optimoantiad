@@ -191,7 +191,7 @@ class PanelBloqueo(
             val q = consulta.trim().lowercase()
             val ocultar = ReglasUsuario.listaOcultar().filter { (sitio == null || it.host == sitio) && (q.isEmpty() || (it.host + " " + it.sel).lowercase().contains(q)) }
             val estilos = ReglasUsuario.listaCss().filter { (sitio == null || it.host == sitio) && (q.isEmpty() || (it.host + " " + it.nombre).lowercase().contains(q)) }
-            val scripts = ReglasUsuario.listaJs().filter { (sitio == null || it.host == sitio) && (q.isEmpty() || (it.host + " script").lowercase().contains(q)) }
+            val scripts = ReglasUsuario.listaJs().filter { (sitio == null || it.host == sitio) && (q.isEmpty() || (it.host + " script " + it.titulo).lowercase().contains(q)) }
             val urls = ReglasUsuario.listaUrls().filter { (sitio == null || it.sitio == sitio) && (q.isEmpty() || (it.sitio + " " + it.patron + " url").lowercase().contains(q)) }
             val toques = ReglasUsuario.listaToques().filter { (sitio == null || it.host == sitio) && (q.isEmpty() || (it.host + " " + it.texto + " " + it.selector + " toque").lowercase().contains(q)) }
             val permisos = ReglasUsuario.listaPermisos().filter { (sitio == null || it.sitio == sitio) && (q.isEmpty() || (it.sitio + " " + it.dominio).lowercase().contains(q)) }
@@ -227,11 +227,17 @@ class PanelBloqueo(
                 }
             }
             if (scripts.isNotEmpty()) {
-                hoja.seccion("Scripts propios · " + scripts.size)
+                hoja.seccion("Scripts · " + scripts.size)
                 for (r in scripts) {
                     val lineas = r.js.lines().size
-                    hoja.fila("Script de " + r.host, lineas.toString() + (if (lineas == 1) " línea" else " líneas"), "Quitar", aviso = true, icono = "🧩") {
-                        confirmar("Quitar script", "Se borrará el script propio de " + r.host + ".", "Quitar") {
+                    hoja.interruptor(r.titulo, r.host + " · " + lineas + (if (lineas == 1) " línea" else " líneas"), r.activa) { v ->
+                        ReglasUsuario.activarJs(r, v)
+                        g.reinstalarAnuncios()
+                        g.avisar(if (v) "Script activado. Recarga la página" else "Script pausado. Recarga la página")
+                        repintar()
+                    }
+                    hoja.fila("Quitar «" + r.titulo + "»", r.host, "Quitar", aviso = true, icono = "🧩") {
+                        confirmar("Quitar script", "Se borrará el script «" + r.titulo + "» de " + r.host + ".", "Quitar") {
                             ReglasUsuario.quitarJs(r)
                             g.reinstalarAnuncios()
                             g.avisar("Script quitado. Recarga las páginas abiertas")
@@ -263,12 +269,14 @@ class PanelBloqueo(
                     val que = if (r.texto.isNotEmpty()) "texto «" + r.texto + "»" else "selector " + r.selector
                     hoja.interruptor("Tocar " + que, r.host + (if (r.texto.isNotEmpty() && r.selector.isNotEmpty()) " · " + r.selector else ""), r.activa) { v ->
                         ReglasUsuario.activarToque(r, v)
+                        g.reinstalarAnuncios()
                         g.avisar(if (v) "Toque automático activado" else "Toque automático pausado")
                         repintar()
                     }
                     hoja.fila("Quitar el toque de " + r.host, que, "Quitar", aviso = true, icono = "👆") {
                         confirmar("Quitar toque automático", "Optimo dejará de tocar solo ese elemento en " + r.host + ".", "Quitar") {
                             ReglasUsuario.quitarToque(r)
+                            g.reinstalarAnuncios()
                             g.avisar("Toque automático quitado")
                             repintar()
                         }
