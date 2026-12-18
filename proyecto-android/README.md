@@ -1379,3 +1379,11 @@ Para que una pestaña (p. ej. un cuaderno de Colab con una celda en marcha) siga
 - **Opciones:** mantener proporción; qué hacer si el contenido no cabe (visible, recortar, desplazamiento); ajuste fino con botones (paso de 1, 4 o 16 px) y medida en vivo.
 - Todo se ve en vivo, se deshace con ↶ y se guarda como una sola regla del sitio con 💾 (tamaños en px).
 
+## 1.82.5 — Estilo rápido: pasos, ámbito, imán, porcentaje y copiar/pegar
+
+- **Deshacer y rehacer por pasos** (↶ ↷ en la cabecera del Estilo rápido y de Redimensionar): cada ajuste, cada atajo y cada arrastre de asa es un paso. «Quitar todos los cambios» sigue existiendo y también se puede deshacer con ↶. Al guardar con 💾 el historial del elemento empieza de nuevo.
+- **Aplicar a «todos los parecidos» o «solo este»:** cuando el selector coincide con varios elementos, el Estilo rápido ofrece las dos opciones. Con «todos» el cambio se ve ya en todos los que se guardarán; con «solo este» se guarda con un selector único.
+- **Imán a bordes** al arrastrar con las asas: se pega al borde y al centro de la pantalla, del contenedor y de los hermanos, solo a menos de 6 px, con una guía azul. Se puede desactivar con «Imán a bordes» (no actúa con «Mantener proporción»).
+- **Ancho en porcentaje:** «Guardar el ancho en: % del contenedor» guarda el ancho relativo al contenedor (si el contenedor no lo admite, por ejemplo una rejilla, se queda en px). El alto siempre va en px.
+- **Copiar y pegar estilo** entre elementos: colores, fondo, letra, bordes, esquinas, relleno, sombras y atajos; «Pegar con tamaño» copia también el ancho y el alto. Lo copiado se conserva al cambiar de elemento y de página, y pegar se deshace de una vez.
+
