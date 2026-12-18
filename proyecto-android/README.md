@@ -1387,3 +1387,11 @@ Para que una pestaña (p. ej. un cuaderno de Colab con una celda en marcha) siga
 - **Ancho en porcentaje:** «Guardar el ancho en: % del contenedor» guarda el ancho relativo al contenedor (si el contenedor no lo admite, por ejemplo una rejilla, se queda en px). El alto siempre va en px.
 - **Copiar y pegar estilo** entre elementos: colores, fondo, letra, bordes, esquinas, relleno, sombras y atajos; «Pegar con tamaño» copia también el ancho y el alto. Lo copiado se conserva al cambiar de elemento y de página, y pegar se deshace de una vez.
 
+
+## 1.83.0 — Varios scripts por sitio, cabecera de userscript, importar .user.js y toque por aviso
+
+- **Varios scripts por sitio:** cada script tiene nombre e interruptor propio (Menú › Esta página › Scripts, y en el panel del candado). Cada uno se inyecta por separado: un error de sintaxis en uno no impide que funcionen los demás. Los scripts de la versión anterior se migran solos; 💾 de la consola guarda en el script «Consola».
+- **Cabecera de userscript:** se entienden `@name`, `@match`, `@include`, `@exclude` y `@run-at` (`document-start`, `document-body`, `document-end`/`idle`). Se comparan con la dirección sin `#fragmento`, también en páginas que cambian de URL sin recargar. «Probar» ignora los patrones. API mínima: `GM_addStyle`, `GM_getValue/setValue/deleteValue/listValues`, `GM_log`, `GM_info`, `GM.*` y `unsafeWindow`; el resto (`GM_xmlhttpRequest`, `@require`, etc.) avisa de que no está disponible.
+- **Importar `.user.js`** desde el móvil: se muestra una revisión (nombre, sitios, cuándo se ejecuta, avisos y el código) antes de instalar. Un script global se instala solo en el sitio actual.
+- **Toque automático por aviso:** la página avisa de que cambió algo (MutationObserver, transiciones, carga) y la app vuelve a buscar el elemento por su cuenta. Ajuste en Aspecto › Toque automático: «Aviso de la página», «Consulta» (el intervalo de siempre) o «Ambos» (por defecto, aviso + consulta de 1 s).
+- Pruebas: `probar_script_propio.py` y `probar_toque_auto.py` ampliados.
