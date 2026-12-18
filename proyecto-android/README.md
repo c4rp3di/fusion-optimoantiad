@@ -1431,3 +1431,9 @@ Para que una pestaña (p. ej. un cuaderno de Colab con una celda en marcha) siga
 - **App:** `sondearRed` lee la lista aunque llegue como texto; `AgenteDev.llamar` ignora (en vez de cerrar la app) una respuesta mal formada.
 - **Pestaña Script:** la lista se arma a mano para que tampoco falle en esas webs.
 - Prueba nueva: `pruebas/scripts/probar_agente_prototype.py`.
+
+## 1.85.3 — Borrar cookies sitio por sitio ahora quita también las de Google (__Secure-/__Host-)
+
+- **Fallo (ya existía):** con sitios «conservados» el borrado global («Borrar cookies y datos de todos los sitios») va sitio por sitio, y `LimpiezaDatos.borrarCookie` caducaba cada cookie con `setCookie(... Max-Age=0; Path=/…)` **sin el atributo `Secure`**. Chromium rechaza (también para caducar) las cookies con prefijo `__Secure-` y `__Host-` si no llevan `Secure`, que son casi todas las de `accounts.google.com`. El aviso decía «borrados» y las cookies seguían (capturas del usuario: accounts.google.com seguía con 12 cookies), con la sesión de Google a medias, lo que provoca el bucle `ERR_TOO_MANY_REDIRECTS` en ServiceLogin.
+- **Arreglo:** se prueban las variantes con y sin `Secure`, y `Expires` en el pasado además de `Max-Age=0`. Sirve también para «Borrar cookies» de un solo sitio.
+- **Aviso honesto:** `borrarCookiesYAlmacenamiento` devuelve cuántas cookies de sitios no conservados siguen ahí; si quedan, el aviso lo dice en vez de «borrados».
