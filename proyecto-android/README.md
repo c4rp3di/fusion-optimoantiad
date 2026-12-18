@@ -1418,3 +1418,16 @@ Para que una pestaña (p. ej. un cuaderno de Colab con una celda en marcha) siga
 - Se muestra por partes de ~30 000 caracteres (◀ ▶) para que un texto grande no bloquee la pantalla.
 - Código nuevo: `CodigoScript.kt` (descarga, tamaños, partes, `FormateadorJs`) y el visor en `VistaScripts.kt`.
 - Prueba nueva: `node pruebas/scripts/probar_formatear.js` (967 JS reales: el resultado compila y conserva exactamente los mismos símbolos).
+
+## 1.85.1 — El canal del toque por aviso ya no se ofrece a todas las webs
+
+- Revisión de seguridad de las versiones 1.80–1.85. Fallo encontrado en la 1.83.0: el canal `__optimoToque` (aviso de la página a la app) se registraba con origen «*», lo que lo dejaba visible en **todas** las webs: cualquiera podía detectar que se usa Optimo (justo lo que se quitó al eliminar X-Requested-With) y mandar avisos.
+- Ahora el canal solo se registra con los orígenes de los sitios que tienen reglas de toque; en el resto de webs no existe ningún objeto. Si después se añade una regla en otro sitio, en las pestañas ya abiertas el toque se hace por consulta (1 s) aunque el método sea «Aviso»; las pestañas nuevas ya incluyen el sitio.
+
+## 1.85.2 — Webs con Prototype.js ya no cierran la app desde las herramientas de desarrollo
+
+- **Fallo (ya existía):** en webs que cargan Prototype.js (p. ej. thepiratebay) `Array.prototype.toJSON` devuelve un texto, así que cada lista dentro de un `JSON.stringify` llegaba a la app como un texto con comillas; `sondearRed` hacía `getJSONArray("e")` y la app se cerraba con `JSONException`. Una web podía por tanto cerrar Optimo con el panel de Red abierto.
+- **Agente:** `agente.js` usa su propio `JSON.stringify` que quita `Array.prototype.toJSON` solo mientras convierte y lo restituye.
+- **App:** `sondearRed` lee la lista aunque llegue como texto; `AgenteDev.llamar` ignora (en vez de cerrar la app) una respuesta mal formada.
+- **Pestaña Script:** la lista se arma a mano para que tampoco falle en esas webs.
+- Prueba nueva: `pruebas/scripts/probar_agente_prototype.py`.
