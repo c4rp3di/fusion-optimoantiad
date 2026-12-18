@@ -297,21 +297,32 @@ class MotorAnuncios(contexto: Context, private val ajustes: Ajustes) {
     }
 
     /**
-     * Script con los «Script propio» [codigos]. Cada uno va en su plantilla (`script_propio.js`): se ejecuta al terminar de leer la
-     * página, o antes con `// @run-at document-start`. Con [instalado] (visitas) lleva una marca contra duplicados y respeta la
-     * pausa del bloqueo; sin él (botón «Probar») se ejecuta siempre.
+     * Un guion por cada script propio de [scripts], cada uno en su plantilla (`script_propio.js`) con lo que dice su cabecera:
+     * @match/@include/@exclude (en qué páginas), @run-at (cuándo) y @name. Van separados para que un error de sintaxis en uno no
+     * impida a los demás. Con [instalado] (visitas) llevan una marca contra duplicados y respetan la pausa del bloqueo; sin él
+     * (botón «Probar») se ejecutan siempre y sin mirar las páginas.
      */
-    fun guionJs(codigos: List<String>, instalado: Boolean): String? {
-        if (codigos.isEmpty()) return null
+    fun guionJs(scripts: List<ReglaJs>, instalado: Boolean): List<String> {
+        if (scripts.isEmpty()) return emptyList()
         val plantilla = leerTexto("script_propio.js")
-        if (plantilla.isBlank()) return null
-        val sb = StringBuilder()
-        for (c in codigos) {
-            val arranca = RX_RUNAT.find(c.take(3000))?.groupValues?.get(1) == "document-start"
+        if (plantilla.isBlank()) return emptyList()
+        val salida = ArrayList<String>()
+        for (r in scripts) {
+            val c = r.js
+            val cab = Userscripts.cabecera(c)
             val clave = if (instalado) JSONObject.quote("__optimoJs_" + c.hashCode()) else "''"
-            sb.append(plantilla.replace("__CLAVE__", clave).replace("__ARRANCAR__", arranca.toString()).replace("__CODIGO__", c)).append('\n')
+            val js = plantilla
+                .replace("__CLAVE__", clave)
+                .replace("__NOMBRE__", JSONObject.quote(r.titulo))
+                .replace("__MATCH__", JSONArray(cab.matches).toString())
+                .replace("__INCLUDE__", JSONArray(cab.includes).toString())
+                .replace("__EXCLUDE__", JSONArray(cab.excludes).toString())
+                .replace("__ARRANQUE__", JSONObject.quote(Userscripts.arranque(cab)))
+                .replace("__FORZAR__", (!instalado).toString())
+                .replace("__CODIGO__", c)
+            salida.add(if (instalado) conPausa(js) else js)
         }
-        return if (instalado) conPausa(sb.toString()) else sb.toString()
+        return salida
     }
 
     /**
@@ -327,7 +338,7 @@ class MotorAnuncios(contexto: Context, private val ajustes: Ajustes) {
             if (r != null && r != "ok") {
                 alTerminar(r)
             } else {
-                guionJs(listOf(js), false)?.let { web.evaluateJavascript(it, null) }
+                for (g in guionJs(listOf(ReglaJs("", js)), false)) web.evaluateJavascript(g, null)
                 alTerminar(null)
             }
         }
@@ -366,6 +377,40 @@ class MotorAnuncios(contexto: Context, private val ajustes: Ajustes) {
         if (sitio == "*") setOf("*")
         else setOf("https://$sitio", "https://*.$sitio", "http://$sitio", "http://*.$sitio")
 
+    /** Lo rellena MainActivity: la página de [web] avisó de que algo cambió (ver ToqueAuto.senal). Hilo principal. */
+    @Volatile
+    var alSenalToque: ((WebView) -> Unit)? = null
+
+    /**
+     * Canal de la página hacia la app para el toque automático. Solo en los sitios con reglas de toque, solo la ventana principal
+     * y con un único mensaje sin contenido: la app no se fía de él (vuelve a buscar el elemento antes de tocar).
+     */
+    private val conCanalToque = java.util.Collections.newSetFromMap(java.util.WeakHashMap<WebView, Boolean>())
+
+    private fun instalarSenalToque(web: WebView, lista: MutableList<ScriptHandler>) {
+        val hosts = ReglasUsuario.hostsConToques()
+        if (hosts.isEmpty() || !WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)) return
+        val js = leerTexto("toque_senal.js")
+        if (js.isBlank()) return
+        // El canal se registra una sola vez por pestaña (con webkit 1.11 no se puede quitar); quién lo usa lo decide el guion,
+        // que solo se instala en los sitios con reglas de toque, y la app vuelve a comprobar el elemento por su cuenta.
+        if (web !in conCanalToque) {
+            try {
+                WebViewCompat.addWebMessageListener(web, NOMBRE_TOQUE, setOf("*")) { vista, _, _, esPrincipal, _ ->
+                    if (esPrincipal) alSenalToque?.invoke(vista)
+                }
+                conCanalToque.add(web)
+            } catch (e: Exception) {
+                return
+            }
+        }
+        for (h in hosts) {
+            try {
+                lista.add(WebViewCompat.addDocumentStartJavaScript(web, js, reglasDeOrigen(h)))
+            } catch (e: Exception) { }
+        }
+    }
+
     /** (Re)instala los scripts de inicio en [web]; llamar al crear la pestaña y al cambiar ajustes. */
     fun instalar(web: WebView) {
         manejadores.remove(web)?.forEach { try { it.remove() } catch (e: Exception) { } }
@@ -396,11 +441,14 @@ class MotorAnuncios(contexto: Context, private val ajustes: Ajustes) {
         }
         // Scripts propios por sitio: el origen de cada sitio cubre también sus subdominios.
         for (h in ReglasUsuario.hostsConReglas()) {
-            val js = guionJs(ReglasUsuario.jsDe(h), true) ?: continue
-            try {
-                lista.add(WebViewCompat.addDocumentStartJavaScript(web, js, reglasDeOrigen(h)))
-            } catch (e: Exception) { }
+            for (js in guionJs(ReglasUsuario.jsDe(h), true)) {
+                try {
+                    lista.add(WebViewCompat.addDocumentStartJavaScript(web, js, reglasDeOrigen(h)))
+                } catch (e: Exception) { }
+            }
         }
+        // Toque automático: aviso de la página (una señal sin datos) solo en los sitios con reglas de toque.
+        instalarSenalToque(web, lista)
         // Reproducción en segundo plano: la página no se entera de que se oculta (solo en YouTube).
         val fondo = guionFondo()
         if (fondo != null) {
@@ -459,7 +507,7 @@ new MutationObserver(fix).observe(document.documentElement,{childList:true,subtr
             guion(reglas.tecnicasPara(host), host)?.let { web.evaluateJavascript(it, null) }
         }
         guionUsuario(host)?.let { web.evaluateJavascript(it, null) }
-        guionJs(ReglasUsuario.jsPara(host), true)?.let { web.evaluateJavascript(it, null) }
+        for (g in guionJs(ReglasUsuario.jsPara(host), true)) web.evaluateJavascript(g, null)
         if (FONDO_HOSTS.any { host == it || host.endsWith(".$it") }) {
             guionFondo()?.let { web.evaluateJavascript(it, null) }
         }
@@ -479,6 +527,9 @@ new MutationObserver(fix).observe(document.documentElement,{childList:true,subtr
             TecnicaAnuncios("css", "Ocultar huecos de anuncios (CSS)")
         )
 
+        /** Nombre del objeto que ve la página para avisar al toque automático. */
+        private const val NOMBRE_TOQUE = "__optimoToque"
+
         const val VAST_VACIO = "<?xml version=\"1.0\" encoding=\"UTF-8\"?><VAST version=\"3.0\"></VAST>"
         const val VMAP_VACIO = "<?xml version=\"1.0\" encoding=\"UTF-8\"?><vmap:VMAP xmlns:vmap=\"http://www.iab.net/videosuite/vmap\" version=\"1.0\"></vmap:VMAP>"
 
@@ -495,9 +546,6 @@ new MutationObserver(fix).observe(document.documentElement,{childList:true,subtr
 
         val CSS_GENERICO: String = SELECTORES.joinToString(",") +
             "{display:none!important;height:0!important;min-height:0!important;margin:0!important;padding:0!important}"
-
-        /** Cabecera de userscript que adelanta el arranque del script propio (`// @run-at document-start`). */
-        private val RX_RUNAT = Regex("""@run-at\s+(\S+)""")
 
         /**
          * Una hoja CSS por regla del usuario. Se usan hojas construibles (adoptedStyleSheets), que no bloquea la política CSP de las
