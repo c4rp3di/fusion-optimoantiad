@@ -1438,6 +1438,11 @@ Para que una pestaña (p. ej. un cuaderno de Colab con una celda en marcha) siga
 - **Arreglo:** se prueban las variantes con y sin `Secure`, y `Expires` en el pasado además de `Max-Age=0`. Sirve también para «Borrar cookies» de un solo sitio.
 - **Aviso honesto:** `borrarCookiesYAlmacenamiento` devuelve cuántas cookies de sitios no conservados siguen ahí; si quedan, el aviso lo dice en vez de «borrados».
 
+## 1.85.5 — El resalte del elemento sigue a la página al desplazar
+
+- **Fallo:** el recuadro azul del elemento elegido en «Elementos» es `position:fixed` y se pintaba una sola vez; al hacer scroll en la página se quedaba quieto en pantalla en vez de acompañar al elemento.
+- **Arreglo (`assets/devtools/agente.js`):** `pintar` recuerda el nodo resaltado y lo recoloca (un `requestAnimationFrame` por tanda) al `scroll` (también el de contenedores internos) y al `resize`. `quitarResalte` olvida el nodo. No cambia nada más del agente.
+
 ## 1.85.4 — Cookies particionadas (Cloudflare) y aviso más corto
 
 - Tras la 1.85.3 solo quedaba `cf_clearance` (Cloudflare) de un sitio no conservado: son cookies **particionadas** (`Partitioned`, CHIPS) y su clave incluye la partición, así que caducarlas sin ese atributo no las alcanza. `borrarCookie` prueba también la variante `; Secure; SameSite=None; Partitioned`.
