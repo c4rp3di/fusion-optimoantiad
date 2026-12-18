@@ -167,35 +167,4 @@ class CapasPagina(
         h.boton("Cancelar") { h.cerrar() }
         h.mostrar()
     }
-
-    /**
-     * Editor del script propio de un sitio. [probar] ejecuta el texto en la página abierta sin guardarlo y avisa del error de
-     * sintaxis, si lo hay. [alGuardar] recibe el texto (vacío = borrar).
-     */
-    fun editarScript(
-        privada: Boolean, titulo: String, inicial: String, probar: (String) -> Unit, alGuardar: (String) -> Unit
-    ) {
-        val h = Hoja(act, paleta, privada)
-        h.teclado(true)
-        h.encabezado(titulo)
-        val campo = h.campoMultilinea("document.querySelector('.modal')?.remove();", inicial, 10)
-        h.nota(
-            "Se ejecuta en la ventana principal al terminar de cargar la página; con // @run-at document-start, antes. " +
-                "Puedes usar GM_addStyle, GM_getValue, GM_setValue, GM_deleteValue, GM_listValues y GM_log. " +
-                "Sin red (no hay GM_xmlhttpRequest). Los errores salen en la consola de las herramientas de desarrollo."
-        )
-        h.boton("Probar sin guardar") { probar(campo.text.toString()) }
-        h.boton("Guardar") {
-            h.cerrar()
-            alGuardar(campo.text.toString())
-        }
-        if (inicial.isNotEmpty()) {
-            h.boton("Borrar el script", true) {
-                h.cerrar()
-                alGuardar("")
-            }
-        }
-        h.boton("Cancelar") { h.cerrar() }
-        h.mostrar()
-    }
 }
