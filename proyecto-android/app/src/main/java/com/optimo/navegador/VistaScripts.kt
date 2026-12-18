@@ -502,11 +502,15 @@ class VistaScripts(
     }
 
     companion object {
-        /** Lee los scripts de la página: los de document.scripts y los que ya cargó y se quitaron del documento. */
+        /**
+         * Lee los scripts de la página: los de document.scripts y los que ya cargó y se quitaron del documento. La lista se arma a mano
+         * porque webs con Prototype.js hacen que JSON.stringify de una lista devuelva un texto (ver probar_agente_prototype.py).
+         */
         const val EXPR = "(function(){try{var o=[],v={},ss=document.scripts;" +
             "for(var i=0;i<ss.length&&o.length<400;i++){var s=ss[i],u=s.src||'';o.push({i:i,u:u,n:u?0:(s.text||'').length,t:s.type||'',a:s.async?1:0,d:s.defer?1:0,m:s.type==='module'?1:0});if(u)v[u]=1;}" +
             "try{var r=performance.getEntriesByType('resource');for(var j=0;j<r.length&&o.length<400;j++){var e=r[j];" +
             "if(e.initiatorType==='script'&&!v[e.name]){v[e.name]=1;o.push({i:-1,u:e.name,n:0,t:'',a:0,d:0,m:0,x:1});}}}catch(e){}" +
-            "return JSON.stringify({u:location.href,l:o});}catch(e){return '{}';}})()"
+            "var q=[];for(var k=0;k<o.length;k++)q.push(JSON.stringify(o[k]));" +
+            "return '{\"u\":'+JSON.stringify(location.href)+',\"l\":['+q.join(',')+']}';}catch(e){return '{}';}})()"
     }
 }
