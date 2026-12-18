@@ -246,3 +246,12 @@ Mantener activa (por sitio):
 - [ ] «Scripts que carga la página»: salen los de archivo con dominio y «de otro dominio» en ámbar; los de en línea solo cuentan.
 - [ ] Bloquear un script de archivo → recargar → no carga (verlo en Red); «Quitar regla» lo devuelve.
 - [ ] Cambiar de página con la pestaña abierta: se vacía y se relee.
+
+## Estado a 1.85.0 — por probar
+- [ ] Pestaña Script › tocar un script de archivo: se ve el código; ← y Atrás cierran el visor.
+- [ ] Copiar: pega el código completo en otra app; Descargar guarda el .js en Descargas.
+- [ ] Dar formato / Ver original en un script minificado: se lee bien y la página sigue funcionando (no modifica nada).
+- [ ] Script en línea (los «escritos en la propia página»): se abre y se puede copiar.
+- [ ] Script de más de 2 MB: aparece el tamaño y «Descargar» (no se muestra el código).
+- [ ] Script de más de 500 KB (y menos de 2 MB): se ve por partes; «Copiar» avisa de que copia solo la parte visible; «Dar formato» avisa del tope.
+- [ ] Un script de red local desde una página de internet: no se descarga (mensaje claro).
