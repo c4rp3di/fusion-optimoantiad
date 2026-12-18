@@ -2217,7 +2217,8 @@ class PanelDev(
             val o = DevFormato.objeto(s)
             if (o != null && o.has("e")) {
                 d.agenteUltimaV = o.optLong("v", d.agenteUltimaV)
-                val arr = o.getJSONArray("e")
+                // Si la web rompe JSON.stringify (Prototype.js) la lista puede llegar como texto: se intenta leer; nunca debe cerrar la app.
+                val arr = o.optJSONArray("e") ?: DevFormato.arreglo(o.optString("e")) ?: return@llamar
                 for (k in 0 until arr.length()) {
                     val x = arr.getJSONObject(k)
                     val i = x.optLong("i")
