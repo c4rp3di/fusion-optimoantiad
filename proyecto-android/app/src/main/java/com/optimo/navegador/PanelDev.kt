@@ -59,7 +59,7 @@ class PanelDev(
     private val avisar: (String) -> Unit,
     private val copiar: (String) -> Unit,
     private val alCambiarCaptura: () -> Unit,
-    /** Guarda una regla permanente del sitio abierto: modo «ocultar» (a = selector; devuelve vacío si ya avisó con «Deshacer»), «estilo» (a = nombre, b = CSS) o «jsPropio» (a = código, se añade al script propio del sitio). Devuelve el mensaje para el usuario. */
+    /** Guarda una regla permanente del sitio abierto: modo «ocultar» (a = selector; devuelve vacío si ya avisó con «Deshacer»), «estilo» (a = nombre, b = CSS) o «jsPropio» (a = código, se añade al script «Consola» del sitio). Devuelve el mensaje para el usuario. */
     private val reglaSitio: (String, String, String) -> String,
     /** Abre el modo lectura en la pestaña activa (lo ofrece la Auditoría cuando la página pesa mucho). */
     private val abrirLectura: () -> Unit = {},
