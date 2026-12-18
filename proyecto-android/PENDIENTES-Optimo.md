@@ -230,3 +230,12 @@ Mantener activa (por sitio):
 - [ ] 📋 Copiar estilo en un elemento y Pegar estilo en otro (también en otra página del sitio): copia colores, fondo, letra, bordes, esquinas y relleno, sin tocar el tamaño; «Pegar con tamaño» copia también ancho y alto. Pegar dos veces avisa de que ya tenía ese aspecto.
 - [ ] Tras 💾 Guardar el historial del elemento empieza de nuevo (↶ ya no recupera lo guardado).
 
+
+## Estado a 1.83.0 — por probar
+- [ ] Compila (canal del aviso: `addWebMessageListener` con origen «*», una vez por pestaña).
+- [ ] Scripts: crear 2 en un sitio, interruptor de cada uno, Editar/Probar/Guardar/Borrar; uno con error de sintaxis no afecta al otro.
+- [ ] Un script antiguo aparece migrado; 💾 de la consola crea/anexa «Consola».
+- [ ] Cabecera: `@match`, `@exclude`, `@run-at document-end`, y que se respeta en páginas con cambio de URL sin recargar.
+- [ ] Importar `.user.js`: diálogo de revisión, avisos (`@require`, `GM_xmlhttpRequest`), instalar y cancelar.
+- [ ] Exportar/importar copia: nombre e interruptor se conservan.
+- [ ] Toque automático: Aviso / Consulta / Ambos en Aspecto; con Aviso no hay consulta periódica y aun así toca.
