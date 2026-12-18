@@ -10,14 +10,41 @@ RAIZ = pathlib.Path(__file__).resolve().parents[2]
 PLANTILLA = (RAIZ / "app/src/main/assets/anuncios/script_propio.js").read_text(encoding="utf-8")
 URL = "https://ejemplo.test/"
 HTML = "<!doctype html><html><head><title>t</title></head><body><div class='modal' style='position:fixed;inset:0'>Suscríbete</div><p id='p'>hola</p></body></html>"
-RX = re.compile(r"@run-at\s+(\S+)")
+# --- réplica de Userscripts.cabecera (Kotlin): mismas expresiones regulares
+RX_BLOQUE = re.compile(r"//\s*==UserScript==([\s\S]*?)//\s*==/UserScript==")
+RX_LINEA = re.compile(r"^\s*//\s*@([\w:.-]+)(?:\s+(.*?))?\s*$")
+
+
+def cabecera(js):
+    m = RX_BLOQUE.search(js[:30000])
+    c = {"nombre": "", "match": [], "include": [], "exclude": [], "runat": ""}
+    if not m:
+        return c
+    for linea in m.group(1).splitlines():
+        l = RX_LINEA.match(linea)
+        if not l:
+            continue
+        k, v = l.group(1).lower(), (l.group(2) or "").strip()
+        if not v:
+            continue
+        if k == "name" and not c["nombre"]:
+            c["nombre"] = v
+        elif k in ("match", "include", "exclude"):
+            c[k].append(v)
+        elif k == "run-at" and not c["runat"]:
+            c["runat"] = v.lower()
+    return c
 
 
 def guion(codigo, instalado=True):
     """Igual que MotorAnuncios.guionJs para un solo script."""
-    arranca = (RX.search(codigo[:3000]) or [None, None])[1] == "document-start" if RX.search(codigo[:3000]) else False
+    c = cabecera(codigo)
+    arranque = {"document-start": "start", "document-body": "body"}.get(c["runat"], "end")
     clave = json.dumps("__optimoJs_" + str(abs(hash(codigo)))) if instalado else "''"
-    return PLANTILLA.replace("__CLAVE__", clave).replace("__ARRANCAR__", "true" if arranca else "false").replace("__CODIGO__", codigo)
+    return (PLANTILLA.replace("__CLAVE__", clave).replace("__NOMBRE__", json.dumps(c["nombre"] or "Script"))
+            .replace("__MATCH__", json.dumps(c["match"])).replace("__INCLUDE__", json.dumps(c["include"]))
+            .replace("__EXCLUDE__", json.dumps(c["exclude"])).replace("__ARRANQUE__", json.dumps(arranque))
+            .replace("__FORZAR__", "false" if instalado else "true").replace("__CODIGO__", codigo))
 
 
 fallos = []
@@ -27,7 +54,7 @@ def ok(nombre, cond, extra=""):
         fallos.append(nombre)
 
 
-def abrir(b, scripts, html=HTML, instalado=True):
+def abrir(b, scripts, html=HTML, instalado=True, url=URL):
     ctx = b.new_context()
     pg = ctx.new_page()
     consola = []
@@ -35,12 +62,73 @@ def abrir(b, scripts, html=HTML, instalado=True):
     pg.route("**/*", lambda r: r.fulfill(status=200, content_type="text/html", body=html))
     for s in scripts:
         pg.add_init_script(guion(s, instalado))
-    pg.goto(URL)
+    pg.goto(url)
     return ctx, pg, consola
 
 
 with sync_playwright() as pw:
     b = pw.chromium.launch()
+
+    # 9. @match / @include / @exclude (la URL se compara sin #fragmento).
+    U = "https://ejemplo.test/musica/cancion?id=3"
+    def corre(cab, url=U, extra="window.__ok=1;"):
+        ctx, pg, _ = abrir(b, ["// ==UserScript==\n" + cab + "\n// ==/UserScript==\n" + extra], url=url)
+        r = pg.evaluate("window.__ok") == 1
+        ctx.close()
+        return r
+    ok("@match de la ruta coincide", corre("// @match https://ejemplo.test/musica/*"))
+    ok("@match de otra ruta no se ejecuta", not corre("// @match https://ejemplo.test/otra/*"))
+    ok("@match con subdominios comodín incluye el dominio base", corre("// @match *://*.ejemplo.test/*"))
+    ok("@match *://host/* acepta http y https", corre("// @match *://ejemplo.test/*"))
+    ok("@match http:// no acepta https", not corre("// @match http://ejemplo.test/*"))
+    ok("@match <all_urls>", corre("// @match <all_urls>"))
+    ok("@match de otro sitio no se ejecuta", not corre("// @match https://otro.test/*"))
+    ok("@exclude gana a @match", not corre("// @match https://ejemplo.test/*\n// @exclude https://ejemplo.test/musica/*"))
+    ok("@exclude de otra ruta no estorba", corre("// @match https://ejemplo.test/*\n// @exclude https://ejemplo.test/privado/*"))
+    ok("@include con glob", corre("// @include https://ejemplo.test/musica/can*"))
+    ok("@include con regex", corre("// @include /^https:\\/\\/ejemplo\\.test\\/musica\\/\\w+/"))
+    ok("@match ignora el #fragmento", corre("// @match https://ejemplo.test/musica/cancion?id=3", url=U + "#parte"))
+    ok("varios @match: basta uno", corre("// @match https://otro.test/*\n// @match https://ejemplo.test/musica/*"))
+    ok("sin @match: todo el sitio", corre("// @name solo nombre"))
+
+    # 10. Webs que cambian de URL sin recargar: se ejecuta cuando la URL empieza a coincidir, una sola vez.
+    ctx, pg, _ = abrir(b, ["// ==UserScript==\n// @match https://ejemplo.test/musica/*\n// ==/UserScript==\nwindow.__n=(window.__n||0)+1;"],
+                       url="https://ejemplo.test/")
+    ok("en la portada no se ejecuta", pg.evaluate("window.__n") is None)
+    pg.evaluate("history.pushState(null,'','/musica/x')")
+    pg.wait_for_timeout(50)
+    ok("al navegar a la ruta (pushState) se ejecuta", pg.evaluate("window.__n") == 1, pg.evaluate("window.__n"))
+    pg.evaluate("history.pushState(null,'','/musica/y')")
+    pg.wait_for_timeout(50)
+    ok("no se repite en la misma carga", pg.evaluate("window.__n") == 1, pg.evaluate("window.__n"))
+    ctx.close()
+
+    # 11. «Probar» (sin clave) ignora las páginas: se ejecuta aunque el @match sea de otro sitio.
+    ctx, pg, _ = abrir(b, ["// ==UserScript==\n// @match https://otro.test/*\n// ==/UserScript==\nwindow.__ok=1;"], instalado=False)
+    ok("«Probar» ignora @match", pg.evaluate("window.__ok") == 1)
+    ctx.close()
+
+    # 12. @run-at document-body: en cuanto existe el cuerpo, con el documento aún leyéndose o ya leído.
+    ctx, pg, _ = abrir(b, ["// ==UserScript==\n// @run-at document-body\n// ==/UserScript==\nwindow.__b=!!document.body;"])
+    ok("@run-at document-body con body", pg.evaluate("window.__b") is True, pg.evaluate("window.__b"))
+    ctx.close()
+
+    # 13. Un error de sintaxis en un script no afecta a otro (cada uno va en su propio guion), y GM no disponibles avisan.
+    ctx = b.new_context(); pg = ctx.new_page()
+    errores = []
+    pg.on("pageerror", lambda e: errores.append(str(e)))
+    pg.route("**/*", lambda r: r.fulfill(status=200, content_type="text/html", body=HTML))
+    pg.add_init_script(guion("var = ;"))
+    pg.add_init_script(guion("window.__sano=1;"))
+    pg.goto(URL)
+    ok("un script con error de sintaxis no frena a otro", pg.evaluate("window.__sano") == 1)
+    ctx.close()
+    ctx, pg, cons = abrir(b, ["try{ GM_xmlhttpRequest({}); }catch(e){ window.__msg=e.message; }"])
+    ok("GM_xmlhttpRequest avisa de que no está disponible", "no está disponible" in (pg.evaluate("window.__msg") or ""), pg.evaluate("window.__msg"))
+    ctx.close()
+    ctx, pg, _ = abrir(b, ["// ==UserScript==\n// @name Mi script\n// ==/UserScript==\nwindow.__n2=GM_info.script.name;"])
+    ok("GM_info.script.name sale de @name", pg.evaluate("window.__n2") == "Mi script", pg.evaluate("window.__n2"))
+    ctx.close()
 
     # 1. Quitar un modal (el caso de uso): por defecto espera a que exista el DOM.
     ctx, pg, _ = abrir(b, ["document.querySelector('.modal').remove();"])
@@ -87,7 +175,7 @@ with sync_playwright() as pw:
     # 5. Un error en el script no rompe la página ni los demás, y se ve en la consola.
     ctx, pg, cons = abrir(b, ["window.__antes=1; noExiste(); window.__despues=1;", "window.__otro=1;"])
     ok("error de ejecución: el resto sigue", pg.evaluate("window.__antes") == 1 and pg.evaluate("window.__despues") is None and pg.evaluate("window.__otro") == 1)
-    ok("error de ejecución: sale en la consola", any("script propio" in c for c in cons), cons)
+    ok("error de ejecución: sale en la consola", any("Optimo" in c for c in cons), cons)
     ok("la página sigue viva", pg.query_selector("#p") is not None)
     ctx.close()
 
