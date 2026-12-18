@@ -29,11 +29,14 @@ class GanchosScripts(
     val bloquear: (String) -> Unit,
     val quitarRegla: (ReglaUrl) -> Unit,
     val copiar: (String) -> Unit,
-    val avisar: (String) -> Unit
+    val avisar: (String) -> Unit,
+    /** Guarda el archivo en Descargas con el gestor del sistema (para los scripts demasiado grandes para verlos aquí). */
+    val descargar: (String) -> Unit,
+    val agenteUsuario: () -> String?
 )
 
 /** Un script de la página: [url] vacía si va escrito en la propia página (entonces [tam] son sus caracteres). */
-class ScriptPagina(val url: String, val tam: Long, val tipo: String, val asinc: Boolean, val diferido: Boolean, val modulo: Boolean, val dinamico: Boolean)
+class ScriptPagina(val indice: Int, val url: String, val tam: Long, val tipo: String, val asinc: Boolean, val diferido: Boolean, val modulo: Boolean, val dinamico: Boolean)
 
 /**
  * Pestaña «Script» de las herramientas de desarrollo: arriba tus scripts del sitio (pausar, abrir el editor) y debajo los scripts que
@@ -108,13 +111,235 @@ class VistaScripts(
         col.addView(sv, LinearLayout.LayoutParams(MATCH, 0, 1f))
         cuerpo = c
         pintar()
-        return col
+        val raiz = FrameLayout(act)
+        raiz.addView(col, FrameLayout.LayoutParams(MATCH, MATCH))
+        val v = LinearLayout(act)
+        v.orientation = LinearLayout.VERTICAL
+        v.setBackgroundColor(paleta.fondo)
+        v.visibility = View.GONE
+        v.isClickable = true
+        raiz.addView(v, FrameLayout.LayoutParams(MATCH, MATCH))
+        visor = v
+        return raiz
+    }
+
+    // ---------------------------------------------------------------- visor de código
+
+    private var visor: LinearLayout? = null
+    private var visorTitulo = ""
+    private var visorUrl = ""
+    private var original: String? = null
+    private var conFormato: String? = null
+    private var verFormato = false
+    private var paginas: List<String> = emptyList()
+    private var pag = 0
+    private var mensajeVisor: String? = null
+    private var cargandoVisor = false
+    private var grandeBytes = -2L
+    private var generacion = 0
+    private val formateador by lazy { FormateadorJs(act) }
+
+    /** ¿Está abierto el visor? (el botón Atrás del panel lo cierra antes de salir). */
+    fun visorAbierto(): Boolean = visor?.visibility == View.VISIBLE
+
+    fun cerrarVisor() {
+        generacion++
+        visor?.visibility = View.GONE
+        visor?.removeAllViews()
+        original = null
+        conFormato = null
+        paginas = emptyList()
+    }
+
+    private fun abrirVisor(s: ScriptPagina) {
+        val v = visor ?: return
+        generacion++
+        val mia = generacion
+        visorUrl = s.url
+        visorTitulo = if (s.url.isEmpty()) "Script en la página" else DevFormato.nombreUrl(s.url)
+        original = null
+        conFormato = null
+        verFormato = false
+        paginas = emptyList()
+        pag = 0
+        mensajeVisor = null
+        grandeBytes = -2L
+        cargandoVisor = true
+        v.visibility = View.VISIBLE
+        pintarVisor()
+        if (s.url.isEmpty()) {
+            if (s.indice < 0) {
+                cargandoVisor = false
+                mensajeVisor = "No se encuentra este script en la página."
+                pintarVisor()
+                return
+            }
+            if (s.tam > CodigoScript.MAX_VER) {
+                cargandoVisor = false
+                grandeBytes = s.tam
+                pintarVisor()
+                return
+            }
+            g.evaluar("(function(){var s=document.scripts[" + s.indice + "];return s?s.text:null})()") lector@{ t ->
+                if (mia != generacion) return@lector
+                cargandoVisor = false
+                if (t == null) mensajeVisor = "La página ya no tiene este script." else ponerTexto(t)
+                pintarVisor()
+            }
+            return
+        }
+        val hostPagina = RedSegura.hostDe(urlPagina)
+        val ua = g.agenteUsuario()
+        Thread {
+            val r = CodigoScript.bajar(s.url, hostPagina, ua)
+            act.runOnUiThread {
+                if (mia != generacion) return@runOnUiThread
+                cargandoVisor = false
+                when (r) {
+                    is CodigoScript.Resultado.Texto -> ponerTexto(r.texto)
+                    is CodigoScript.Resultado.Grande -> grandeBytes = r.bytes
+                    is CodigoScript.Resultado.Error -> mensajeVisor = "No se pudo leer: " + r.motivo
+                }
+                pintarVisor()
+            }
+        }.start()
+    }
+
+    private fun ponerTexto(t: String) {
+        original = t
+        conFormato = null
+        verFormato = false
+        pag = 0
+        paginas = CodigoScript.paginar(t)
+    }
+
+    private fun textoActual(): String? = if (verFormato) conFormato else original
+
+    private fun alternarFormato() {
+        val o = original ?: return
+        if (verFormato) {
+            verFormato = false
+            paginas = CodigoScript.paginar(o)
+            pag = 0
+            pintarVisor()
+            return
+        }
+        val ya = conFormato
+        if (ya != null) {
+            verFormato = true
+            paginas = CodigoScript.paginar(ya)
+            pag = 0
+            pintarVisor()
+            return
+        }
+        if (o.length > CodigoScript.MAX_FORMATO) {
+            g.avisar("Pesa " + CodigoScript.tam(o.length.toLong()) + ": dar formato solo funciona hasta " + CodigoScript.tam(CodigoScript.MAX_FORMATO.toLong()))
+            return
+        }
+        val mia = generacion
+        mensajeVisor = "Dando formato…"
+        pintarVisor()
+        formateador.formatear(o) { r ->
+            if (mia != generacion) return@formatear
+            mensajeVisor = null
+            if (r == null) {
+                g.avisar("No se pudo dar formato a este código")
+            } else {
+                conFormato = r
+                verFormato = true
+                paginas = CodigoScript.paginar(r)
+                pag = 0
+            }
+            pintarVisor()
+        }
+    }
+
+    private fun copiarVisor() {
+        val t = textoActual() ?: return
+        if (t.length <= CodigoScript.MAX_COPIAR) {
+            g.copiar(t)
+            g.avisar("Código copiado (" + CodigoScript.tam(t.length.toLong()) + ")")
+        } else {
+            g.copiar(paginas.getOrNull(pag) ?: "")
+            g.avisar("Pesa " + CodigoScript.tam(t.length.toLong()) + ": el portapapeles no admite tanto. Copié solo la parte que ves; para todo, usa «Descargar».")
+        }
+    }
+
+    private fun pintarVisor() {
+        val v = visor ?: return
+        if (v.visibility != View.VISIBLE) return
+        v.removeAllViews()
+        val cab = LinearLayout(act)
+        cab.orientation = LinearLayout.HORIZONTAL
+        cab.gravity = Gravity.CENTER_VERTICAL
+        cab.setBackgroundColor(paleta.barra)
+        cab.setPadding(dp(4), dp(3), dp(4), dp(3))
+        cab.addView(chip("←") { cerrarVisor() }, lpm(dp(44), dp(34), 0, 0, 6, 0))
+        val tt = texto(visorTitulo, 13f, paleta.acento, true, true)
+        tt.maxLines = 1
+        tt.ellipsize = TextUtils.TruncateAt.END
+        cab.addView(tt, LinearLayout.LayoutParams(0, WRAP, 1f))
+        v.addView(cab, LinearLayout.LayoutParams(MATCH, WRAP))
+
+        val t = textoActual()
+        val acciones = LinearLayout(act)
+        acciones.orientation = LinearLayout.HORIZONTAL
+        acciones.setPadding(dp(4), dp(4), dp(4), dp(4))
+        if (t != null) {
+            acciones.addView(chip("Copiar") { copiarVisor() }, lpm(0, dp(34), 0, 0, 6, 0).also { it.weight = 1f })
+            acciones.addView(chip(if (verFormato) "Ver original" else "Dar formato") { alternarFormato() }, lpm(0, dp(34), 0, 0, 6, 0).also { it.weight = 1.3f })
+        }
+        if (visorUrl.isNotEmpty()) {
+            acciones.addView(chip("URL") { g.copiar(visorUrl); g.avisar("URL copiada") }, lpm(0, dp(34), 0, 0, 6, 0).also { it.weight = 0.8f })
+            acciones.addView(chip("Descargar") { g.descargar(visorUrl) }, lpm(0, dp(34), 0, 0, 0, 0).also { it.weight = 1.2f })
+        }
+        if (acciones.childCount > 0) v.addView(acciones, LinearLayout.LayoutParams(MATCH, WRAP))
+
+        if (cargandoVisor) {
+            v.addView(texto("Leyendo el código…", 12f, paleta.tenue), lpm(MATCH, WRAP, 10, 10, 10, 0))
+            return
+        }
+        if (grandeBytes != -2L) {
+            val aviso = (if (grandeBytes >= 0) "Este script pesa " + CodigoScript.tam(grandeBytes) else "Este script pesa más de " + CodigoScript.tam(CodigoScript.MAX_VER.toLong())) +
+                ". Para no cargar Optimo no se muestra aquí." +
+                (if (visorUrl.isNotEmpty()) " Con «Descargar» se guarda en tu dispositivo (carpeta Descargas) y lo abres con la app que prefieras." else " Es parte de la página: guarda la página para tenerlo.")
+            v.addView(texto(aviso, 13f, paleta.advertencia), lpm(MATCH, WRAP, 12, 12, 12, 0))
+            return
+        }
+        val m = mensajeVisor
+        if (m != null) {
+            v.addView(texto(m, 12f, paleta.tenue), lpm(MATCH, WRAP, 10, 10, 10, 0))
+            if (t == null) return
+        }
+        if (t == null) return
+        val info = CodigoScript.tam(t.length.toLong()) + " · " + t.count { it == '\n' } + " líneas" + (if (verFormato) " · con formato" else "") +
+            (if (t.length > CodigoScript.MAX_COPIAR) " · «Copiar» copia solo esta parte" else "")
+        v.addView(texto(info, 11f, paleta.tenue), lpm(MATCH, WRAP, 10, 4, 10, 2))
+        if (paginas.size > 1) {
+            val nav = LinearLayout(act)
+            nav.orientation = LinearLayout.HORIZONTAL
+            nav.gravity = Gravity.CENTER_VERTICAL
+            nav.setPadding(dp(4), dp(2), dp(4), dp(2))
+            nav.addView(chip("◀") { if (pag > 0) { pag--; pintarVisor() } }, lpm(dp(48), dp(32), 0, 0, 6, 0))
+            val lbl = texto("Parte " + (pag + 1) + " de " + paginas.size, 12f, paleta.texto)
+            lbl.gravity = Gravity.CENTER
+            nav.addView(lbl, LinearLayout.LayoutParams(0, WRAP, 1f))
+            nav.addView(chip("▶") { if (pag < paginas.size - 1) { pag++; pintarVisor() } }, lpm(dp(48), dp(32), 6, 0, 0, 0))
+            v.addView(nav, LinearLayout.LayoutParams(MATCH, WRAP))
+        }
+        val sv = ScrollView(act)
+        val codigo = texto(paginas.getOrNull(pag) ?: "", 11f, paleta.texto, false, true)
+        codigo.setTextIsSelectable(true)
+        codigo.setPadding(dp(8), dp(4), dp(8), dp(16))
+        sv.addView(codigo, FrameLayout.LayoutParams(MATCH, WRAP))
+        v.addView(sv, LinearLayout.LayoutParams(MATCH, 0, 1f))
     }
 
     /** Olvida la lista de la página anterior (al cambiar de página o de pestaña del navegador). */
     fun olvidar() {
         lista = null
         cargando = false
+        cerrarVisor()
     }
 
     /** Vuelve a pintar solo si cambiaron tus scripts (por ejemplo tras cerrar el editor). */
@@ -140,7 +365,7 @@ class VistaScripts(
                 val res = ArrayList<ScriptPagina>()
                 if (arr != null) for (i in 0 until minOf(arr.length(), 400)) {
                     val x = arr.optJSONObject(i) ?: continue
-                    res.add(ScriptPagina(x.optString("u"), x.optLong("n"), x.optString("t"), x.optInt("a") == 1, x.optInt("d") == 1, x.optInt("m") == 1, x.optInt("x") == 1))
+                    res.add(ScriptPagina(x.optInt("i", -1), x.optString("u"), x.optLong("n"), x.optString("t"), x.optInt("a") == 1, x.optInt("d") == 1, x.optInt("m") == 1, x.optInt("x") == 1))
                 }
                 lista = res
             }
@@ -212,11 +437,13 @@ class VistaScripts(
         for (s in externos.sortedBy { if (esPropio(hostDe(it.url), host)) 1 else 0 }) filaArchivo(c, s, host)
         if (enLinea.isNotEmpty()) {
             seccion(c, "ESCRITOS EN LA PROPIA PÁGINA")
-            c.addView(texto("Forman parte del HTML: no se pueden bloquear por separado (para quitar un efecto, usa Elementos o un script tuyo).", 11f, paleta.tenue), lpm(MATCH, WRAP, 4, 0, 4, 4))
+            c.addView(texto("Forman parte del HTML: no se pueden bloquear por separado, pero puedes leerlos (toca uno).", 11f, paleta.tenue), lpm(MATCH, WRAP, 4, 0, 4, 4))
             for (s in enLinea) {
-                val t = texto("script " + (if (s.tipo.isEmpty()) "" else "(" + s.tipo + ") ") + "· " + s.tam + " caracteres", 12f, paleta.texto, false, true)
+                val t = texto("script " + (if (s.tipo.isEmpty()) "" else "(" + s.tipo + ") ") + "· " + s.tam + " caracteres  ›", 12f, paleta.texto, false, true)
                 t.background = fondo(paleta.barra, dp(8))
                 t.setPadding(dp(10), dp(6), dp(10), dp(6))
+                t.isClickable = true
+                t.setOnClickListener { abrirVisor(s) }
                 c.addView(t, lpm(MATCH, WRAP, 0, 0, 0, 4))
             }
         }
@@ -251,7 +478,7 @@ class VistaScripts(
             tx.addView(texto("⛔ Regla «Bloquear " + regla.patron + "»" + if (regla.activa) "" else " (en pausa)", 11f, paleta.advertencia), LinearLayout.LayoutParams(MATCH, WRAP))
         }
         tx.isClickable = true
-        tx.setOnClickListener { g.copiar(s.url); g.avisar("URL copiada") }
+        tx.setOnClickListener { abrirVisor(s) }
         tx.setOnLongClickListener { g.copiar(s.url); g.avisar("URL copiada"); true }
         fila.addView(tx, LinearLayout.LayoutParams(0, WRAP, 1f))
         if (regla != null) {
@@ -277,9 +504,9 @@ class VistaScripts(
     companion object {
         /** Lee los scripts de la página: los de document.scripts y los que ya cargó y se quitaron del documento. */
         const val EXPR = "(function(){try{var o=[],v={},ss=document.scripts;" +
-            "for(var i=0;i<ss.length&&o.length<400;i++){var s=ss[i],u=s.src||'';o.push({u:u,n:u?0:(s.text||'').length,t:s.type||'',a:s.async?1:0,d:s.defer?1:0,m:s.type==='module'?1:0});if(u)v[u]=1;}" +
+            "for(var i=0;i<ss.length&&o.length<400;i++){var s=ss[i],u=s.src||'';o.push({i:i,u:u,n:u?0:(s.text||'').length,t:s.type||'',a:s.async?1:0,d:s.defer?1:0,m:s.type==='module'?1:0});if(u)v[u]=1;}" +
             "try{var r=performance.getEntriesByType('resource');for(var j=0;j<r.length&&o.length<400;j++){var e=r[j];" +
-            "if(e.initiatorType==='script'&&!v[e.name]){v[e.name]=1;o.push({u:e.name,n:0,t:'',a:0,d:0,m:0,x:1});}}}catch(e){}" +
+            "if(e.initiatorType==='script'&&!v[e.name]){v[e.name]=1;o.push({i:-1,u:e.name,n:0,t:'',a:0,d:0,m:0,x:1});}}}catch(e){}" +
             "return JSON.stringify({u:location.href,l:o});}catch(e){return '{}';}})()"
     }
 }
