@@ -265,8 +265,8 @@ class BuscadorUniversal(
             )))
         }
         for (r in ReglasUsuario.listaJs()) {
-            if (!coincide(p, r.host, "script js")) continue
-            salida.add(ResultadoBusqueda(t, r.host, "Script propio", listOf(
+            if (!coincide(p, r.host + " " + r.titulo, "script js")) continue
+            salida.add(ResultadoBusqueda(t, r.host, "Script: " + r.titulo + (if (r.activa) "" else " (pausado)"), listOf(
                 acc("Editar reglas de este sitio", false) { g.editarRegla(r.host) },
                 acc("Copiar el script", false) { g.copiar(r.js) }
             )))
