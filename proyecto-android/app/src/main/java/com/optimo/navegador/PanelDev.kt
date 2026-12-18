@@ -5,6 +5,7 @@ import android.app.AlertDialog
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
+import android.net.Uri
 import android.os.Handler
 import android.os.Looper
 import android.text.Editable
@@ -69,17 +70,22 @@ class PanelDev(
     /** Permite un dominio bloqueado: en el sitio abierto o en todos (segundo parámetro). Devuelve el mensaje para el usuario. */
     private val permitirDominio: (String, Boolean) -> String = { _, _ -> "" },
     /** Abre el editor del «CSS propio» del sitio abierto (el mismo de «Personalizar este sitio»: probar, guardar y borrar). */
-    private val editarCssDelSitio: () -> Unit = {}
+    private val editarCssDelSitio: () -> Unit = {},
+    /** Abre la lista de scripts del sitio abierto (crear, editar, probar, borrar, importar). */
+    private val scriptsDelSitio: () -> Unit = {},
+    /** Tras pausar o reactivar un script propio: reinstala los guiones de inicio. */
+    private val alCambiarScripts: () -> Unit = {}
 ) {
     private val h = Handler(Looper.getMainLooper())
     private val raiz = LinearLayout(act)
     private val cuerpo = FrameLayout(act)
     private val barraTabs = LinearLayout(act)
-    private val nombresTabs = listOf("Consola", "Elementos", "Red", "Almacén", "Info", "Auditoría", "Resumen")
+    private val nombresTabs = listOf("Consola", "Elementos", "Red", "Almacén", "Info", "Auditoría", "Resumen", "Script")
     private val vistasTabs = ArrayList<TextView>()
     /** Índice de pestaña (en [nombresTabs]) de cada botón de la barra, en el orden en que se muestran. */
     private val tabsIdx = ArrayList<Int>()
     private val TAB_RESUMEN = 6
+    private val TAB_SCRIPT = 7
     private var abierto = false
     private var tab = 0
     private var grande = false
@@ -371,7 +377,7 @@ class PanelDev(
         vistasTabs.clear()
         tabsIdx.clear()
         val sencillo = modoSencillo()
-        val orden = if (sencillo) listOf(TAB_RESUMEN, 0, 2) else listOf(0, 1, 2, 3, 4, 5, TAB_RESUMEN)
+        val orden = if (sencillo) listOf(TAB_RESUMEN, 0, 2) else listOf(0, 1, 2, TAB_SCRIPT, 3, 4, 5, TAB_RESUMEN)
         for (i in orden) {
             val nombre = if (sencillo && i == 0) "Errores" else nombresTabs[i]
             val t = boton(nombre, 13f) { seleccionarTab(i) }
@@ -507,6 +513,7 @@ class PanelDev(
         informeAuditoria = ""
         vistaAud.olvidar()
         vistaRes.olvidar()
+        vistaScr.olvidar()
         if (!visible) return
         cerrarPila()
         arbol.clear()
@@ -531,6 +538,7 @@ class PanelDev(
         informeAuditoria = ""
         vistaAud.olvidar()
         vistaRes.olvidar()
+        vistaScr.olvidar()
         if (!visible) return
         cerrarPila()
         arbol.clear()
@@ -556,6 +564,7 @@ class PanelDev(
             3 -> construirAlmacen()
             5 -> vistaAud.construir()
             TAB_RESUMEN -> vistaRes.construir()
+            TAB_SCRIPT -> vistaScr.construir()
             else -> construirInfo()
         }
         cuerpo.addView(v, FrameLayout.LayoutParams(MATCH, MATCH))
@@ -571,6 +580,7 @@ class PanelDev(
             3 -> cargarAlmacen()
             5 -> vistaAud.cargar()
             TAB_RESUMEN -> vistaRes.cargar()
+            TAB_SCRIPT -> vistaScr.cargar()
             else -> cargarInfo()
         }
     }
@@ -584,6 +594,7 @@ class PanelDev(
                 if (tab == 0 || tab == TAB_RESUMEN) sondearConsola(web, p.dev)
                 if (tab == 2 || tab == TAB_RESUMEN) sondearRed(web, p.dev)
                 if (tab == TAB_RESUMEN) vistaRes.refrescar()
+                if (tab == TAB_SCRIPT) vistaScr.refrescarPropios()
             }
             h.postDelayed(this, 900)
         }
@@ -2575,6 +2586,32 @@ class PanelDev(
             permitir = { host -> preguntarPermitir(host) }
         )
     )
+
+    // ---------------------------------------------------------------- SCRIPT (ver VistaScripts.kt)
+
+    private val vistaScr = VistaScripts(
+        act, paleta,
+        GanchosScripts(
+            sitio = { ReglasUsuario.clave(hostDeLaPagina()) },
+            propios = { val s = ReglasUsuario.clave(hostDeLaPagina()); if (s.isEmpty()) emptyList() else ReglasUsuario.scriptsDe(s) },
+            activar = { r, activa -> ReglasUsuario.activarJs(r, activa); alCambiarScripts() },
+            gestionar = { scriptsDelSitio() },
+            evaluar = { expr, cb ->
+                val w = webActual()
+                if (w == null) cb(null) else w.evaluateJavascript(expr) { raw -> cb(DevFormato.desenvolver(raw)) }
+            },
+            reglaDe = { url -> ReglasUsuario.urlQueEncaja(url) },
+            bloquear = { url -> preguntarBloquearUrl(url) },
+            quitarRegla = { r -> ReglasUsuario.quitarUrl(r); avisar("Regla quitada; recarga la página") },
+            copiar = { t -> copiar(t) },
+            avisar = { t -> avisar(t) }
+        )
+    )
+
+    private fun hostDeLaPagina(): String {
+        val u = webActual()?.url ?: pestanaActual()?.url ?: return ""
+        return (try { Uri.parse(u).host } catch (e: Exception) { null } ?: "").lowercase()
+    }
 
     // ---------------------------------------------------------------- permitir dominios bloqueados
 
