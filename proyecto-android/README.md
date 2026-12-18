@@ -1407,3 +1407,14 @@ Para que una pestaña (p. ej. un cuaderno de Colab con una celda en marcha) siga
 - **Scripts que carga la página:** los de archivo (de `document.scripts` y los que se añadieron y retiraron solos, vía recursos ya cargados), con su dominio, si son del propio sitio o de otro dominio (en ámbar) y marcas async/defer/módulo. Pulsar copia la URL. «Bloquear» abre el mismo diálogo de la pestaña Red; si ya hay regla, muestra «⛔ Regla…» y «Quitar regla». Los scripts escritos en la propia página solo se cuentan (no se pueden bloquear por separado).
 - Solo lee la página: no descarga nada. Ver código, Copiar y Dar formato llegan en la Entrega 3.
 - Prueba nueva: `pruebas/scripts/probar_lista_scripts.py`.
+
+## 1.85.0 — Ver código, Copiar y Dar formato (pestaña «Script»)
+
+- En la pestaña «Script», tocar un script (de archivo o escrito en la página) abre un **visor de código** a pantalla completa (← o Atrás para salir). Pulsación larga en un script de archivo = copiar su URL.
+- **Origen del código:** los de archivo los descarga Optimo (`CodigoScript.bajar`) sin cookies, siguiendo hasta 3 redirecciones y con la comprobación de red local `RedSegura.permitido`; los escritos en la página se leen de la propia página. Nada se envía a la página.
+- **Tope de 2 MB:** si pesa más, no se carga: se dice cuánto ocupa y «Descargar» lo guarda en Descargas con el gestor del sistema (en streaming, sin pasar por Optimo).
+- **Copiar:** hasta 500 KB copia todo; por encima copia solo la parte visible y lo avisa (límite del portapapeles de Android).
+- **Dar formato / Ver original:** hasta 500 KB. Lo hace `assets/devtools/formatear.js` en un WebView vacío, sin red y sin acceso a archivos, que solo trocea el texto (nunca ejecuta el código). No cambia lo que hace el código, solo espacios y saltos de línea; es un formato aproximado, pensado para leer.
+- Se muestra por partes de ~30 000 caracteres (◀ ▶) para que un texto grande no bloquee la pantalla.
+- Código nuevo: `CodigoScript.kt` (descarga, tamaños, partes, `FormateadorJs`) y el visor en `VistaScripts.kt`.
+- Prueba nueva: `node pruebas/scripts/probar_formatear.js` (967 JS reales: el resultado compila y conserva exactamente los mismos símbolos).
