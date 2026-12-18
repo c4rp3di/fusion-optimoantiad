@@ -90,8 +90,8 @@ class PanelSitio(
         if (propios > 0) insignias.add(propios.toString() + (if (propios == 1) " ajuste propio" else " ajustes propios"))
         if (reglas > 0) insignias.add(reglas.toString() + (if (reglas == 1) " regla" else " reglas"))
         if (css.isNotBlank()) insignias.add("CSS propio")
-        val js = ReglasUsuario.jsPropio(sitio)
-        if (js.isNotBlank()) insignias.add("Script propio")
+        val scripts = ReglasUsuario.scriptsDe(sitio)
+        if (scripts.isNotEmpty()) insignias.add(scripts.size.toString() + (if (scripts.size == 1) " script" else " scripts"))
         if (ReglasUsuario.listaUrls().any { it.sitio == sitio }) insignias.add("URL bloqueadas")
         if (ReglasUsuario.listaToques().any { it.host == sitio }) insignias.add("Toque automático")
         hoja.insignias(insignias)
@@ -219,8 +219,8 @@ class PanelSitio(
             hoja.cerrar()
             g.editarCss(p, sitio)
         }
-        val lineasJs = if (js.isBlank()) 0 else js.lines().size
-        hoja.fila("Script propio", "JavaScript que se ejecuta en cada visita a este sitio", if (lineasJs == 0) "vacío" else lineasJs.toString() + (if (lineasJs == 1) " línea" else " líneas"), icono = "🧩") {
+        val activos = scripts.count { it.activa }
+        hoja.fila("Scripts", "JavaScript que se ejecuta en cada visita a este sitio; también importa archivos .user.js", if (scripts.isEmpty()) "ninguno" else if (activos == scripts.size) scripts.size.toString() else activos.toString() + " de " + scripts.size, icono = "🧩") {
             hoja.cerrar()
             g.editarJs(p, sitio)
         }
