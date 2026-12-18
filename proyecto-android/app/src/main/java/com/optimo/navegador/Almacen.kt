@@ -1061,6 +1061,13 @@ class Ajustes(contexto: Context) {
             sp.edit().putBoolean("toque_aviso", v).apply()
         }
 
+    /** Cómo se entera el toque automático de que apareció su elemento: 0 = aviso de la página, 1 = consulta periódica, 2 = ambos (por defecto). */
+    var toqueMetodo: Int
+        get() = sp.getInt("toque_metodo", 2).coerceIn(0, 2)
+        set(v) {
+            sp.edit().putInt("toque_metodo", v.coerceIn(0, 2)).apply()
+        }
+
     /** Posición en [Ajustes.MANTENER_MIN]: cuánto tiempo se mantienen activas las pestañas tras salir de Optimo (por defecto 2 h). */
     var mantenerIdx: Int
         get() = sp.getInt("mantener_idx", 5).coerceIn(0, Ajustes.MANTENER_MIN.size - 1)
