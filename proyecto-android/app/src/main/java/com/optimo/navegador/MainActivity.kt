@@ -279,7 +279,7 @@ class MainActivity : Activity() {
     }
 
     /** «Toque automático»: toca solo, con un toque real, los elementos de las reglas del sitio cuando aparecen (ver ToqueAuto). */
-    private val toqueAuto by lazy { ToqueAuto(this, { actual }, { t -> toast(t) }, { ajustes.toqueAviso }, { ajustes.toquePeriodoMs }, { u -> proteccionSitio.pausadoEn(u) }, { ajustes.toqueMetodo }) }
+    private val toqueAuto by lazy { ToqueAuto(this, { actual }, { t -> toast(t) }, { ajustes.toqueAviso }, { ajustes.toquePeriodoMs }, { u -> proteccionSitio.pausadoEn(u) }, { ajustes.toqueMetodo }, { w -> anuncios.canalToqueCompleto(w) }) }
 
     override fun onResume() {
         super.onResume()
