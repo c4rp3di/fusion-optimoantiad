@@ -1060,7 +1060,9 @@ class MainActivity : Activity() {
                     if (sitio.isEmpty()) toast("Solo se guardan scripts en páginas http/https") else editarJsSitio(p, sitio)
                 }
             },
-            { reinstalarAnuncios() }
+            { reinstalarAnuncios() },
+            { url -> controlDescargas.descargar(url, actual?.web?.settings?.userAgentString, null, "text/javascript", actual?.privada == true) },
+            { actual?.web?.settings?.userAgentString }
         )
         principal.addView(herramientas.vista, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 5f))
 
