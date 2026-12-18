@@ -1049,7 +1049,18 @@ class MainActivity : Activity() {
                     val sitio = ReglasUsuario.clave(host)
                     if (sitio.isEmpty()) toast("Solo se guardan reglas en páginas http/https") else editarCssSitio(p, sitio)
                 }
-            }
+            },
+            {
+                // «Mis scripts» desde las herramientas: la misma lista que en «Esta página».
+                val p = actual
+                val w = p?.web
+                if (p != null && w != null) {
+                    val host = (try { Uri.parse(w.url ?: p.url).host } catch (e: Exception) { null } ?: "").lowercase()
+                    val sitio = ReglasUsuario.clave(host)
+                    if (sitio.isEmpty()) toast("Solo se guardan scripts en páginas http/https") else editarJsSitio(p, sitio)
+                }
+            },
+            { reinstalarAnuncios() }
         )
         principal.addView(herramientas.vista, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 5f))
 
