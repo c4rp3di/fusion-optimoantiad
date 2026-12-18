@@ -423,7 +423,7 @@ class CentroPrivacidad(
                 val quedan = limpieza.borrarCookiesYAlmacenamiento()
                 invalidar()
                 g.avisar(
-                    if (quedan > 0) "Borrado, pero a " + quedan + " cookies de sitios no conservados no se las pudo quitar. Reinicia la app y repite; si siguen, avísame"
+                    if (quedan > 0) "Borrado, salvo " + quedan + " cookie" + (if (quedan > 1) "s" else "") + " que no se pudo quitar"
                     else "Cookies y datos de sitios borrados"
                 )
                 repintar()
