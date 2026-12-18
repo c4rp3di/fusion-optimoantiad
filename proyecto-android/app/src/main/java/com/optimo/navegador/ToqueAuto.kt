@@ -17,8 +17,11 @@ import org.json.JSONTokener
  *
  * Es un toque de verdad. Algunas webs solo aceptan clics de un dedo (isTrusted) y descartan los que fabrica un script, así que la
  * app busca el elemento con evaluateJavascript (solo lectura: la página no ve la regla ni puede provocar el toque) y manda un
- * MotionEvent al WebView en esas coordenadas. Mientras la app está en primer plano y la pestaña activa tiene reglas, mira cada
- * 250 ms (ajustable en Aspecto › Interfaz de Optimo); sin reglas para el sitio no hace nada. Un toque que no hace desaparecer el elemento se repite hasta 3 veces.
+ * MotionEvent al WebView en esas coordenadas. Mientras la app está en primer plano y la pestaña activa tiene reglas, se entera de
+ * que apareció el elemento de dos maneras (Aspecto › Interfaz de Optimo › Toque automático): por el aviso de la propia página
+ * ([senal], sin consultas periódicas) y/o preguntando cada cierto tiempo. El aviso solo despierta a la app, que vuelve a buscar el
+ * elemento por su cuenta antes de tocar. Sin reglas para el sitio no hace nada. Un toque que no hace desaparecer el elemento se
+ * repite hasta 3 veces.
  */
 class ToqueAuto(
     private val contexto: Context,
@@ -26,7 +29,8 @@ class ToqueAuto(
     private val avisar: (String) -> Unit,
     private val avisoActivo: () -> Boolean = { true },
     private val periodoMs: () -> Int = { PERIODO.toInt() },
-    private val pausado: (String) -> Boolean = { false }
+    private val pausado: (String) -> Boolean = { false },
+    private val metodo: () -> Int = { METODO_AMBOS }
 ) {
     private val mano = Handler(Looper.getMainLooper())
     private var activo = false
@@ -35,16 +39,22 @@ class ToqueAuto(
     private var intentos = 0
     private var ultimoToque = 0L
     private var plantillaJs: String? = null
+    private var repetir = false
+    private var diferida = false
+    private var ultimaSenal = 0L
 
     private val tic = object : Runnable {
         override fun run() {
             if (!activo) return
-            try {
-                consultar()
-            } catch (e: Exception) {
-                consultando = false
+            val m = metodo()
+            if (m != METODO_AVISO) {
+                try {
+                    consultar()
+                } catch (e: Exception) {
+                    consultando = false
+                }
             }
-            mano.postDelayed(this, periodoMs().toLong())
+            mano.postDelayed(this, if (m == METODO_AMBOS) PERIODO else periodoMs().toLong())
         }
     }
 
@@ -52,6 +62,45 @@ class ToqueAuto(
         if (activo) return
         activo = true
         mano.postDelayed(tic, periodoMs().toLong())
+    }
+
+    /**
+     * La página de [w] avisó de que algo cambió. Se ignora si no es la pestaña actual o si el método es solo consulta; no más de una
+     * búsqueda cada 120 ms (una web que envíe muchos avisos no puede saturar el móvil) y, si había una en curso, se repite al acabar.
+     */
+    fun senal(w: WebView) {
+        if (!activo || metodo() == METODO_CONSULTA) return
+        if (pestana()?.web !== w) return
+        if (consultando) {
+            repetir = true
+            return
+        }
+        val ahora = SystemClock.uptimeMillis()
+        val falta = MIN_ENTRE_SENALES - (ahora - ultimaSenal)
+        if (falta <= 0L) {
+            ultimaSenal = ahora
+            buscar()
+        } else if (!diferida) {
+            diferida = true
+            mano.postDelayed({
+                diferida = false
+                ultimaSenal = SystemClock.uptimeMillis()
+                if (activo) buscar()
+            }, falta)
+        }
+    }
+
+    /** Busca ya (al cambiar de pestaña o volver a la app: el elemento puede estar desde antes, sin ningún cambio que avise). */
+    fun revisarYa() {
+        if (activo) buscar()
+    }
+
+    private fun buscar() {
+        try {
+            consultar()
+        } catch (e: Exception) {
+            consultando = false
+        }
     }
 
     fun parar() {
@@ -92,6 +141,12 @@ class ToqueAuto(
         w.evaluateJavascript(plant.replace("__REGLAS__", arr.toString())) { crudo ->
             consultando = false
             if (!activo) return@evaluateJavascript
+            if (repetir) {
+                // Llegó un aviso mientras se buscaba: el resultado puede estar desfasado, se busca otra vez.
+                repetir = false
+                mano.post { if (activo) buscar() }
+                return@evaluateJavascript
+            }
             val texto = try { JSONTokener(crudo ?: "null").nextValue() as? String } catch (e: Exception) { null }
             val o = if (texto.isNullOrEmpty()) null else try { JSONObject(texto) } catch (e: Exception) { null }
             alResultado(w, o)
@@ -122,6 +177,8 @@ class ToqueAuto(
         intentos++
         ultimoToque = ahora
         tocar(w, x, y)
+        // Sin consulta periódica nadie vuelve a mirar: se comprueba si el elemento sigue ahí para repetir el toque.
+        mano.postDelayed({ if (activo) buscar() }, ESPERA_TOQUE + 100L)
     }
 
     /** Un toque corto en ([x], [y]) coordenadas de la vista, como un dedo. */
@@ -140,10 +197,14 @@ class ToqueAuto(
         }, DURACION_TOQUE)
     }
 
-    private companion object {
-        const val PERIODO = 1000L
-        const val ESPERA_TOQUE = 1500L
-        const val DURACION_TOQUE = 60L
-        const val MAX_INTENTOS = 3
+    companion object {
+        const val METODO_AVISO = 0
+        const val METODO_CONSULTA = 1
+        const val METODO_AMBOS = 2
+        private const val MIN_ENTRE_SENALES = 120L
+        private const val PERIODO = 1000L
+        private const val ESPERA_TOQUE = 1500L
+        private const val DURACION_TOQUE = 60L
+        private const val MAX_INTENTOS = 3
     }
 }
