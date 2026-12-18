@@ -1277,14 +1277,23 @@ class PanelDev(
 
     // --- edición
 
+    /** «Editar»: pantalla dentro del panel (no un diálogo nativo), con las acciones agrupadas. Tocar una fila cierra la pantalla y la lanza. */
     private fun menuEditar() {
         val id = seleccionado
         if (id <= 0) return
-        val acciones: List<Pair<String, () -> Unit>> = listOf(
+        val estilo: List<Pair<String, () -> Unit>> = listOf(
             "🎨 Estilo rápido (sin teclear)…" to { mostrarEstiloRapido(id) },
+            "Añadir estilo en línea (escribir)…" to {
+                pedirTexto("Añadir al style del elemento", "color: red;", false) { d -> aplicarYRefrescar("estiloAdd($id, " + AgenteDev.lit(d) + ")") }
+            },
             "★ Guardar estilo en este sitio…" to { guardarEstiloSitio(id) },
+            "CSS propio de este sitio…" to { menuCssGlobal() }
+        )
+        val reglas: List<Pair<String, () -> Unit>> = listOf(
             "👁 Ocultar siempre en este sitio…" to { guardarOcultarSitio(id) },
-            "👆 Tocar automáticamente en este sitio…" to { guardarToqueSitio(id) },
+            "👆 Tocar automáticamente en este sitio…" to { guardarToqueSitio(id) }
+        )
+        val contenido: List<Pair<String, () -> Unit>> = listOf(
             "Editar atributo…" to { editarAtributo(id) },
             "Añadir atributo…" to {
                 pedirDos("Añadir atributo", "nombre", "valor") { n, v ->
@@ -1304,23 +1313,46 @@ class PanelDev(
                         pedirTexto("Editar texto", o.optString("texto"), true) { t -> aplicarYRefrescar("texto($id, " + AgenteDev.lit(t) + ")") }
                     }
                 }
-            },
-            "Añadir estilo en línea (escribir)…" to {
-                pedirTexto("Añadir al style del elemento", "color: red;", false) { d -> aplicarYRefrescar("estiloAdd($id, " + AgenteDev.lit(d) + ")") }
-            },
+            }
+        )
+        val copiarAcc: List<Pair<String, () -> Unit>> = listOf(
+            "Copiar selector" to { consultaObj("info($id)") { o -> copiar(o.optString("sel")); avisar("Selector copiado") } },
+            "Copiar HTML" to { consultaObj("info($id)") { o -> copiar(o.optString("html")); avisar("HTML copiado") } },
+            "Copiar XPath" to { consulta("xpath($id)") { x -> if (x.isNullOrEmpty()) avisar("No se pudo calcular") else { copiar(x); avisar("XPath copiado") } } }
+        )
+        val elemento: List<Pair<String, () -> Unit>> = listOf(
+            "Duplicar elemento" to { aplicarYRefrescar("duplicar($id)") },
             "Eliminar elemento" to {
                 dialogo().setTitle("Eliminar elemento").setMessage("Se quita de la página (hasta recargarla).")
                     .setPositiveButton("Eliminar") { _, _ -> seleccionado = 0; aplicarYRefrescar("borrar($id)") }
                     .setNeutralButton("Ocultar siempre") { _, _ -> guardarOcultarSitio(id) }
                     .setNegativeButton("Cancelar", null).show()
-            },
-            "Copiar selector" to { consultaObj("info($id)") { o -> copiar(o.optString("sel")); avisar("Selector copiado") } },
-            "Copiar HTML" to { consultaObj("info($id)") { o -> copiar(o.optString("html")); avisar("HTML copiado") } },
-            "Copiar XPath" to { consulta("xpath($id)") { x -> if (x.isNullOrEmpty()) avisar("No se pudo calcular") else { copiar(x); avisar("XPath copiado") } } },
-            "Duplicar elemento" to { aplicarYRefrescar("duplicar($id)") },
-            "CSS propio de este sitio…" to { menuCssGlobal() }
+            }
         )
-        elegirDeLista("Editar", acciones.map { it.first }) { i -> acciones[i].second() }
+        val secciones = listOf(
+            "Estilo" to estilo, "Reglas del sitio" to reglas, "Atributos y contenido" to contenido,
+            "Copiar" to copiarAcc, "Elemento" to elemento
+        )
+        val sv = ScrollView(act)
+        sv.setBackgroundColor(paleta.fondo)
+        val col = LinearLayout(act)
+        col.orientation = LinearLayout.VERTICAL
+        col.setPadding(0, dp(4), 0, dp(8))
+        for ((titulo, filas) in secciones) {
+            val cab = texto(titulo.uppercase(), 11f, paleta.acento)
+            cab.setPadding(dp(12), dp(10), dp(12), dp(2))
+            col.addView(cab, lp(MATCH, WRAP))
+            for ((etiqueta, accion) in filas) {
+                val f = texto(etiqueta, 14f, if (etiqueta.startsWith("Eliminar")) rojo else paleta.texto)
+                f.setPadding(dp(16), dp(11), dp(12), dp(11))
+                f.isClickable = true
+                f.setOnClickListener { alAtras(); accion() }
+                col.addView(f, lp(MATCH, WRAP))
+            }
+        }
+        sv.addView(col, FrameLayout.LayoutParams(MATCH, WRAP))
+        val nombre = arbol.firstOrNull { it.id == id }?.let { nombreNodo(it) }
+        empujar(if (nombre.isNullOrEmpty()) "Editar" else "Editar " + nombre, sv)
     }
 
     // --- reglas permanentes del sitio (las mismas de «Personalizar este sitio»)
