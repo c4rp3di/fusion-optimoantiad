@@ -420,9 +420,12 @@ class CentroPrivacidad(
                     (if (ajustes.hayConservados(Conservar.COOKIES or Conservar.DATOS)) " Con sitios conservados se borra sitio por sitio, solo los que Optimo conoce." else ""),
                 "Borrar"
             ) {
-                limpieza.borrarCookiesYAlmacenamiento()
+                val quedan = limpieza.borrarCookiesYAlmacenamiento()
                 invalidar()
-                g.avisar("Cookies y datos de sitios borrados")
+                g.avisar(
+                    if (quedan > 0) "Borrado, pero a " + quedan + " cookies de sitios no conservados no se las pudo quitar. Reinicia la app y repite; si siguen, avísame"
+                    else "Cookies y datos de sitios borrados"
+                )
                 repintar()
             }
         }
