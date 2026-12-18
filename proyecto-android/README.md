@@ -1437,3 +1437,9 @@ Para que una pestaña (p. ej. un cuaderno de Colab con una celda en marcha) siga
 - **Fallo (ya existía):** con sitios «conservados» el borrado global («Borrar cookies y datos de todos los sitios») va sitio por sitio, y `LimpiezaDatos.borrarCookie` caducaba cada cookie con `setCookie(... Max-Age=0; Path=/…)` **sin el atributo `Secure`**. Chromium rechaza (también para caducar) las cookies con prefijo `__Secure-` y `__Host-` si no llevan `Secure`, que son casi todas las de `accounts.google.com`. El aviso decía «borrados» y las cookies seguían (capturas del usuario: accounts.google.com seguía con 12 cookies), con la sesión de Google a medias, lo que provoca el bucle `ERR_TOO_MANY_REDIRECTS` en ServiceLogin.
 - **Arreglo:** se prueban las variantes con y sin `Secure`, y `Expires` en el pasado además de `Max-Age=0`. Sirve también para «Borrar cookies» de un solo sitio.
 - **Aviso honesto:** `borrarCookiesYAlmacenamiento` devuelve cuántas cookies de sitios no conservados siguen ahí; si quedan, el aviso lo dice en vez de «borrados».
+
+## 1.85.4 — Cookies particionadas (Cloudflare) y aviso más corto
+
+- Tras la 1.85.3 solo quedaba `cf_clearance` (Cloudflare) de un sitio no conservado: son cookies **particionadas** (`Partitioned`, CHIPS) y su clave incluye la partición, así que caducarlas sin ese atributo no las alcanza. `borrarCookie` prueba también la variante `; Secure; SameSite=None; Partitioned`.
+- El aviso cuando quedan cookies era demasiado largo y se cortaba: ahora «Borrado, salvo N cookie(s) que no se pudo quitar».
+- Si aun así queda, es una cookie particionada bajo otro sitio de nivel superior, que la API `CookieManager` de Android no deja tocar de forma selectiva; se quita con el borrado total (sin sitios conservados).
