@@ -142,6 +142,50 @@ with sync_playwright() as pw:
     ok("por value de un input", correr(pg, [{"t": "aceptar", "s": ""}]) is not None)
     ctx.close()
 
+    # 9. Aviso de la página (toque_senal.js): una señal sin datos cuando cambia algo, con espera para no saturar.
+    SENAL = (RAIZ / "app/src/main/assets/anuncios/toque_senal.js").read_text(encoding="utf-8")
+    CANAL = "window.__cuenta=0;window.__datos=[];window.__optimoToque={postMessage:function(m){window.__cuenta++;window.__datos.push(m);}};"
+
+    def abrir_senal(html, con_canal=True):
+        ctx = b.new_context()
+        pg = ctx.new_page()
+        pg.route("**/*", servir(html))
+        if con_canal:
+            pg.add_init_script(CANAL)
+        pg.add_init_script(SENAL)
+        pg.goto(URL)
+        return ctx, pg
+
+    ctx, pg = abrir_senal(pagina("<p>hola</p>"))
+    pg.wait_for_timeout(300)
+    n0 = pg.evaluate("window.__cuenta")
+    ok("avisa al cargar la página", n0 >= 1, n0)
+    pg.evaluate("setTimeout(function(){var d=document.createElement('div');d.id='aviso';document.body.appendChild(d);},50)")
+    pg.wait_for_timeout(400)
+    ok("avisa cuando aparece un elemento", pg.evaluate("window.__cuenta") > n0, pg.evaluate("window.__cuenta"))
+    ok("la señal no lleva datos de la página", all(d == "1" for d in pg.evaluate("window.__datos")), pg.evaluate("window.__datos"))
+    n1 = pg.evaluate("window.__cuenta")
+    pg.evaluate("for(var i=0;i<500;i++){var e=document.createElement('i');document.body.appendChild(e);}")
+    pg.wait_for_timeout(500)
+    ok("500 cambios seguidos: pocas señales (agrupadas)", pg.evaluate("window.__cuenta") - n1 <= 3, pg.evaluate("window.__cuenta") - n1)
+    pg.evaluate("document.getElementById('aviso').style.display='none'")
+    n2 = pg.evaluate("window.__cuenta")
+    pg.wait_for_timeout(300)
+    ok("avisa también al cambiar un atributo (visible/oculto)", pg.evaluate("window.__cuenta") > n2)
+    ctx.close()
+
+    ctx, pg = abrir_senal(pagina("<p>hola</p>"), con_canal=False)
+    pg.wait_for_timeout(200)
+    ok("sin canal (sitio sin reglas) no hace nada ni falla", pg.evaluate("typeof window.__optimoToque") == "undefined")
+    ctx.close()
+
+    html_if = pagina("<iframe id='f' srcdoc='<p>dentro</p>'></iframe>")
+    ctx, pg = abrir_senal(html_if)
+    pg.wait_for_timeout(300)
+    en_marco = pg.frames[1].evaluate("window.__cuenta") if len(pg.frames) > 1 else None
+    ok("no avisa desde iframes", en_marco in (None, 0), en_marco)
+    ctx.close()
+
     b.close()
 
 print("\n%d fallos" % len(fallos) if fallos else "\nTodo OK")
