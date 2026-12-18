@@ -255,3 +255,10 @@ Mantener activa (por sitio):
 - [ ] Script de más de 2 MB: aparece el tamaño y «Descargar» (no se muestra el código).
 - [ ] Script de más de 500 KB (y menos de 2 MB): se ve por partes; «Copiar» avisa de que copia solo la parte visible; «Dar formato» avisa del tope.
 - [ ] Un script de red local desde una página de internet: no se descarga (mensaje claro).
+
+## Estado a 1.85.1 — por probar
+- [ ] En una web sin reglas de toque, en la consola: `typeof __optimoToque` → `"undefined"`.
+- [ ] En un sitio con regla de toque y método «Aviso»: sigue tocando; si la regla se crea con la pestaña ya abierta, también toca (por consulta) y tras abrir una pestaña nueva usa el aviso.
+
+## Estado a 1.85.2 — por probar
+- [ ] Abrir una página de thepiratebay (usa Prototype.js) con el panel de desarrollo abierto en Red, Consola y Script: la app no se cierra y las listas se ven.
