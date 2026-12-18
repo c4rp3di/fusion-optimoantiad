@@ -338,7 +338,8 @@ class LimpiezaDatos(
             val url = "https://" + x + "/"
             for (dom in listOf("", "; Domain=" + x, "; Domain=." + x)) {
                 // Las cookies con prefijo __Secure- y __Host- (las de Google, por ejemplo) solo se aceptan, también para borrarlas, con «Secure».
-                for (seg in listOf("; Secure", "")) {
+                // «Partitioned»: Cloudflare (cf_clearance) y otros ponen cookies particionadas, que solo se borran indicándolo.
+                for (seg in listOf("; Secure", "", "; Secure; SameSite=None; Partitioned")) {
                     cm.setCookie(url, nombre + "=; Max-Age=0; Expires=Thu, 01 Jan 1970 00:00:00 GMT; Path=/" + dom + seg)
                 }
             }
