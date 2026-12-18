@@ -279,11 +279,13 @@ class MainActivity : Activity() {
     }
 
     /** «Toque automático»: toca solo, con un toque real, los elementos de las reglas del sitio cuando aparecen (ver ToqueAuto). */
-    private val toqueAuto by lazy { ToqueAuto(this, { actual }, { t -> toast(t) }, { ajustes.toqueAviso }, { ajustes.toquePeriodoMs }, { u -> proteccionSitio.pausadoEn(u) }) }
+    private val toqueAuto by lazy { ToqueAuto(this, { actual }, { t -> toast(t) }, { ajustes.toqueAviso }, { ajustes.toquePeriodoMs }, { u -> proteccionSitio.pausadoEn(u) }, { ajustes.toqueMetodo }) }
 
     override fun onResume() {
         super.onResume()
         toqueAuto.iniciar()
+        anuncios.alSenalToque = { v -> toqueAuto.senal(v) }
+        toqueAuto.revisarYa()
         // De vuelta en primer plano: ya no hace falta el servicio de segundo plano.
         if (ServicioSegundoPlano.corriendo) ServicioSegundoPlano.detener(this)
         if (ServicioPestanasActivas.corriendo) ServicioPestanasActivas.detener(this)
@@ -794,6 +796,8 @@ class MainActivity : Activity() {
         } else if (requestCode == ControlCopia.REQ_IMPORTAR_SITIO && resultCode == RESULT_OK) {
             val uri = data?.data
             if (uri != null) controlCopia.leerSitio(uri)
+        } else if (requestCode == ImportarUserscript.REQ_IMPORTAR_SCRIPT) {
+            importarScript.leer(if (resultCode == RESULT_OK) data?.data else null)
         } else if (requestCode == REQ_EXPORTAR_ENLACES) {
             val contenido = enlacesPorExportar
             enlacesPorExportar = null
@@ -1969,6 +1973,7 @@ class MainActivity : Activity() {
         w.onResume()
         calcularFondo()
         aplicarMantenerActiva()
+        toqueAuto.revisarYa()
         // Una pestaña abierta antes de cambiar el modo «Claro» (global o del sitio) ofrece recrearse al volver a ella.
         if (p.cargada && p.url.startsWith("http")) revisarTemaClaro(p, Omnibox.hostDe(p.url).lowercase())
         if (!p.cargada) {
@@ -3897,21 +3902,23 @@ class MainActivity : Activity() {
         }
     }
 
-    /** «Script propio» del sitio: se guarda por host y se ejecuta en cada visita (ver MotorAnuncios.guionJs). */
+    /** Scripts del sitio: lista, editor e importación (ver ScriptsSitio.kt). Cada uno se ejecuta en cada visita (MotorAnuncios.guionJs). */
     private fun editarJsSitio(p: Pestana, sitio: String) {
-        capas.editarScript(p.privada, "Script de $sitio", ReglasUsuario.jsPropio(sitio), { js ->
-            val w = p.web
-            if (w == null) toast("No hay página abierta para probarlo")
-            else anuncios.probarJs(w, js) { err -> toast(if (err == null) "Ejecutado en la página" else "Error de sintaxis: $err") }
-        }) { js ->
-            if (!ReglasUsuario.fijarJsPropio(sitio, js)) {
-                toast("El script es demasiado largo (máximo " + ReglasUsuario.MAX_JS + " caracteres)")
-                return@editarScript
-            }
-            reinstalarAnuncios()
-            toast(if (js.isBlank()) "Script borrado. Recarga la página" else "Guardado. Se ejecutará en tus visitas; recarga la página para verlo")
-        }
+        ScriptsSitio(this, paleta, anfitrionScripts, p, sitio).mostrar()
     }
+
+    private val anfitrionScripts = object : AnfitrionScripts, ConAviso by comun {
+        override fun reinstalar() = reinstalarAnuncios()
+
+        override fun probar(p: Pestana, js: String, alTerminar: (String?) -> Unit) {
+            val w = p.web
+            if (w == null) alTerminar("no hay página abierta para probarlo") else anuncios.probarJs(w, js, alTerminar)
+        }
+
+        override fun importar(sitio: String, alVolver: () -> Unit) = importarScript.elegir(sitio, alVolver)
+    }
+
+    private val importarScript by lazy { ImportarUserscript(this, paleta, anfitrionScripts) }
 
     private val anfitrionCapas = object : AnfitrionCapas, ConAviso by comun, ConAnuncios by comun {
         override fun scriptMuros(): String = anuncios.scriptMuros()
@@ -4036,19 +4043,23 @@ class MainActivity : Activity() {
         }
         if (modo == "toque") {
             // Desde Elementos: a = texto del elemento, b = selector (uno de los dos puede ir vacío).
-            return if (ReglasUsuario.agregarToque(sitio, a, b)) "Toque automático guardado para $sitio (Reglas de este sitio)"
-            else "No se guardó: escribe un texto o usa el selector, y no repitas una regla"
+            return if (ReglasUsuario.agregarToque(sitio, a, b)) {
+                reinstalarAnuncios()
+                "Toque automático guardado para $sitio (Reglas de este sitio). Recarga la página para el aviso inmediato"
+            } else "No se guardó: escribe un texto o usa el selector, y no repitas una regla"
         }
         if (modo == "jsPropio") {
-            // Desde la consola de las herramientas de desarrollo: se añade al final del script propio del sitio (no lo sustituye).
+            // Desde la consola de las herramientas de desarrollo: se añade al final del script «Consola» del sitio (lo crea si no existe).
             val codigo = a.trim()
             if (codigo.isEmpty()) return "No hay código que guardar"
-            val previo = ReglasUsuario.jsPropio(sitio)
-            if (previo.contains(codigo)) return "Ese código ya está en el script de $sitio"
-            val nuevoJs = if (previo.isEmpty()) codigo else previo + "\n\n" + (if (codigo[0] in "([`+-/") ";" else "") + codigo
-            if (!ReglasUsuario.fijarJsPropio(sitio, nuevoJs)) return "El script es demasiado largo (máximo " + ReglasUsuario.MAX_JS + " caracteres)"
-            reinstalarAnuncios()
-            return "Añadido al script de $sitio. Se ejecutará en tus visitas (Personalizar este sitio › Script propio)"
+            return when (ReglasUsuario.anexarJsConsola(sitio, codigo)) {
+                1 -> "Ese código ya está en el script «" + ReglasUsuario.NOMBRE_CONSOLA + "» de $sitio"
+                2 -> "No se guardó: el script es demasiado largo (máximo " + ReglasUsuario.MAX_JS + " caracteres) o hay demasiados scripts"
+                else -> {
+                    reinstalarAnuncios()
+                    "Añadido al script «" + ReglasUsuario.NOMBRE_CONSOLA + "» de $sitio. Se ejecutará en tus visitas (Personalizar este sitio › Scripts)"
+                }
+            }
         }
         // Ocultar un elemento tiene un único flujo, el mismo que «Personalizar este sitio» (con «Deshacer»); vacío = ya avisó.
         if (modo == "ocultar") return ocultarSiempre(w, host, sitio, a)
