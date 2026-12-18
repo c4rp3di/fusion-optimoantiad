@@ -1395,3 +1395,7 @@ Para que una pestaña (p. ej. un cuaderno de Colab con una celda en marcha) siga
 - **Importar `.user.js`** desde el móvil: se muestra una revisión (nombre, sitios, cuándo se ejecuta, avisos y el código) antes de instalar. Un script global se instala solo en el sitio actual.
 - **Toque automático por aviso:** la página avisa de que cambió algo (MutationObserver, transiciones, carga) y la app vuelve a buscar el elemento por su cuenta. Ajuste en Aspecto › Toque automático: «Aviso de la página», «Consulta» (el intervalo de siempre) o «Ambos» (por defecto, aviso + consulta de 1 s).
 - Pruebas: `probar_script_propio.py` y `probar_toque_auto.py` ampliados.
+
+## 1.83.1 — Arreglo de compilación
+
+- Error de Kotlin «Type checking has run into a recursive problem» en `MainActivity`: `anfitrionScripts` e `importarScript` se usaban entre sí sin tipo declarado. Ahora llevan el tipo explícito.
