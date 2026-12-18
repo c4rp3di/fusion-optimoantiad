@@ -1438,6 +1438,19 @@ Para que una pestaña (p. ej. un cuaderno de Colab con una celda en marcha) siga
 - **Arreglo:** se prueban las variantes con y sin `Secure`, y `Expires` en el pasado además de `Max-Age=0`. Sirve también para «Borrar cookies» de un solo sitio.
 - **Aviso honesto:** `borrarCookiesYAlmacenamiento` devuelve cuántas cookies de sitios no conservados siguen ahí; si quedan, el aviso lo dice en vez de «borrados».
 
+## 1.85.8 — Rastreo: siempre hay salida (Descartar, Terminar y Pausar ya no se quedan colgados)
+
+- **Fallo (visto en el móvil con la 1.85.6):** «Pausar» cambiaba a «Reanudar» pero el reloj seguía; «Descartar» y «Terminar» no reaccionaban; solo «Ver ahora» funcionaba. El hilo del rastreo solo miraba la pausa y la parada al empezar cada página, y en una fase larga (lectura de sitemaps, una descarga lenta) no las veía hasta que acababa.
+- **Arreglo en el hilo (`Rastreador.kt`):** la fase de sitemaps respeta la pausa (el tiempo en pausa no cuenta) y la parada también dentro de las listas de páginas y medios de cada sitemap.
+- **Salida garantizada (`RastreadorUI.kt`):** «Descartar» y «Terminar» piden parar y, si el hilo no responde en 1,5 s, la interfaz lo suelta (`abandonar()`): cierra la hoja y muestra lo encontrado (o descarta). Un hilo soltado no guarda estado ni avisa al acabar, así que no pisa un rastreo nuevo. Si responde a tiempo, todo funciona como antes (incluido «continuar»).
+- Incluye lo de la 1.85.7.
+
+## 1.85.7 — Rastreo: Descartar y Terminar siempre a la vista, y paran de verdad
+
+- **Fallo:** en la hoja de progreso los cuatro botones iban en una fila de ancho libre. En pausa, «Pausar» pasa a «Reanudar» (más largo) y «Descartar» y «Terminar» quedaban fuera de la pantalla: no se podía cancelar ni descartar un rastreo pausado.
+- **Arreglo (`RastreadorUI.kt`):** `barraAcciones(..., repartir = true)`, como el gestor de pestañas: mismo ancho para los cuatro, con el texto en dos líneas si no cabe. Además «Descartando…» / «Terminando…» al pulsar.
+- **Parada inmediata (`Rastreador.kt`):** `parar` también cierra la conexión en curso (en un hilo aparte), porque `interrupt()` no corta una lectura de red bloqueada y el rastreo podía tardar hasta ~18 s en obedecer.
+
 ## 1.85.6 — «Editar» de Elementos, dentro del panel
 
 - «Editar» (botón y pulsación larga en una fila del árbol) abría un diálogo nativo a pantalla casi completa con 14 entradas seguidas. Ahora es una pantalla del propio panel (como Detalle y Estilos), con el nombre del elemento en la cabecera y las acciones agrupadas: **Estilo**, **Reglas del sitio**, **Atributos y contenido**, **Copiar** y **Elemento** (Eliminar en rojo).
