@@ -30,7 +30,9 @@ class ToqueAuto(
     private val avisoActivo: () -> Boolean = { true },
     private val periodoMs: () -> Int = { PERIODO.toInt() },
     private val pausado: (String) -> Boolean = { false },
-    private val metodo: () -> Int = { METODO_AMBOS }
+    private val metodo: () -> Int = { METODO_AMBOS },
+    /** ¿La página de esta pestaña puede avisar? (si no, con el método «Aviso» se consulta igualmente: nunca se queda sin funcionar). */
+    private val canalCompleto: (WebView) -> Boolean = { true }
 ) {
     private val mano = Handler(Looper.getMainLooper())
     private var activo = false
@@ -47,14 +49,15 @@ class ToqueAuto(
         override fun run() {
             if (!activo) return
             val m = metodo()
-            if (m != METODO_AVISO) {
+            val w = pestana()?.web
+            if (m != METODO_AVISO || (w != null && !canalCompleto(w))) {
                 try {
                     consultar()
                 } catch (e: Exception) {
                     consultando = false
                 }
             }
-            mano.postDelayed(this, if (m == METODO_AMBOS) PERIODO else periodoMs().toLong())
+            mano.postDelayed(this, if (m == METODO_AMBOS || m == METODO_AVISO) PERIODO else periodoMs().toLong())
         }
     }
 
