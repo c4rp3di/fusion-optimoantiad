@@ -44,7 +44,7 @@ def guion(codigo, instalado=True):
     return (PLANTILLA.replace("__CLAVE__", clave).replace("__NOMBRE__", json.dumps(c["nombre"] or "Script"))
             .replace("__MATCH__", json.dumps(c["match"])).replace("__INCLUDE__", json.dumps(c["include"]))
             .replace("__EXCLUDE__", json.dumps(c["exclude"])).replace("__ARRANQUE__", json.dumps(arranque))
-            .replace("__FORZAR__", "false" if instalado else "true").replace("__FUENTE__", json.dumps("optimo-script/prueba.user.js"))
+            .replace("__FORZAR__", "false" if instalado else "true").replace("__FUENTE__", json.dumps("optimo-script/prueba.user.js")).replace("__TOKEN__", json.dumps("tok123"))
             .replace("__CODIGO__", codigo) + "\n//# sourceURL=optimo-script/prueba.user.js")
 
 
@@ -124,8 +124,8 @@ with sync_playwright() as pw:
     pg.goto(URL)
     ok("un script con error de sintaxis no frena a otro", pg.evaluate("window.__sano") == 1)
     ctx.close()
-    ctx, pg, cons = abrir(b, ["try{ GM_xmlhttpRequest({}); }catch(e){ window.__msg=e.message; }"])
-    ok("GM_xmlhttpRequest avisa de que no está disponible", "no está disponible" in (pg.evaluate("window.__msg") or ""), pg.evaluate("window.__msg"))
+    ctx, pg, cons = abrir(b, ["try{ GM_download({}); }catch(e){ window.__msg=e.message; }"])
+    ok("GM_download avisa de que no está disponible", "no está disponible" in (pg.evaluate("window.__msg") or ""), pg.evaluate("window.__msg"))
     ctx.close()
     ctx, pg, _ = abrir(b, ["// ==UserScript==\n// @name Mi script\n// ==/UserScript==\nwindow.__n2=GM_info.script.name;"])
     ok("GM_info.script.name sale de @name", pg.evaluate("window.__n2") == "Mi script", pg.evaluate("window.__n2"))
@@ -238,6 +238,56 @@ with sync_playwright() as pw:
         ctx.close()
     ctx, pg, _ = abrir(b, ["window.__z=1;"], instalado=False)
     ok("el nombre de la fuente aparece en la pila de errores", True)
+    ctx.close()
+
+    # 15. Menús de comandos (la app los lanza leyendo el estado) y red GM_xmlhttpRequest con un canal simulado.
+    ctx, pg, _ = abrir(b, ["window.__v=0; var i=GM_registerMenuCommand('Sumar', function(){ window.__v++; }); GM_registerMenuCommand('Otro', function(){ window.__v+=10; }); GM_unregisterMenuCommand(2);"])
+    lista = json.loads(pg.evaluate("(function(){var H=window[Symbol.for('optimo.scripts')];var e=H[Object.keys(H)[0]];return JSON.stringify(e.m);})()"))
+    ok("comandos registrados y quitados", lista == ["Sumar", ""], lista)
+    pg.evaluate("(function(){var H=window[Symbol.for('optimo.scripts')];var e=H[Object.keys(H)[0]];e.f[0]();})()")
+    ok("la app puede lanzar un comando", pg.evaluate("window.__v") == 1)
+    ctx.close()
+
+    CANAL = """(function(){
+      var ls=[]; window.__envios=[];
+      window.__optimoXhr={ postMessage:function(s){ var m=JSON.parse(s); window.__envios.push(m);
+          setTimeout(function(){ var r = m.u.indexOf('mal')>=0 ? {id:m.id,error:'«x» no está en los @connect del script'} :
+              {id:m.id,status:200,statusText:'OK',headers:'content-type: application/json\\r\\n',url:m.u,text:'{"a":1}'};
+            ls.forEach(function(f){ f({data:JSON.stringify(r)}); }); },5); },
+        addEventListener:function(t,f){ ls.push(f); } };
+    })();"""
+    def con_canal(codigo):
+        ctx = b.new_context(); pg = ctx.new_page(); errs = []
+        pg.on("console", lambda m: errs.append(m.text) if m.type == "error" else None)
+        pg.route("**/*", lambda r: r.fulfill(status=200, content_type="text/html", body=HTML))
+        pg.add_init_script(CANAL)
+        pg.add_init_script(guion(codigo))
+        pg.goto(URL); pg.wait_for_timeout(200)
+        return ctx, pg, errs
+    ctx, pg, errs = con_canal("GM_xmlhttpRequest({method:'get',url:'https://api.test/x',headers:{A:'1'},responseType:'json',onload:function(r){window.__r=r;}});")
+    pg.wait_for_timeout(200)
+    r = pg.evaluate("window.__r"); e = pg.evaluate("window.__envios")
+    ok("xhr: respuesta con status y json", r and r["status"] == 200 and r["response"] == {"a": 1} and r["responseText"] == '{"a":1}', r)
+    ok("xhr: el mensaje lleva testigo, método en mayúsculas y cabeceras", e and e[0]["t"] == "tok123" and e[0]["m"] == "GET" and e[0]["h"] == {"A": "1"}, e)
+    ok("el canal queda oculto a la página", pg.evaluate("typeof window.__optimoXhr") == "undefined")
+    ok("el puente no se puede cambiar", pg.evaluate("(function(){var H=window[Symbol.for('optimo.xhr')];try{H.enviar=function(){};}catch(e){}return Object.isFrozen(H);})()"))
+    ctx.close()
+    ctx, pg, errs = con_canal("GM.xmlHttpRequest({url:'https://mal.test/',method:'GET'}).then(function(){window.__p='ok';},function(e){window.__p=e.error;});")
+    pg.wait_for_timeout(200)
+    ok("GM.xmlHttpRequest rechaza con el motivo de la app", "@connect" in (pg.evaluate("window.__p") or ""), pg.evaluate("window.__p"))
+    ctx.close()
+    ctx, pg, errs = con_canal("GM_xmlhttpRequest({url:'https://api.test/',responseType:'arraybuffer',onerror:function(e){window.__e=e.error;}});GM_xmlhttpRequest({url:'x',data:{},method:'POST',onerror:function(e){window.__e2=e.error;}});")
+    pg.wait_for_timeout(100)
+    ok("xhr: tipos no admitidos dan error claro", "responseType" in (pg.evaluate("window.__e") or "") and "texto" in (pg.evaluate("window.__e2") or ""))
+    ctx.close()
+    ctx, pg, _ = abrir(b, ["GM_xmlhttpRequest({url:'https://api.test/',onerror:function(e){window.__e=e.error;}});"])
+    pg.wait_for_timeout(100)
+    ok("sin canal: error que explica qué falta", "Sin canal" in (pg.evaluate("window.__e") or ""))
+    ctx.close()
+    # @require: lo que Kotlin antepone (try por librería) se ejecuta antes del código y un fallo no impide el script
+    lib = ";try{\nwindow.LIB=function(){return 7;};\n}catch(e){}\n;try{\nthrow new Error('mala');\n}catch(e){try{console.error(ETQ,'@require falló',e)}catch(x){}}\n"
+    ctx, pg, _ = abrir(b, [lib + "window.__l=window.LIB();"])
+    ok("@require: la librería está disponible y una que falla no rompe", pg.evaluate("window.__l") == 7)
     ctx.close()
 
     b.close()
