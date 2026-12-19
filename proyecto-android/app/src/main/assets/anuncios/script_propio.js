@@ -140,9 +140,47 @@
       GM_xmlhttpRequest(c);
     });
   }
-  var GM_download=noDisponible('GM_download'), GM_openInTab=noDisponible('GM_openInTab'),
-      GM_notification=noDisponible('GM_notification'), GM_setClipboard=noDisponible('GM_setClipboard'),
-      GM_getResourceText=noDisponible('GM_getResourceText'), GM_getResourceURL=noDisponible('GM_getResourceURL');
+  // ---- acciones con permiso (pestañas, avisos, portapapeles, descargas): pasan por el mismo puente y la app las vuelve a comprobar.
+  function gesto(){ try{ return !!(navigator.userActivation&&navigator.userActivation.isActive); }catch(e){ return false; } }
+  function aviso(txt){ try{ console.warn(ETQ,txt); }catch(e){} }
+  function operar(op,datos,fin){
+    if(!HUB){ aviso('Sin canal en esta pestaña: declara el @grant y abre la página de nuevo (pestaña nueva) tras instalar el script.'); if(fin) fin({error:'sin canal'}); return false; }
+    var m=datos||{}; m.id=Math.random().toString(36).slice(2)+Math.random().toString(36).slice(2)+(++SEQ); m.t=TOKEN; m.op=op;
+    HUB.enviar(m,function(r){ if(r.error) aviso(op+': '+r.error); if(fin) fin(r); });
+    return true;
+  }
+  function GM_openInTab(url,opciones){
+    var bg=false;
+    if(typeof opciones==='boolean') bg=opciones; else if(opciones&&opciones.active===false) bg=true;
+    var res={ closed:false, close:function(){}, onclose:null };
+    if(!gesto()){ aviso('GM_openInTab solo funciona justo después de un toque tuyo en la página'); return res; }
+    operar('tab',{u:String(url||''),bg:bg});
+    return res;
+  }
+  function GM_notification(a,b,c,d){
+    var det=(a&&typeof a==='object')?a:{text:a,title:b,image:c,onclick:d};
+    operar('notif',{title:String(det.title||'').slice(0,60),text:String(det.text||'').slice(0,200)},function(r){ if(!r.error) llamar(det.ondone,{}); });
+  }
+  function GM_setClipboard(texto){
+    if(!gesto()){ aviso('GM_setClipboard solo funciona justo después de un toque tuyo en la página'); return; }
+    operar('copy',{text:String(texto==null?'':texto)});
+  }
+  function GM_download(a,b){
+    var det=(a&&typeof a==='object')?a:{url:a,name:b};
+    var ctl={ abort:function(){} };
+    operar('dl',{u:String(det.url||''),n:String(det.name||'')},function(r){
+      if(r.error){ var e={error:'not_succeeded',details:r.error}; llamar(det.onerror,e); }
+      else { llamar(det.onload,{}); }
+    });
+    return ctl;
+  }
+  // Recursos de @resource: solo texto, ya descargados por la app (CSS, JSON, SVG, JS).
+  var RECURSOS=__RECURSOS__;
+  function GM_getResourceText(n){ var r=RECURSOS[n]; return r?r.t:null; }
+  function GM_getResourceURL(n){
+    var r=RECURSOS[n]; if(!r) return null;
+    try{ return 'data:'+r.m+';charset=utf-8;base64,'+btoa(unescape(encodeURIComponent(r.t))); }catch(e){ return null; }
+  }
   var GM_info={ scriptHandler:'Optimo', version:'1', script:{ name:NOMBRE, namespace:'optimo' } };
   var GM={
     getValue:function(k,d){ return Promise.resolve(GM_getValue(k,d)); },
@@ -151,8 +189,12 @@
     listValues:function(){ return Promise.resolve(GM_listValues()); },
     addStyle:function(c){ return Promise.resolve(GM_addStyle(c)); },
     registerMenuCommand:GM_registerMenuCommand,
-    xmlHttpRequest:xmlHttpRequestP, openInTab:noDisponible('GM.openInTab'),
-    notification:noDisponible('GM.notification'), setClipboard:noDisponible('GM.setClipboard'),
+    xmlHttpRequest:xmlHttpRequestP, openInTab:GM_openInTab,
+    notification:function(a,b,c,d){ GM_notification(a,b,c,d); return Promise.resolve(); },
+    setClipboard:function(t){ GM_setClipboard(t); return Promise.resolve(); },
+    download:function(a,b){ return new Promise(function(ok,ko){ var d=(a&&typeof a==='object')?Object.assign({},a):{url:a,name:b}; d.onload=function(){ ok(); }; d.onerror=function(e){ ko(e); }; GM_download(d); }); },
+    getResourceText:function(n){ return Promise.resolve(GM_getResourceText(n)); },
+    getResourceUrl:function(n){ return Promise.resolve(GM_getResourceURL(n)); },
     log:GM_log, info:GM_info
   };
   var unsafeWindow=window;
