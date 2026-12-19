@@ -32,7 +32,7 @@ class RedFlujo(private val ua: String?, private val referer: String?, private va
             val host = u.host.lowercase()
             if (u.protocol != "https" && !(u.protocol == "http" && permitirHttp)) throw ErrorFlujo("Dirección sin cifrar no permitida")
             if (!RedSegura.permitido(host, hostOrigen)) throw ErrorFlujo("Dirección de la red local bloqueada")
-            val c = u.openConnection() as HttpURLConnection
+            val c = ClienteSeguro.abrir(actual, hostOrigen)
             c.instanceFollowRedirects = false
             c.connectTimeout = 15000
             c.readTimeout = 30000
