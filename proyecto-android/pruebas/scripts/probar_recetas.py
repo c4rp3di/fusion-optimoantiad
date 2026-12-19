@@ -27,7 +27,7 @@ def rellenar(nombre, v):
 def guion(codigo):
     return (PLANTILLA.replace("__CLAVE__", "''").replace("__NOMBRE__", '"receta"').replace("__MATCH__", "[]")
             .replace("__INCLUDE__", "[]").replace("__EXCLUDE__", "[]").replace("__ARRANQUE__", '"end"')
-            .replace("__FORZAR__", "true").replace("__FUENTE__", '"optimo-script/receta.user.js"').replace("__TOKEN__", '"t"').replace("__CODIGO__", codigo))
+            .replace("__FORZAR__", "true").replace("__FUENTE__", '"optimo-script/receta.user.js"').replace("__TOKEN__", '"t"').replace("__RECURSOS__", "{}").replace("__CODIGO__", codigo))
 
 
 fallos = []
