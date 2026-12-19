@@ -14,7 +14,8 @@ class CabeceraUserscript(
     val excludes: List<String>,
     val runAt: String,
     val grants: List<String>,
-    val requires: List<String>
+    val requires: List<String>,
+    val connects: List<String> = emptyList()
 )
 
 /** En qué sitios quiere ejecutarse un script, según su cabecera. */
@@ -30,7 +31,8 @@ object Userscripts {
     private val GRANTS_OK = setOf(
         "none", "unsafewindow", "gm_addstyle", "gm_getvalue", "gm_setvalue", "gm_deletevalue", "gm_listvalues", "gm_log", "gm_info",
         "gm.getvalue", "gm.setvalue", "gm.deletevalue", "gm.listvalues", "gm.addstyle", "gm.log", "gm.info",
-        "gm_registermenucommand", "gm.registermenucommand", "gm_unregistermenucommand", "window.focus"
+        "gm_registermenucommand", "gm.registermenucommand", "gm_unregistermenucommand", "window.focus",
+        "gm_xmlhttprequest", "gm.xmlhttprequest"
     )
 
     /** Lee la cabecera de [js]. Sin cabecera, [CabeceraUserscript.hay] es false y todo viene vacío. */
@@ -44,6 +46,7 @@ object Userscripts {
         val exc = ArrayList<String>()
         val gr = ArrayList<String>()
         val rq = ArrayList<String>()
+        val cn = ArrayList<String>()
         for (linea in m.groupValues[1].lines()) {
             val l = RX_LINEA.find(linea) ?: continue
             val clave = l.groupValues[1].lowercase()
@@ -59,9 +62,10 @@ object Userscripts {
                 clave == "run-at" -> if (runAt.isEmpty()) runAt = valor.lowercase()
                 clave == "grant" -> gr.add(valor)
                 clave == "require" -> rq.add(valor)
+                clave == "connect" -> cn.add(valor.lowercase())
             }
         }
-        return CabeceraUserscript(true, nombre.take(80), desc.take(200), mt.take(50), inc.take(50), exc.take(50), runAt, gr, rq)
+        return CabeceraUserscript(true, nombre.take(80), desc.take(200), mt.take(50), inc.take(50), exc.take(50), runAt, gr, rq.take(MAX_REQUIRES), cn.take(30))
     }
 
     /** Momento de arranque que usa la plantilla: start, body o end (por defecto). */
@@ -75,8 +79,14 @@ object Userscripts {
     fun avisos(c: CabeceraUserscript): List<String> {
         val r = ArrayList<String>()
         if (c.requires.isNotEmpty()) {
-            r.add("Pide librerías con @require (" + c.requires.size + "): Optimo todavía no las carga, así que el script puede fallar.")
+            r.add("Carga " + c.requires.size + " librería(s) con @require: Optimo las descarga una vez, las guarda y las ejecuta antes del script. Mira de dónde vienen.")
         }
+        if (pideRed(c)) {
+            val d = dominiosRed(c)
+            if (d.isEmpty()) r.add("Pide red (GM_xmlhttpRequest) pero no declara @connect: Optimo no le dejará hacer peticiones.")
+            else r.add("Podrá pedir datos (sin tus cookies, nunca a la red local) a: " + d.joinToString(", ") + ".")
+        }
+        if (c.connects.any { it.trim() == "*" }) r.add("@connect * (cualquier dominio) no se admite: solo valen los dominios que se nombren uno a uno.")
         val raros = c.grants.map { it.trim() }.filter { it.isNotEmpty() && !GRANTS_OK.contains(it.lowercase()) }.distinct()
         if (raros.isNotEmpty()) {
             r.add("Usa funciones que Optimo no ofrece: " + raros.joinToString(", ") + ". Esa parte fallará con un mensaje en la consola.")
@@ -139,4 +149,25 @@ object Userscripts {
     /** Nombre de archivo seguro para exportar: letras, cifras y guiones, terminado en .user.js. */
     fun nombreArchivo(titulo: String): String =
         titulo.replace(Regex("[^\\p{L}\\p{N}]+"), "-").trim('-').take(40).ifEmpty { "script" } + ".user.js"
+
+    const val MAX_REQUIRES = 5
+
+    /** ¿Pide el permiso de red (GM_xmlhttpRequest / GM.xmlHttpRequest)? */
+    fun pideRed(c: CabeceraUserscript): Boolean =
+        c.grants.any { val g = it.trim().lowercase(); g == "gm_xmlhttprequest" || g == "gm.xmlhttprequest" }
+
+    /** Dominios de @connect que Optimo respeta (sin «*», sin direcciones IP ni nombres sin punto; «self» se resuelve en la página). */
+    fun dominiosRed(c: CabeceraUserscript): List<String> = c.connects.map { it.trim().lowercase().removePrefix("*.") }
+        .filter { it == "self" || (it.contains('.') && !it.contains('*') && !it.contains('/') && !it.contains(':') && !Regex("^[0-9.]+$").matches(it)) }
+        .distinct()
+
+    /** Primer valor de la clave de metadatos [clave] (por ejemplo «version», «updateurl», «downloadurl») o "". */
+    fun meta(js: String, clave: String): String {
+        val m = RX_BLOQUE.find(js.take(30000)) ?: return ""
+        for (linea in m.groupValues[1].lines()) {
+            val l = RX_LINEA.find(linea) ?: continue
+            if (l.groupValues[1].lowercase() == clave) return l.groupValues[2].trim()
+        }
+        return ""
+    }
 }
