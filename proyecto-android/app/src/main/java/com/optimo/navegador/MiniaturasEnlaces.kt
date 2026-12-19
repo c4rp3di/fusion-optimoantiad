@@ -199,7 +199,7 @@ class MiniaturasEnlaces(
         for (salto in 0..3) {
             val host = hostDe(url)
             if (host.isEmpty() || (bloquear && AdBlock.bloquea(host)) || !RedSegura.permitido(host, hostOrigen)) return null
-            val c = try { URL(url).openConnection() as HttpURLConnection } catch (e: Exception) { return null }
+            val c = try { ClienteSeguro.abrir(url, hostOrigen) } catch (e: Exception) { return null }
             try {
                 c.connectTimeout = 8000
                 c.readTimeout = 10000
