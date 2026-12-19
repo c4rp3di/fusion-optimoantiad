@@ -286,6 +286,7 @@ class MainActivity : Activity() {
         super.onResume()
         toqueAuto.iniciar()
         anuncios.alSenalToque = { v -> toqueAuto.senal(v) }
+        RedScripts.acciones = accionesScripts
         toqueAuto.revisarYa()
         // De vuelta en primer plano: ya no hace falta el servicio de segundo plano.
         if (ServicioSegundoPlano.corriendo) ServicioSegundoPlano.detener(this)
@@ -3962,6 +3963,31 @@ class MainActivity : Activity() {
     }
 
     private var scriptPorExportar: String? = null
+
+    /** Lo que un script con permiso puede pedirle a la app (GM_openInTab, GM_notification, GM_setClipboard, GM_download). */
+    private val accionesScripts = object : AccionesScripts {
+        private fun privadaDe(v: WebView?): Boolean = v != null && pestanas.any { it.web === v && it.privada }
+
+        override fun abrirPestana(vista: WebView?, url: String, segundoPlano: Boolean) {
+            val priv = privadaDe(vista)
+            val p = if (segundoPlano) crearPestana(priv, url, false, false) else crearPestana(priv, url, false)
+            if (p != null) toast(if (segundoPlano) "Un script abrió una pestaña en segundo plano" else "Un script abrió una pestaña")
+        }
+
+        override fun aviso(script: String, titulo: String, texto: String) {
+            toast(script + ": " + (if (titulo.isNotEmpty()) "$titulo · " else "") + texto)
+        }
+
+        override fun copiar(script: String, texto: String) {
+            val cm = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+            cm.setPrimaryClip(ClipData.newPlainText("script", texto))
+            toast("«$script» copió un texto")
+        }
+
+        override fun descargar(vista: WebView?, url: String, nombre: String) {
+            controlDescargas.descargar(url, vista?.settings?.userAgentString, null, null, privadaDe(vista), nombre.ifEmpty { null })
+        }
+    }
 
     /** Guarda un script como archivo .user.js donde elija el usuario (selector del sistema). */
     private fun exportarScript(nombre: String, texto: String) {
