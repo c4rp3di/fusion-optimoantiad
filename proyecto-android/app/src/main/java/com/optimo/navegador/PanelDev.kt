@@ -77,7 +77,9 @@ class PanelDev(
     private val alCambiarScripts: () -> Unit = {},
     /** Descarga un archivo al dispositivo (Descargas), para scripts demasiado grandes para verlos en el panel. */
     private val descargarArchivo: (String) -> Unit = {},
-    private val agenteUsuario: () -> String? = { null }
+    private val agenteUsuario: () -> String? = { null },
+    /** Abre el asistente de scripts del sitio abierto con el selector y el texto del elemento elegido. */
+    private val asistenteScripts: (String, String) -> Unit = { _, _ -> }
 ) {
     private val h = Handler(Looper.getMainLooper())
     private val raiz = LinearLayout(act)
@@ -1291,7 +1293,8 @@ class PanelDev(
         )
         val reglas: List<Pair<String, () -> Unit>> = listOf(
             "👁 Ocultar siempre en este sitio…" to { guardarOcultarSitio(id) },
-            "👆 Tocar automáticamente en este sitio…" to { guardarToqueSitio(id) }
+            "👆 Tocar automáticamente en este sitio…" to { guardarToqueSitio(id) },
+            "🪄 Crear un script con este elemento…" to { crearScriptConElemento(id) }
         )
         val contenido: List<Pair<String, () -> Unit>> = listOf(
             "Editar atributo…" to { editarAtributo(id) },
@@ -1382,6 +1385,17 @@ class PanelDev(
             } else {
                 guardar()
             }
+        }
+    }
+
+    /** Abre el asistente de scripts con el selector (y el texto visible) del elemento elegido ya puestos. */
+    private fun crearScriptConElemento(id: Int) {
+        consultaObj("toqueInfo($id)") { o ->
+            if (o.has("err")) {
+                avisar(o.optString("err"))
+                return@consultaObj
+            }
+            asistenteScripts(o.optString("sel"), o.optString("texto"))
         }
     }
 
@@ -2646,7 +2660,14 @@ class PanelDev(
             copiar = { t -> copiar(t) },
             avisar = { t -> avisar(t) },
             descargar = { url -> descargarArchivo(url) },
-            agenteUsuario = { agenteUsuario() }
+            agenteUsuario = { agenteUsuario() },
+            recargarSinScripts = {
+                val w = webActual()
+                if (w == null) avisar("No hay página abierta") else {
+                    w.evaluateJavascript("try{sessionStorage.setItem('__optimo_sin',String(Date.now()))}catch(e){}") { w.reload() }
+                    avisar("Recargando sin tus scripts (solo esta vez)")
+                }
+            }
         )
     )
 
