@@ -86,6 +86,8 @@ class MotorAnuncios(contexto: Context, private val ajustes: Ajustes) {
 
     private val c = contexto.applicationContext
 
+    init { LibreriasScripts.iniciar(c) }
+
     private val reglas: ReglasAnuncios by lazy {
         val f = File(c.filesDir, "reglas_anuncios.json")
         var r: ReglasAnuncios? = null
@@ -302,6 +304,18 @@ class MotorAnuncios(contexto: Context, private val ajustes: Ajustes) {
      * impida a los demás. Con [instalado] (visitas) llevan una marca contra duplicados y respetan la pausa del bloqueo; sin él
      * (botón «Probar») se ejecutan siempre y sin mirar las páginas.
      */
+    /** Código de las librerías de @require ya guardadas (cada una en su try), o un aviso en consola si falta alguna. */
+    private fun librerias(cab: CabeceraUserscript): String {
+        if (cab.requires.isEmpty()) return ""
+        val sb = StringBuilder()
+        for (u in cab.requires) {
+            val t = LibreriasScripts.leer(u)
+            if (t != null) sb.append(";try{\n").append(t).append("\n}catch(e){try{console.error(ETQ,'@require falló',e)}catch(x){}}\n")
+            else sb.append("try{console.warn(ETQ,'@require sin descargar: '+").append(JSONObject.quote(u)).append(")}catch(e){}\n")
+        }
+        return sb.toString()
+    }
+
     /** Nombre apto para una URL de fuente: solo letras y cifras, el resto guiones. */
     fun nombreFuente(t: String): String = t.lowercase().replace(Regex("[^a-z0-9]+"), "-").trim('-').take(40).ifEmpty { "script" }
 
@@ -324,7 +338,8 @@ class MotorAnuncios(contexto: Context, private val ajustes: Ajustes) {
                 .replace("__ARRANQUE__", JSONObject.quote(Userscripts.arranque(cab)))
                 .replace("__FORZAR__", (!instalado).toString())
                 .replace("__FUENTE__", JSONObject.quote(fuente))
-                .replace("__CODIGO__", c)
+                .replace("__TOKEN__", JSONObject.quote(RedScripts.token(c)))
+                .replace("__CODIGO__", librerias(cab) + c)
             // La línea sourceURL hace que los errores y la pestaña Fuentes muestren «optimo-script/nombre.user.js».
             salida.add((if (instalado) conPausa(js) else js) + "\n//# sourceURL=" + fuente)
         }
@@ -429,6 +444,31 @@ class MotorAnuncios(contexto: Context, private val ajustes: Ajustes) {
         }
     }
 
+    /** Orígenes con los que se registró el canal de red de los scripts en cada pestaña (no se puede ampliar: webkit 1.11). */
+    private val canalRed = java.util.WeakHashMap<WebView, Set<String>>()
+
+    /**
+     * Canal de la página hacia la app para GM_xmlhttpRequest: solo en los sitios con un script que pida red y declare @connect, nunca «*».
+     * La app valida cada mensaje (testigo del script, @connect, sin red local); ver RedScripts. Si el sitio se añade luego a una pestaña
+     * que ya tenía el canal, hace falta una pestaña nueva.
+     */
+    private fun instalarCanalRed(web: WebView) {
+        if (web in canalRed || !WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)) return
+        val hosts = RedScripts.hostsConRed()
+        if (hosts.isEmpty()) return
+        val origenes = hosts.flatMap { reglasDeOrigen(it) }.toSet()
+        try {
+            WebViewCompat.addWebMessageListener(web, "__optimoXhr", origenes) { vista, mensaje, origen, esPrincipal, respuesta ->
+                RedScripts.alMensaje(mensaje.data, origen.host ?: "", esPrincipal, vista.settings.userAgentString) { r ->
+                    android.os.Handler(android.os.Looper.getMainLooper()).post {
+                        try { respuesta.postMessage(r) } catch (e: Exception) { }
+                    }
+                }
+            }
+            canalRed[web] = origenes
+        } catch (e: Exception) { }
+    }
+
     /** (Re)instala los scripts de inicio en [web]; llamar al crear la pestaña y al cambiar ajustes. */
     fun instalar(web: WebView) {
         manejadores.remove(web)?.forEach { try { it.remove() } catch (e: Exception) { } }
@@ -467,6 +507,7 @@ class MotorAnuncios(contexto: Context, private val ajustes: Ajustes) {
         }
         // Toque automático: aviso de la página (una señal sin datos) solo en los sitios con reglas de toque.
         instalarSenalToque(web, lista)
+        instalarCanalRed(web)
         // Reproducción en segundo plano: la página no se entera de que se oculta (solo en YouTube).
         val fondo = guionFondo()
         if (fondo != null) {
