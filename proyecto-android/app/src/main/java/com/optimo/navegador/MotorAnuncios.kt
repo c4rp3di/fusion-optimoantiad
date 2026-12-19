@@ -316,6 +316,24 @@ class MotorAnuncios(contexto: Context, private val ajustes: Ajustes) {
         return sb.toString()
     }
 
+    /** Recursos de @resource ya guardados, como objeto JS {nombre: {t: texto, m: tipo}} (solo texto). */
+    private fun recursos(js: String): String {
+        val rec = Userscripts.recursos(js)
+        if (rec.isEmpty()) return "{}"
+        val o = JSONObject()
+        for ((n, u) in rec) {
+            val t = LibreriasScripts.leer(u) ?: continue
+            val ext = u.substringBefore('#').substringBefore('?').substringAfterLast('.', "").lowercase()
+            val mime = when (ext) {
+                "css" -> "text/css"; "json" -> "application/json"; "svg" -> "image/svg+xml"; "js" -> "text/javascript"
+                "html", "htm" -> "text/html"; "xml" -> "text/xml"; else -> "text/plain"
+            }
+            o.put(n, JSONObject().put("t", t).put("m", mime))
+        }
+        // Que ninguna marca de la plantilla (__CODIGO__, etc.) pueda colarse desde el contenido de un recurso.
+        return o.toString().replace("__", "\\u005f\\u005f")
+    }
+
     /** Nombre apto para una URL de fuente: solo letras y cifras, el resto guiones. */
     fun nombreFuente(t: String): String = t.lowercase().replace(Regex("[^a-z0-9]+"), "-").trim('-').take(40).ifEmpty { "script" }
 
@@ -339,6 +357,7 @@ class MotorAnuncios(contexto: Context, private val ajustes: Ajustes) {
                 .replace("__FORZAR__", (!instalado).toString())
                 .replace("__FUENTE__", JSONObject.quote(fuente))
                 .replace("__TOKEN__", JSONObject.quote(RedScripts.token(c)))
+                .replace("__RECURSOS__", recursos(c))
                 .replace("__CODIGO__", librerias(cab) + c)
             // La línea sourceURL hace que los errores y la pestaña Fuentes muestren «optimo-script/nombre.user.js».
             salida.add((if (instalado) conPausa(js) else js) + "\n//# sourceURL=" + fuente)
@@ -459,7 +478,7 @@ class MotorAnuncios(contexto: Context, private val ajustes: Ajustes) {
         val origenes = hosts.flatMap { reglasDeOrigen(it) }.toSet()
         try {
             WebViewCompat.addWebMessageListener(web, "__optimoXhr", origenes) { vista, mensaje, origen, esPrincipal, respuesta ->
-                RedScripts.alMensaje(mensaje.data, origen.host ?: "", esPrincipal, vista.settings.userAgentString) { r ->
+                RedScripts.alMensaje(vista, mensaje.data, origen.host ?: "", esPrincipal, vista.settings.userAgentString) { r ->
                     android.os.Handler(android.os.Looper.getMainLooper()).post {
                         try { respuesta.postMessage(r) } catch (e: Exception) { }
                     }
