@@ -1438,6 +1438,14 @@ Para que una pestaña (p. ej. un cuaderno de Colab con una celda en marcha) siga
 - **Arreglo:** se prueban las variantes con y sin `Secure`, y `Expires` en el pasado además de `Max-Age=0`. Sirve también para «Borrar cookies» de un solo sitio.
 - **Aviso honesto:** `borrarCookiesYAlmacenamiento` devuelve cuántas cookies de sitios no conservados siguen ahí; si quedan, el aviso lo dice en vez de «borrados».
 
+## 1.85.10 — DNS rebinding cerrado en las descargas de Optimo (`ClienteSeguro`)
+
+- **Hueco:** `RedSegura.permitido` comprobaba el nombre y la conexión volvía a resolverlo; un DNS malicioso podía responder una IP pública al comprobar y una privada (router, NAS, el móvil) al conectar.
+- **Arreglo (`ClienteSeguro.kt`, sin dependencias nuevas):** https mira la IP del socket ya conectado, antes de enviar la petición, y lo cierra si es privada y el sitio de partida no lo es; http resuelve una vez, valida y conecta a esa IP con la cabecera `Host` del sitio. Prefiere IPv4 en http.
+- **Dónde:** rastreador, miniaturas de enlaces, consulta de tamaños, PWA, carátulas del servicio en segundo plano, scripts externos y flujos de vídeo. No cambia ninguna otra lógica: solo la línea que abre la conexión.
+- **Sin cubrir:** `Listas.kt` y `VisorArchivos.kt` (nunca pasaron por `RedSegura`) y el tráfico de las páginas en el WebView.
+- **Pendiente de probar en el móvil:** depende de que Android llame a `createSocket(Socket, …)` con el socket ya conectado (https) y de que `HttpURLConnection` acepte la cabecera `Host` (http).
+
 ## 1.85.9 — Rastreo: «Pausar» detiene el reloj al instante
 
 - **Fallo (visto en el móvil con la 1.85.8):** al pausar, el reloj seguía hasta que el hilo llegaba al bucle de espera (tras acabar la descarga en curso), porque el tiempo en pausa solo se descontaba allí.
