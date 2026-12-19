@@ -32,7 +32,9 @@ object Userscripts {
         "none", "unsafewindow", "gm_addstyle", "gm_getvalue", "gm_setvalue", "gm_deletevalue", "gm_listvalues", "gm_log", "gm_info",
         "gm.getvalue", "gm.setvalue", "gm.deletevalue", "gm.listvalues", "gm.addstyle", "gm.log", "gm.info",
         "gm_registermenucommand", "gm.registermenucommand", "gm_unregistermenucommand", "window.focus",
-        "gm_xmlhttprequest", "gm.xmlhttprequest"
+        "gm_xmlhttprequest", "gm.xmlhttprequest", "gm_openintab", "gm.openintab", "gm_notification", "gm.notification",
+        "gm_setclipboard", "gm.setclipboard", "gm_download", "gm.download",
+        "gm_getresourcetext", "gm.getresourcetext", "gm_getresourceurl", "gm.getresourceurl"
     )
 
     /** Lee la cabecera de [js]. Sin cabecera, [CabeceraUserscript.hay] es false y todo viene vacío. */
@@ -76,7 +78,7 @@ object Userscripts {
     }
 
     /** Avisos para el usuario antes de instalar: lo que el script pide y Optimo no ofrece. */
-    fun avisos(c: CabeceraUserscript): List<String> {
+    fun avisos(c: CabeceraUserscript, cabeceraTexto: String = ""): List<String> {
         val r = ArrayList<String>()
         if (c.requires.isNotEmpty()) {
             r.add("Carga " + c.requires.size + " librería(s) con @require: Optimo las descarga una vez, las guarda y las ejecuta antes del script. Mira de dónde vienen.")
@@ -85,6 +87,15 @@ object Userscripts {
             val d = dominiosRed(c)
             if (d.isEmpty()) r.add("Pide red (GM_xmlhttpRequest) pero no declara @connect: Optimo no le dejará hacer peticiones.")
             else r.add("Podrá pedir datos (sin tus cookies, nunca a la red local) a: " + d.joinToString(", ") + ".")
+        }
+        val rec = recursos(cabeceraTexto)
+        if (rec.isNotEmpty()) r.add("Usa " + rec.size + " recurso(s) con @resource: Optimo los descarga una vez y los guarda (solo texto: CSS, JSON, SVG, JS; las imágenes binarias no).")
+        if (tieneGrant(c, "gm_openintab", "gm.openintab", "gm_notification", "gm.notification", "gm_setclipboard", "gm.setclipboard")) {
+            r.add("Podrá abrir pestañas, mostrar avisos o copiar al portapapeles, con límites (abrir y copiar solo tras un toque tuyo) y siempre con un aviso visible.")
+        }
+        if (tieneGrant(c, "gm_download", "gm.download")) {
+            if (dominiosRed(c).isEmpty()) r.add("Pide descargar archivos (GM_download) pero no declara @connect: no podrá.")
+            else r.add("Podrá descargar archivos de: " + dominiosRed(c).joinToString(", ") + " (con tu confirmación si tienes activada «Confirmar antes de descargar»).")
         }
         if (c.connects.any { it.trim() == "*" }) r.add("@connect * (cualquier dominio) no se admite: solo valen los dominios que se nombren uno a uno.")
         val raros = c.grants.map { it.trim() }.filter { it.isNotEmpty() && !GRANTS_OK.contains(it.lowercase()) }.distinct()
@@ -170,4 +181,32 @@ object Userscripts {
         }
         return ""
     }
+
+    const val MAX_RECURSOS = 10
+
+    fun tieneGrant(c: CabeceraUserscript, vararg nombres: String): Boolean =
+        c.grants.any { g -> nombres.any { it == g.trim().lowercase() } }
+
+    /** ¿Necesita el canal de la página hacia la app (red, pestañas, avisos, portapapeles o descargas)? */
+    fun pideCanal(c: CabeceraUserscript): Boolean =
+        (pideRed(c) && dominiosRed(c).isNotEmpty()) ||
+            tieneGrant(c, "gm_openintab", "gm.openintab", "gm_notification", "gm.notification", "gm_setclipboard", "gm.setclipboard") ||
+            (tieneGrant(c, "gm_download", "gm.download") && dominiosRed(c).isNotEmpty())
+
+    /** Todos los valores de la clave [clave] de la cabecera. */
+    fun metaTodos(js: String, clave: String): List<String> {
+        val m = RX_BLOQUE.find(js.take(30000)) ?: return emptyList()
+        val r = ArrayList<String>()
+        for (linea in m.groupValues[1].lines()) {
+            val l = RX_LINEA.find(linea) ?: continue
+            if (l.groupValues[1].lowercase() == clave && l.groupValues[2].isNotBlank()) r.add(l.groupValues[2].trim())
+        }
+        return r
+    }
+
+    /** Recursos de «@resource nombre dirección»: pares (nombre, dirección), como mucho [MAX_RECURSOS]. */
+    fun recursos(js: String): List<Pair<String, String>> = metaTodos(js, "resource").mapNotNull {
+        val p = it.split(Regex("\\s+"), 2)
+        if (p.size == 2 && p[0].length <= 60 && p[1].isNotBlank()) Pair(p[0], p[1].trim()) else null
+    }.take(MAX_RECURSOS)
 }
