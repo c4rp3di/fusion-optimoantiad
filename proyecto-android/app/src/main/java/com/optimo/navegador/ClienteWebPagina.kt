@@ -52,6 +52,9 @@ interface AnfitrionWeb : ConAviso {
     fun devAlNavegar(p: Pestana)
     fun devAlCargada(p: Pestana)
     fun agregarHistorial(titulo: String, url: String)
+
+    /** Se tocó un enlace a un archivo .user.js: en vez de abrirlo como texto, se ofrece instalarlo. */
+    fun ofrecerUserscript(p: Pestana, url: String) {}
 }
 
 /**
@@ -93,6 +96,11 @@ class ClienteWebPagina(private val p: Pestana, private val ajustes: Ajustes, pri
                     g.avisar("Bloqueado: la página intentó llevarte a un equipo de tu red local")
                     return true
                 }
+            }
+            // Enlace tocado a un userscript (.user.js): se ofrece instalarlo tras revisarlo.
+            if (request.isForMainFrame && request.hasGesture() && !p.appWeb && (uri.path ?: "").lowercase().endsWith(".user.js")) {
+                g.ofrecerUserscript(p, uri.toString())
+                return true
             }
             // Enlace tocado a un vídeo/audio/torrent: según Ajustes se abre aquí, se pregunta o va a otra app.
             if (request.isForMainFrame && request.hasGesture() && ajustes.modoMedio != 1) {
