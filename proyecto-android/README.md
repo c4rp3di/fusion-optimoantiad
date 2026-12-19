@@ -1438,6 +1438,14 @@ Para que una pestaña (p. ej. un cuaderno de Colab con una celda en marcha) siga
 - **Arreglo:** se prueban las variantes con y sin `Secure`, y `Expires` en el pasado además de `Max-Age=0`. Sirve también para «Borrar cookies» de un solo sitio.
 - **Aviso honesto:** `borrarCookiesYAlmacenamiento` devuelve cuántas cookies de sitios no conservados siguen ahí; si quedan, el aviso lo dice en vez de «borrados».
 
+## 1.86.0 — Scripts: diagnóstico, instalar más cómodo y asistente de recetas
+
+- **Diagnóstico (pestaña Script):** cada script tuyo dice qué pasó en la página abierta: «✓ Se ejecutó», «⚠ Error: …», «No encaja con esta página (@match/@exclude)», «No se cargó» u «Omitido». El estado lo deja la plantilla (`script_propio.js`) en `window[Symbol.for('optimo.scripts')]` (no enumerable) y la pestaña lo lee con una expresión que no depende de `JSON.stringify` de objetos (Prototype.js). Cada guion lleva `//# sourceURL=optimo-script/<nombre>.user.js`, así los errores señalan al script. **«Sin scripts»** recarga una vez sin ejecutar los tuyos (marca de 8 s en `sessionStorage`; «Probar» la ignora).
+- **Instalar más cómodo:** tocar un enlace a un `.user.js` (Greasy Fork, GitHub…) ya no lo abre como texto: se lee con `CodigoScript.bajar` (sin cookies, `ClienteSeguro`), se muestra para revisarlo y se instala. Si pide todas las páginas, pregunta en qué sitio (no el de la web de scripts). **Todos mis scripts** (`TodosScripts.kt`): lista de todos los sitios con buscador, interruptor y editar. **Exportar** un script como `.user.js` desde el editor (selector de archivos del sistema; si no lleva cabecera se le añade una).
+- **Asistente de recetas (`AsistenteScripts.kt`, plantillas en `assets/anuncios/recetas/`):** tocar cuando aparezca, ocultar, quitar del todo, cambiar texto, cambiar atributo, repetir un toque cada X segundos y rellenar un campo. Se rellenan unos datos, se puede probar, ver el código y guardar: crea un script normal del sitio. Entradas: botón 🪄 en la lista de scripts y «🪄 Crear un script con este elemento…» en Elementos › Editar (trae el selector y el texto). Límites: máximos de toques/repeticiones, observadores con retardo de 150–200 ms, el repetido solo corre con la pestaña visible.
+- **Pruebas:** `probar_script_propio.py` (estado, sin scripts, duplicados), `probar_recetas.py` (cada receta en Chromium), `verificar.py`.
+- **Sin compilar en el entorno de trabajo:** por probar en el móvil (ver PENDIENTES).
+
 ## 1.85.10 — DNS rebinding cerrado en las descargas de Optimo (`ClienteSeguro`)
 
 - **Hueco:** `RedSegura.permitido` comprobaba el nombre y la conexión volvía a resolverlo; un DNS malicioso podía responder una IP pública al comprobar y una privada (router, NAS, el móvil) al conectar.
