@@ -153,7 +153,7 @@ class GestorPestanas(
         return g.pestanas().count { claveDuplicada(it) == k && it.privada == p.privada } > 1
     }
 
-    private fun cumpleFiltro(p: Pestana): Boolean = when (filtro) {
+    private fun cumpleFiltro(p: Pestana, f: Int = filtro): Boolean = when (f) {
         1 -> p === g.sonando() || p.suena
         2 -> p.suspendida
         3 -> p.privada
@@ -254,14 +254,10 @@ class GestorPestanas(
             pintarLista()
         }
         val etiquetas = ArrayList<String>()
+        val visibles = todas.filter { !esNueva(it) }
         for ((i, f) in FILTROS.withIndex()) {
-            val n = when (i) {
-                1 -> todas.count { it === g.sonando() || it.suena }
-                2 -> todas.count { it.suspendida }
-                3 -> privadas
-                4 -> sobrantes().size
-                else -> todas.size
-            }
+            // El número es el de la lista: se cuenta con el mismo criterio del filtro y sin la entrada «Nueva pestaña», que no cuenta.
+            val n = visibles.count { cumpleFiltro(it, i) }
             etiquetas.add(if (i == 0 || n > 0) f + " " + n else f)
         }
         hoja.chips(etiquetas, filtro) { i ->
