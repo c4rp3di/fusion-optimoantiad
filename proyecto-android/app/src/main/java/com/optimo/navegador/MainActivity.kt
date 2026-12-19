@@ -3936,7 +3936,20 @@ class MainActivity : Activity() {
     }
 
     private val anfitrionScripts: AnfitrionScripts = object : AnfitrionScripts, ConAviso by comun {
-        override fun reinstalar() { reinstalarAnuncios() }
+        override fun reinstalar() {
+            reinstalarAnuncios()
+            // Librerías de @require que aún no estén en el móvil: se bajan una vez y se reinstalan los scripts.
+            LibreriasScripts.completar(ReglasUsuario.listaJs()) { n, fallos ->
+                runOnUiThread {
+                    if (n > 0) {
+                        reinstalarAnuncios()
+                        toast(if (n == 1) "Librería del script descargada" else "$n librerías de scripts descargadas")
+                    }
+                    if (fallos.isNotEmpty()) toast("No se pudo bajar una librería: " + fallos[0])
+                }
+            }
+            LibreriasScripts.limpiar(ReglasUsuario.listaJs())
+        }
 
         override fun probar(p: Pestana, js: String, alTerminar: (String?) -> Unit) {
             val w = p.web
