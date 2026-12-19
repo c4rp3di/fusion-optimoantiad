@@ -1,6 +1,6 @@
 # Pendientes de Optimo y Optimo Play
 
-Estado a **1.81.2**. Reescrito a partir del diario por versiones (conservado en `docs/historial-pendientes.md`) y contrastado con el código.
+Estado a **1.86.0**. Reescrito a partir del diario por versiones (conservado en `docs/historial-pendientes.md`) y contrastado con el código.
 El historial de lo hecho está en el README. Cuatro bloques: **1** por probar en el móvil, **2** pendiente, **3** decidido no hacer, **4** retirado por estar hecho.
 Mientras no haya SDK en el entorno de trabajo, el Kotlin se comprueba con `pruebas/estatica/verificar.py` y el JS con Playwright (`pruebas/`); nada de eso sustituye a compilar y probar en el móvil.
 
@@ -22,6 +22,7 @@ Tacha lo que ya hayas visto funcionar. Si algo falla, el apartado entre parénte
 - [ ] Ajustes por sitio en webs reales: emergentes (3 modos), cookies de terceros con un inicio de sesión, imágenes, suspensión; «Ajustes por sitio» (ver, restablecer); que `setAcceptThirdPartyCookies` se respeta al saltar de sitio en la misma pestaña.
 - [ ] «Al abrir Optimo» en los dos modos con varias pestañas; abrir un enlace desde otra app con «pantalla de inicio» (sin pestaña de inicio de más) y con el guardado de pestañas apagado.
 
+- [ ] Scripts 1.86.0 (sin compilar): **a)** pestaña Script › «↻ Releer»: tus scripts muestran «✓ Se ejecutó» / «No encaja» / «⚠ Error» según la página; con un `noExiste();` sale el error. **b)** «Sin scripts»: recarga y tus scripts no actúan solo esa vez. **c)** En Greasy Fork, tocar el enlace de instalar un `.user.js`: sale la revisión; si pide todas las páginas, pregunta el sitio; instala y se ejecuta. **d)** Scripts › «📚 Todos mis scripts»: lista, buscador, interruptor y editar. **e)** Editor › «📤 Exportar como .user.js…» guarda el archivo. **f)** Scripts › «🪄 Asistente» con cada receta (probar, ver código, guardar) y desde Elementos › Editar › «🪄 Crear un script con este elemento…» (el selector llega relleno).
 - [ ] DNS rebinding (1.85.10, `ClienteSeguro.kt`): con un servicio público de pruebas de rebinding, rastrear su dirección debe fallar sin llegar a la red local; y todo sigue igual en sitios normales (https y http, redirecciones, miniaturas, tamaños, scripts externos, vídeo/descargas de flujo) y rastreando un servidor de tu propia red. Si algún sitio http deja de cargar, mirar la cabecera `Host` (el camino http conecta a la IP); si falla https en todos, mirar `Vigilada`.
 
 **Archivos .html, marcadores locales y aplicaciones web (1.22 – 1.24.1, 1.35, 1.63 – 1.65)**
