@@ -45,6 +45,9 @@ class ScriptPagina(val indice: Int, val url: String, val tam: Long, val tipo: St
  * carga la página, con su dominio y un botón para bloquear los de archivo. Solo lee: la lista sale de document.scripts y de los
  * recursos que la página ya cargó; no descarga nada.
  */
+/** Estado de un script propio en la página: [s] espera/ok/error/omitido, [c] veces, [e] mensaje, [menu] comandos de GM_registerMenuCommand. */
+class EstadoScript(val s: String, val c: Int, val e: String, val menu: List<String>)
+
 class VistaScripts(
     private val act: Activity,
     private val paleta: Paleta,
@@ -58,7 +61,7 @@ class VistaScripts(
     private var cargando = false
     private var firmaPropios = ""
     /** Estado de cada script tuyo en la página abierta, por clave («__optimoJs_hash»): s = espera/ok/error/omitido, c = veces, e = mensaje. */
-    private var estados: Map<String, Triple<String, Int, String>>? = null
+    private var estados: Map<String, EstadoScript>? = null
 
     private fun dp(v: Int): Int = (v * act.resources.displayMetrics.density + 0.5f).toInt()
 
@@ -358,13 +361,16 @@ class VistaScripts(
     private fun leerEstados() {
         g.evaluar(EXPR_ESTADOS) { s ->
             val o = DevFormato.objeto(s)
-            val m = HashMap<String, Triple<String, Int, String>>()
+            val m = HashMap<String, EstadoScript>()
             if (o != null) {
                 val it = o.keys()
                 while (it.hasNext()) {
                     val k = it.next()
                     val x = o.optJSONObject(k) ?: continue
-                    m[k] = Triple(x.optString("s"), x.optInt("c"), x.optString("e"))
+                    val nombres = ArrayList<String>()
+                    val ja = x.optJSONArray("m")
+                    if (ja != null) for (i in 0 until minOf(ja.length(), 20)) nombres.add(ja.optString(i))
+                    m[k] = EstadoScript(x.optString("s"), x.optInt("c"), x.optString("e"), nombres)
                 }
             }
             estados = m
@@ -372,15 +378,23 @@ class VistaScripts(
         }
     }
 
+    private fun claveEstado(r: ReglaJs) = "__optimoJs_" + r.js.hashCode()
+
+    /** Lanza el comando de menú [i] del script (GM_registerMenuCommand): la app se lo pide a la página, nada viaja en sentido contrario. */
+    private fun lanzarComando(r: ReglaJs, i: Int) {
+        g.evaluar("(function(){try{var H=window[Symbol.for('optimo.scripts')];var e=H['" + claveEstado(r) + "'];if(e&&e.f&&e.f[" + i + "])e.f[" + i + "]();}catch(x){}})()") { }
+        g.avisar("Comando lanzado")
+    }
+
     /** Qué dice la página de un script tuyo, con palabras. */
     private fun estadoTexto(r: ReglaJs): Pair<String, Int> {
         val m = estados ?: return Pair("", paleta.tenue)
-        val e = m["__optimoJs_" + r.js.hashCode()]
+        val e = m[claveEstado(r)]
         if (!r.activa) return Pair("", paleta.tenue)
-        return when (e?.first) {
+        return when (e?.s) {
             null -> Pair("No se cargó en esta página (recarga o mira si el sitio coincide)", paleta.tenue)
             "ok" -> Pair("✓ Se ejecutó en esta página", paleta.acento)
-            "error" -> Pair("⚠ Error: " + e.third, 0xFFE57373.toInt())
+            "error" -> Pair("⚠ Error: " + (e?.e ?: ""), 0xFFE57373.toInt())
             "omitido" -> Pair("Omitido en esta carga («Sin scripts»)", paleta.tenue)
             else -> Pair("No encaja con esta página (@match/@exclude)", paleta.tenue)
         }
@@ -447,6 +461,19 @@ class VistaScripts(
                 tx.addView(texto(detalle, 11f, paleta.tenue), LinearLayout.LayoutParams(MATCH, WRAP))
                 val est = estadoTexto(r)
                 if (est.first.isNotEmpty()) tx.addView(texto(est.first, 11f, est.second), LinearLayout.LayoutParams(MATCH, WRAP))
+                val cmds = estados?.get(claveEstado(r))?.menu ?: emptyList()
+                if (r.activa && cmds.any { it.isNotEmpty() }) {
+                    val fc = LinearLayout(act)
+                    fc.orientation = LinearLayout.HORIZONTAL
+                    for ((i, n) in cmds.withIndex()) {
+                        if (n.isEmpty()) continue
+                        fc.addView(chip("▶ " + n, paleta.acento) { lanzarComando(r, i) }, lpm(WRAP, dp(32), 0, 4, 6, 0))
+                    }
+                    val hs = android.widget.HorizontalScrollView(act)
+                    hs.isHorizontalScrollBarEnabled = false
+                    hs.addView(fc)
+                    tx.addView(hs, LinearLayout.LayoutParams(MATCH, WRAP))
+                }
                 tx.isClickable = true
                 tx.setOnClickListener { g.gestionar() }
                 fila.addView(tx, LinearLayout.LayoutParams(0, WRAP, 1f))
@@ -547,7 +574,7 @@ class VistaScripts(
          */
         /** Lee lo que dejaron los scripts propios en la página; cada valor se serializa por separado (Prototype.js). */
         const val EXPR_ESTADOS = "(function(){try{var H=window[Symbol.for('optimo.scripts')];if(!H)return '{}';var S=JSON.stringify,o=[],n=0;" +
-            "for(var k in H){if(++n>60)break;var e=H[k]||{};o.push(S(String(k))+':{\\\"s\\\":'+S(String(e.s))+',\\\"c\\\":'+(+e.c||0)+',\\\"e\\\":'+S(String(e.e||'').slice(0,200))+'}');}" +
+            "for(var k in H){if(++n>60)break;var e=H[k]||{},mn=[];for(var i=0;i<20&&e.m&&i<e.m.length;i++)mn.push(S(String(e.m[i]).slice(0,60)));o.push(S(String(k))+':{\\\"s\\\":'+S(String(e.s))+',\\\"c\\\":'+(+e.c||0)+',\\\"e\\\":'+S(String(e.e||'').slice(0,200))+',\\\"m\\\":['+mn.join(',')+']}');}" +
             "return '{'+o.join(',')+'}';}catch(x){return '{}';}})()"
         const val EXPR = "(function(){try{var o=[],v={},ss=document.scripts;" +
             "for(var i=0;i<ss.length&&o.length<400;i++){var s=ss[i],u=s.src||'';o.push({i:i,u:u,n:u?0:(s.text||'').length,t:s.type||'',a:s.async?1:0,d:s.defer?1:0,m:s.type==='module'?1:0});if(u)v[u]=1;}" +
