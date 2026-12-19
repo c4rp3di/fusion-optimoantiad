@@ -59,7 +59,7 @@
     return ok;
   }
 
-  // ---- mini API de Tampermonkey (sin red)
+  // ---- mini API de Tampermonkey (la red y las acciones pasan por la app, con permisos)
   var K='__optimo_gm:'+location.hostname+':';
   function ls(){ try{ return window.localStorage; }catch(e){ return null; } }
   function GM_getValue(k,d){
