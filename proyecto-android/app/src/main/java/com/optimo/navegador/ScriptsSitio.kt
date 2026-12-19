@@ -255,7 +255,7 @@ class ImportarUserscript(private val act: Activity, private val paleta: Paleta, 
         if (al.global) h.nota("⚠ Pide ejecutarse en todas las páginas. Optimo solo admite scripts por sitio: se instala en $dondeTexto.")
         if (al.indeterminado && !al.global) h.nota("⚠ Algún @match no se pudo leer; se instalará en $dondeTexto.")
         if (al.hosts.size > MAX_SITIOS) h.nota("⚠ Nombra " + al.hosts.size + " sitios: se instalará solo en los " + MAX_SITIOS + " primeros.")
-        for (a in Userscripts.avisos(cab)) h.nota("⚠ $a")
+        for (a in Userscripts.avisos(cab, texto)) h.nota("⚠ $a")
         h.etiqueta("Código")
         val vista = h.campoMultilinea("", texto.take(VISTA_CODIGO) + (if (texto.length > VISTA_CODIGO) "\n… (" + (texto.length - VISTA_CODIGO) + " caracteres más)" else ""), 8)
         vista.keyListener = null
