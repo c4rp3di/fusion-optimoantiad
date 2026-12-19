@@ -22,6 +22,8 @@ Tacha lo que ya hayas visto funcionar. Si algo falla, el apartado entre parénte
 - [ ] Ajustes por sitio en webs reales: emergentes (3 modos), cookies de terceros con un inicio de sesión, imágenes, suspensión; «Ajustes por sitio» (ver, restablecer); que `setAcceptThirdPartyCookies` se respeta al saltar de sitio en la misma pestaña.
 - [ ] «Al abrir Optimo» en los dos modos con varias pestañas; abrir un enlace desde otra app con «pantalla de inicio» (sin pestaña de inicio de más) y con el guardado de pestañas apagado.
 
+- [ ] DNS rebinding (1.85.10, `ClienteSeguro.kt`): con un servicio público de pruebas de rebinding, rastrear su dirección debe fallar sin llegar a la red local; y todo sigue igual en sitios normales (https y http, redirecciones, miniaturas, tamaños, scripts externos, vídeo/descargas de flujo) y rastreando un servidor de tu propia red. Si algún sitio http deja de cargar, mirar la cabecera `Host` (el camino http conecta a la IP); si falla https en todos, mirar `Vigilada`.
+
 **Archivos .html, marcadores locales y aplicaciones web (1.22 – 1.24.1, 1.35, 1.63 – 1.65)**
 - [ ] Abrir un `.html` desde el gestor y desde Descargas (con/sin `<script`, > 20 MB, un archivo que no sea HTML, app abierta y cerrada); que Optimo sale en «Abrir con» (algunos gestores envían `application/octet-stream`).
 - [ ] ☆ en un `.html` local: abrir desde marcadores y desde la pantalla de inicio, quitar y volver a poner, borrar desde el gestor (se libera el archivo), renombrar y mover; ☆ dos veces sobre el mismo archivo no crea otra copia.
@@ -140,7 +142,7 @@ Tacha lo que ya hayas visto funcionar. Si algo falla, el apartado entre parénte
 
 ## 3. Decidido no hacer (con motivo)
 - **Reproducir YouTube dentro de Play:** flujos firmados y cambiantes, contra sus condiciones de uso. **Sondeo de longitud de medios minúsculos:** una petición extra por recurso.
-- **Rastreador:** sin dependencias (sin Jsoup), segundo hilo descartado, solo con la app abierta, mismo dominio por defecto; Mega: se recogen enlaces, no su contenido (va cifrado). DNS rebinding sin hacer (el riesgo son peticiones a ciegas; conectar a la IP resuelta complica HTTPS/SNI), también en la protección de red local.
+- **Rastreador:** sin dependencias (sin Jsoup), segundo hilo descartado, solo con la app abierta, mismo dominio por defecto; Mega: se recogen enlaces, no su contenido (va cifrado). DNS rebinding cerrado en 1.85.10 con `ClienteSeguro` (por probar en el móvil, ver el bloque 1); sin cubrir `Listas.kt` y `VisorArchivos.kt`, que nunca pasaron por `RedSegura`, ni lo que cargan las páginas en el WebView.
 - **Herramientas de desarrollo** con diálogos nativos: se quedan como están.
 - **Auditoría externa 1.70.7:** no se aplica lo de cookies de terceros de PWA (muchas apps lo necesitan; valorar interruptor por app), CORS abierto de apps locales (id aleatorio inadivinable), listas con redirecciones (URL elegida por el usuario), ejecutores de BlobApp (una hebra por ventana) ni quitar el cleartext global (deliberado).
 - **Aplicaciones locales:** iconos SVG (Android no los rasteriza sin librería) y registro de aplicaciones en la copia (sus datos viven en el WebView del móvil).
