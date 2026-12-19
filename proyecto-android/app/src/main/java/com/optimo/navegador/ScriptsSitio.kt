@@ -13,6 +13,9 @@ interface AnfitrionScripts : ConAviso {
 
     /** Abre el selector de archivos para importar un .user.js en [sitio]; [alVolver] repinta la lista al terminar. */
     fun importar(sitio: String, alVolver: () -> Unit)
+
+    /** Pide al usuario dónde guardar [texto] como archivo [nombre] (selector del sistema). */
+    fun exportar(nombre: String, texto: String)
 }
 
 /**
@@ -38,9 +41,17 @@ class ScriptsSitio(
             h.cerrar()
             editar(null)
         }
+        h.boton("🪄 Asistente: crear un script sin programar") {
+            h.cerrar()
+            AsistenteScripts(act, paleta, g, p, sitio).mostrar()
+        }
         h.boton("📥 Importar un archivo .user.js…") {
             h.cerrar()
             g.importar(sitio) { mostrar() }
+        }
+        h.boton("📚 Todos mis scripts (de todos los sitios)") {
+            h.cerrar()
+            TodosScripts(act, paleta, g, p).mostrar()
         }
         h.boton("Cerrar") { h.cerrar() }
         h.mostrar()
@@ -75,7 +86,7 @@ class ScriptsSitio(
     }
 
     /** Editor de un script ([r] = null para uno nuevo). Al terminar vuelve a la lista. */
-    private fun editar(r: ReglaJs?) {
+    fun editar(r: ReglaJs?) {
         val h = Hoja(act, paleta, p.privada)
         h.teclado(true)
         h.encabezado(if (r == null) "Script nuevo" else "Editar script")
@@ -115,6 +126,11 @@ class ScriptsSitio(
             mostrar()
         }
         if (r != null) {
+            h.boton("📤 Exportar como .user.js…") {
+                // Con lo que hay ahora en el editor, no solo con lo guardado.
+                val texto = Userscripts.paraExportar(nombre.text.toString().ifBlank { r.titulo }, sitio, codigo.text.toString())
+                g.exportar(Userscripts.nombreArchivo(nombre.text.toString().ifBlank { r.titulo }), texto)
+            }
             h.boton("Borrar el script", true) {
                 h.cerrar()
                 ReglasUsuario.quitarJs(r)
@@ -197,13 +213,18 @@ class ImportarUserscript(private val act: Activity, private val paleta: Paleta, 
         revisar(texto)
     }
 
-    private fun revisar(texto: String) {
+    private fun revisar(texto: String) = revisarTexto(texto, sitio, alVolver)
+
+    /**
+     * Muestra el script para revisarlo y lo instala si se acepta. En los sitios que nombra con @match; si pide todas las páginas
+     * (o no se entiende), en [sitioPorDefecto], o, si es null (enlace tocado en una web de scripts), en el que escriba el usuario.
+     */
+    fun revisarTexto(texto: String, sitioPorDefecto: String?, alTerminar: (() -> Unit)?) {
         val cab = Userscripts.cabecera(texto)
         val al = Userscripts.alcance(cab)
-        val destinos: List<String> = when {
-            al.global || al.hosts.isEmpty() -> listOf(sitio)
-            else -> al.hosts.take(MAX_SITIOS)
-        }
+        val propio = al.global || al.hosts.isEmpty()
+        val destinoBase = sitioPorDefecto ?: ""
+        val destinos: List<String> = if (propio) listOf(destinoBase) else al.hosts.take(MAX_SITIOS)
         val h = Hoja(act, paleta, false)
         h.encabezado("Importar script")
         h.nota(
@@ -212,12 +233,19 @@ class ImportarUserscript(private val act: Activity, private val paleta: Paleta, 
         )
         h.etiqueta("Nombre")
         val nombre = h.campo("Nombre del script", cab.nombre)
-        h.fila("Se instalará en", destinos.joinToString(", "), null, false, "🌐") {}
+        val campoSitio: android.widget.EditText? = if (propio && sitioPorDefecto == null) {
+            h.etiqueta("¿En qué sitio se instala? (ej. songsterr.com)")
+            h.campo("sitio.com", "")
+        } else {
+            h.fila("Se instalará en", destinos.joinToString(", "), null, false, "🌐") {}
+            null
+        }
         h.fila("Páginas", Userscripts.resumenPaginas(cab), null, false, "📄") {}
         h.fila("Cuándo arranca", Userscripts.resumenArranque(cab), null, false, "⏱") {}
         if (!cab.hay) h.nota("No lleva cabecera de userscript: se ejecutará en todo el sitio, al terminar de cargar la página.")
-        if (al.global) h.nota("⚠ Pide ejecutarse en todas las páginas. Optimo solo admite scripts por sitio: se instala en $sitio.")
-        if (al.indeterminado && !al.global) h.nota("⚠ Algún @match no se pudo leer; se instalará en $sitio.")
+        val dondeTexto = if (sitioPorDefecto == null) "el sitio que indiques" else destinoBase
+        if (al.global) h.nota("⚠ Pide ejecutarse en todas las páginas. Optimo solo admite scripts por sitio: se instala en $dondeTexto.")
+        if (al.indeterminado && !al.global) h.nota("⚠ Algún @match no se pudo leer; se instalará en $dondeTexto.")
         if (al.hosts.size > MAX_SITIOS) h.nota("⚠ Nombra " + al.hosts.size + " sitios: se instalará solo en los " + MAX_SITIOS + " primeros.")
         for (a in Userscripts.avisos(cab)) h.nota("⚠ $a")
         h.etiqueta("Código")
@@ -225,19 +253,28 @@ class ImportarUserscript(private val act: Activity, private val paleta: Paleta, 
         vista.keyListener = null
         vista.setTextIsSelectable(true)
         h.boton("Instalar") {
+            var lista = destinos
+            if (campoSitio != null) {
+                val escrito = ReglasUsuario.clave(Omnibox.hostDe(campoSitio.text.toString().trim().let { if (it.contains("://")) it else "https://$it" }))
+                if (escrito.isEmpty() || !escrito.contains('.')) {
+                    g.avisar("Escribe el sitio donde instalarlo (por ejemplo songsterr.com)")
+                    return@boton
+                }
+                lista = listOf(escrito)
+            }
             h.cerrar()
             var n = 0
-            for (d in destinos) {
+            for (d in lista) {
                 if (ReglasUsuario.scriptsDe(d).any { it.js == texto.trim() }) continue
                 if (ReglasUsuario.agregarJs(d, texto, nombre.text.toString()) != null) n++
             }
             g.reinstalar()
             g.avisar(if (n == 0) "Ya estaba instalado (o no cabe)" else "Instalado en $n " + (if (n == 1) "sitio" else "sitios") + ". Recarga la página")
-            alVolver?.invoke()
+            alTerminar?.invoke()
         }
         h.boton("Cancelar") {
             h.cerrar()
-            alVolver?.invoke()
+            alTerminar?.invoke()
         }
         h.mostrar()
     }
