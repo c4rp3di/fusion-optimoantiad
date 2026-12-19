@@ -1,6 +1,6 @@
 # Pendientes de Optimo y Optimo Play
 
-Estado a **1.86.0**. Reescrito a partir del diario por versiones (conservado en `docs/historial-pendientes.md`) y contrastado con el código.
+Estado a **1.87.0**. Reescrito a partir del diario por versiones (conservado en `docs/historial-pendientes.md`) y contrastado con el código.
 El historial de lo hecho está en el README. Cuatro bloques: **1** por probar en el móvil, **2** pendiente, **3** decidido no hacer, **4** retirado por estar hecho.
 Mientras no haya SDK en el entorno de trabajo, el Kotlin se comprueba con `pruebas/estatica/verificar.py` y el JS con Playwright (`pruebas/`); nada de eso sustituye a compilar y probar en el móvil.
 
@@ -22,6 +22,7 @@ Tacha lo que ya hayas visto funcionar. Si algo falla, el apartado entre parénte
 - [ ] Ajustes por sitio en webs reales: emergentes (3 modos), cookies de terceros con un inicio de sesión, imágenes, suspensión; «Ajustes por sitio» (ver, restablecer); que `setAcceptThirdPartyCookies` se respeta al saltar de sitio en la misma pestaña.
 - [ ] «Al abrir Optimo» en los dos modos con varias pestañas; abrir un enlace desde otra app con «pantalla de inicio» (sin pestaña de inicio de más) y con el guardado de pestañas apagado.
 
+- [ ] Gestor de scripts 1.87.0 (sin compilar): **a)** un script con `GM_registerMenuCommand('Hola', ()=>console.log(1))` muestra «▶ Hola» en la pestaña Script y al tocarlo lanza el comando. **b)** `@require https://code.jquery.com/jquery-1.12.4.min.js`: al guardar sale «Librería descargada»; el script puede usar `$`. **c)** Un script con `@grant GM_xmlhttpRequest` y `@connect httpbin.org` hace `GM_xmlhttpRequest({url:'https://httpbin.org/get',onload:r=>console.log(r.status)})` y funciona (en una pestaña abierta después de instalarlo); a otro dominio o a una IP local da error claro. **d)** Editor › «🔄 Buscar actualización» con un script de Greasy Fork: «Ya tienes la última versión» o la pantalla con diferencias. Si no compila: lo más probable está en `RedScripts.kt`, `LibreriasScripts.kt`, `ActualizarScript.kt` o el canal nuevo de `MotorAnuncios.instalarCanalRed`.
 - [ ] Scripts 1.86.0 (sin compilar): **a)** pestaña Script › «↻ Releer»: tus scripts muestran «✓ Se ejecutó» / «No encaja» / «⚠ Error» según la página; con un `noExiste();` sale el error. **b)** «Sin scripts»: recarga y tus scripts no actúan solo esa vez. **c)** En Greasy Fork, tocar el enlace de instalar un `.user.js`: sale la revisión; si pide todas las páginas, pregunta el sitio; instala y se ejecuta. **d)** Scripts › «📚 Todos mis scripts»: lista, buscador, interruptor y editar. **e)** Editor › «📤 Exportar como .user.js…» guarda el archivo. **f)** Scripts › «🪄 Asistente» con cada receta (probar, ver código, guardar) y desde Elementos › Editar › «🪄 Crear un script con este elemento…» (el selector llega relleno).
 - [ ] DNS rebinding (1.85.10, `ClienteSeguro.kt`): con un servicio público de pruebas de rebinding, rastrear su dirección debe fallar sin llegar a la red local; y todo sigue igual en sitios normales (https y http, redirecciones, miniaturas, tamaños, scripts externos, vídeo/descargas de flujo) y rastreando un servidor de tu propia red. Si algún sitio http deja de cargar, mirar la cabecera `Host` (el camino http conecta a la IP); si falla https en todos, mirar `Vigilada`.
 
@@ -102,7 +103,7 @@ Tacha lo que ya hayas visto funcionar. Si algo falla, el apartado entre parénte
 
 ### Scripts por sitio
 - El toque automático solo toca elementos visibles y no tapados por otra capa (si algo los cubre, el toque caería en la capa); por texto (que contenga, sin mayúsculas) o por selector; no toca en la pestaña de inicio. Sondea una vez por segundo con la app en primer plano.
-- Hoy solo hay un «Script propio» por sitio, sin `@match`/`@include`/`@exclude`, sin `@require` y sin `GM_xmlhttpRequest` (a propósito: daría a un script red sin los controles de una web, incluida la red local). Si hace falta, un gestor con varios scripts y cabeceras sobre este mismo almacén; `GM_xmlhttpRequest` solo con límites (sin red local, origen declarado, confirmación).
+- Gestor completo desde 1.87.0: varios scripts por sitio, cabeceras, `@require` guardado, comandos de menú, actualización a mano con diferencias y `GM_xmlhttpRequest` solo a dominios de `@connect` (sin red local, sin cookies). Siguen sin existir `GM_download`, `GM_openInTab`, `GM_notification`, `GM_setClipboard` y `@resource`.
 - Solo corre en la ventana principal (no en iframes) y no entra en las aplicaciones instaladas/locales.
 
 ### Lectura y voz
