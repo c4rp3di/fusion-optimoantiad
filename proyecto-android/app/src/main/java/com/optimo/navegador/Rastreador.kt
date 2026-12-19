@@ -315,7 +315,7 @@ class Rastreador(
     private fun abrir(url: String): HttpURLConnection {
         // Nunca direcciones de la red local o del propio móvil, salvo que el sitio de partida también lo sea.
         if (!RedSegura.permitido(hostDe(url), hostBase)) throw java.io.IOException("direccion privada")
-        val c = URL(url).openConnection() as HttpURLConnection
+        val c = ClienteSeguro.abrir(url, hostBase)
         conexionActual = c
         c.connectTimeout = 8000
         c.readTimeout = 10000
