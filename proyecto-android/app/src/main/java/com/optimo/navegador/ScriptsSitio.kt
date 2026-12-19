@@ -95,10 +95,12 @@ class ScriptsSitio(
         h.etiqueta("Código")
         val codigo = h.campoMultilinea("document.querySelector('.modal')?.remove();", r?.js ?: "", 10)
         h.nota(
-            "Se ejecuta en la ventana principal al terminar de cargar la página. Puede llevar cabecera de userscript: " +
-                "// @match o // @include (en qué páginas), // @exclude, // @run-at document-start (antes) y // @name. " +
-                "Puedes usar GM_addStyle, GM_getValue, GM_setValue, GM_deleteValue, GM_listValues y GM_log. " +
-                "Sin red (no hay GM_xmlhttpRequest ni @require). Los errores salen en la consola de las herramientas de desarrollo."
+            "Se ejecuta en la ventana principal, solo en este sitio. Cabecera de userscript opcional: @name, @match / @include / @exclude (en qué páginas), " +
+                "@run-at (document-start o document-end), @require y @resource (se descargan una vez y se guardan), @connect (dominios a los que puede pedir datos) " +
+                "y @grant. Funciones: GM_addStyle, GM_getValue / GM_setValue / GM_deleteValue / GM_listValues, GM_log, GM_registerMenuCommand " +
+                "(botones en la pestaña Script), GM_xmlhttpRequest (solo a los @connect, sin cookies ni red local), GM_openInTab y GM_setClipboard (tras un toque tuyo), " +
+                "GM_notification, GM_download y GM_getResourceText / GM_getResourceURL, con sus versiones GM.*. Para las que piden permiso hay que declarar su @grant. " +
+                "Los errores salen en la consola de las herramientas de desarrollo."
         )
         h.boton("Probar sin guardar") {
             g.probar(p, codigo.text.toString()) { err -> g.avisar(if (err == null) "Ejecutado en la página" else "Error de sintaxis: $err") }
