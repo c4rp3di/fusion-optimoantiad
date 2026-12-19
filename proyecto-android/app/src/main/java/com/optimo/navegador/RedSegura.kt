@@ -9,8 +9,8 @@ import java.net.URI
  * Se usa en el rastreador, las miniaturas y la consulta de tamaños. Una dirección privada solo se permite si el sitio de partida es
  * también privado (por ejemplo, rastrear un servidor de tu casa).
  *
- * Limitación: se comprueba al resolver el nombre, antes de conectar; un servidor DNS malicioso podría cambiar la respuesta entre las dos
- * cosas (DNS rebinding). Cerrarlo del todo exigiría conectar a la IP ya resuelta, y eso complica HTTPS.
+ * Esta comprobación mira el nombre antes de conectar; el DNS rebinding (cambiar la respuesta entre las dos cosas) lo cierra
+ * [ClienteSeguro], que es por donde se abren las conexiones.
  */
 object RedSegura {
     fun hostDe(url: String): String = try { (URI(url).host ?: "").lowercase() } catch (e: Exception) { "" }
@@ -27,6 +27,9 @@ object RedSegura {
         }
         return b.size == 16 && (b[0].toInt() and 0xFE) == 0xFC // fc00::/7
     }
+
+    /** ¿Es [a] una dirección local o privada? (para comprobar la IP a la que se conecta de verdad). */
+    fun ipPrivada(a: InetAddress): Boolean = privada(a)
 
     /** ¿[host] apunta a una dirección local o privada? Si no se puede resolver, no (la conexión fallará sola). */
     fun esPrivada(host: String): Boolean {
