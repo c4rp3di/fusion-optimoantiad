@@ -32,7 +32,9 @@ class GanchosScripts(
     val avisar: (String) -> Unit,
     /** Guarda el archivo en Descargas con el gestor del sistema (para los scripts demasiado grandes para verlos aquí). */
     val descargar: (String) -> Unit,
-    val agenteUsuario: () -> String?
+    val agenteUsuario: () -> String?,
+    /** Recarga la página una vez sin ejecutar tus scripts (para saber si son ellos los que la rompen). */
+    val recargarSinScripts: () -> Unit = {}
 )
 
 /** Un script de la página: [url] vacía si va escrito en la propia página (entonces [tam] son sus caracteres). */
@@ -55,6 +57,8 @@ class VistaScripts(
     private var urlPagina = ""
     private var cargando = false
     private var firmaPropios = ""
+    /** Estado de cada script tuyo en la página abierta, por clave («__optimoJs_hash»): s = espera/ok/error/omitido, c = veces, e = mensaje. */
+    private var estados: Map<String, Triple<String, Int, String>>? = null
 
     private fun dp(v: Int): Int = (v * act.resources.displayMetrics.density + 0.5f).toInt()
 
@@ -101,6 +105,7 @@ class VistaScripts(
         barra.setPadding(dp(8), dp(4), dp(8), dp(4))
         barra.addView(chip("＋ / Editar mis scripts") { g.gestionar() }, lpm(0, dp(34), 0, 0, 6, 0).also { it.weight = 1f })
         barra.addView(chip("↻ Releer") { cargar() }, lpm(WRAP, dp(34), 0, 0, 0, 0))
+        barra.addView(chip("Sin scripts") { g.recargarSinScripts() }, lpm(WRAP, dp(34), 6, 0, 0, 0))
         col.addView(barra, LinearLayout.LayoutParams(MATCH, WRAP))
         val sv = ScrollView(act)
         sv.setBackgroundColor(paleta.fondo)
@@ -350,7 +355,39 @@ class VistaScripts(
 
     private fun firmaDePropios(): String = g.sitio() + "|" + g.propios().joinToString(";") { it.titulo + (if (it.activa) "+" else "-") + it.js.length }
 
+    private fun leerEstados() {
+        g.evaluar(EXPR_ESTADOS) { s ->
+            val o = DevFormato.objeto(s)
+            val m = HashMap<String, Triple<String, Int, String>>()
+            if (o != null) {
+                val it = o.keys()
+                while (it.hasNext()) {
+                    val k = it.next()
+                    val x = o.optJSONObject(k) ?: continue
+                    m[k] = Triple(x.optString("s"), x.optInt("c"), x.optString("e"))
+                }
+            }
+            estados = m
+            pintar()
+        }
+    }
+
+    /** Qué dice la página de un script tuyo, con palabras. */
+    private fun estadoTexto(r: ReglaJs): Pair<String, Int> {
+        val m = estados ?: return Pair("", paleta.tenue)
+        val e = m["__optimoJs_" + r.js.hashCode()]
+        if (!r.activa) return Pair("", paleta.tenue)
+        return when (e?.first) {
+            null -> Pair("No se cargó en esta página (recarga o mira si el sitio coincide)", paleta.tenue)
+            "ok" -> Pair("✓ Se ejecutó en esta página", paleta.acento)
+            "error" -> Pair("⚠ Error: " + e.third, 0xFFE57373.toInt())
+            "omitido" -> Pair("Omitido en esta carga («Sin scripts»)", paleta.tenue)
+            else -> Pair("No encaja con esta página (@match/@exclude)", paleta.tenue)
+        }
+    }
+
     fun cargar() {
+        leerEstados()
         pintar()
         if (cargando) return
         cargando = true
@@ -408,6 +445,8 @@ class VistaScripts(
                 val detalle = (if (r.activa) "Activo" else "En pausa") + " · " + r.js.length + " caracteres" +
                     (if (cab.hay) " · " + Userscripts.resumenPaginas(cab) else "")
                 tx.addView(texto(detalle, 11f, paleta.tenue), LinearLayout.LayoutParams(MATCH, WRAP))
+                val est = estadoTexto(r)
+                if (est.first.isNotEmpty()) tx.addView(texto(est.first, 11f, est.second), LinearLayout.LayoutParams(MATCH, WRAP))
                 tx.isClickable = true
                 tx.setOnClickListener { g.gestionar() }
                 fila.addView(tx, LinearLayout.LayoutParams(0, WRAP, 1f))
@@ -506,6 +545,10 @@ class VistaScripts(
          * Lee los scripts de la página: los de document.scripts y los que ya cargó y se quitaron del documento. La lista se arma a mano
          * porque webs con Prototype.js hacen que JSON.stringify de una lista devuelva un texto (ver probar_agente_prototype.py).
          */
+        /** Lee lo que dejaron los scripts propios en la página; cada valor se serializa por separado (Prototype.js). */
+        const val EXPR_ESTADOS = "(function(){try{var H=window[Symbol.for('optimo.scripts')];if(!H)return '{}';var S=JSON.stringify,o=[],n=0;" +
+            "for(var k in H){if(++n>60)break;var e=H[k]||{};o.push(S(String(k))+':{\\\"s\\\":'+S(String(e.s))+',\\\"c\\\":'+(+e.c||0)+',\\\"e\\\":'+S(String(e.e||'').slice(0,200))+'}');}" +
+            "return '{'+o.join(',')+'}';}catch(x){return '{}';}})()"
         const val EXPR = "(function(){try{var o=[],v={},ss=document.scripts;" +
             "for(var i=0;i<ss.length&&o.length<400;i++){var s=ss[i],u=s.src||'';o.push({i:i,u:u,n:u?0:(s.text||'').length,t:s.type||'',a:s.async?1:0,d:s.defer?1:0,m:s.type==='module'?1:0});if(u)v[u]=1;}" +
             "try{var r=performance.getEntriesByType('resource');for(var j=0;j<r.length&&o.length<400;j++){var e=r[j];" +
