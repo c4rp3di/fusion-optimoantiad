@@ -17,8 +17,34 @@ import org.json.JSONObject
  *  - nunca a la red local (RedSegura + ClienteSeguro, que también vigila el DNS rebinding), sin cookies, sin tu sesión;
  *  - solo GET, POST y HEAD; cuerpo de hasta 200 KB; respuesta de hasta 2 MB; 30 s; 4 peticiones a la vez;
  *  - cada redirección se vuelve a comprobar contra @connect.
+ * El mismo canal sirve a GM_openInTab, GM_notification, GM_setClipboard y GM_download (campo «op»): cada uno exige su @grant, y todos
+ * llevan límite de ritmo y un aviso visible. Abrir pestañas y copiar solo valen tras un toque del usuario (lo comprueba la plantilla).
  */
+/** Lo que la app hace por un script con permiso (se implementa en MainActivity; siempre en el hilo principal). */
+interface AccionesScripts {
+    fun abrirPestana(vista: android.webkit.WebView?, url: String, segundoPlano: Boolean)
+    fun aviso(script: String, titulo: String, texto: String)
+    fun copiar(script: String, texto: String)
+    fun descargar(vista: android.webkit.WebView?, url: String, nombre: String)
+}
+
 object RedScripts {
+    @Volatile
+    var acciones: AccionesScripts? = null
+
+    private val ritmo = HashMap<String, ArrayDeque<Long>>()
+
+    /** True si [clave] puede hacer otra acción: como mucho [max] en [ventanaMs]. */
+    @Synchronized
+    private fun permite(clave: String, max: Int, ventanaMs: Long): Boolean {
+        val ahora = System.currentTimeMillis()
+        val q = ritmo.getOrPut(clave) { ArrayDeque() }
+        while (q.isNotEmpty() && ahora - q.first() > ventanaMs) q.removeFirst()
+        if (q.size >= max) return false
+        q.addLast(ahora)
+        return true
+    }
+
     const val MAX_PETICION = 200_000
     const val MAX_RESPUESTA = 2_000_000
     private const val MAX_CABECERAS = 30
@@ -40,11 +66,11 @@ object RedScripts {
 
     /** Sitios (hosts de las reglas) con algún script activo que pide red con dominios válidos: ahí se abre el canal. */
     fun hostsConRed(): List<String> = ReglasUsuario.hostsConReglas().filter { h ->
-        ReglasUsuario.jsDe(h).any { val c = Userscripts.cabecera(it.js); Userscripts.pideRed(c) && Userscripts.dominiosRed(c).isNotEmpty() }
+        ReglasUsuario.jsDe(h).any { Userscripts.pideCanal(Userscripts.cabecera(it.js)) }
     }
 
     /** Mensaje de una página. [responder] puede llamarse desde cualquier hilo. */
-    fun alMensaje(texto: String?, hostPagina: String, esPrincipal: Boolean, ua: String?, responder: (String) -> Unit) {
+    fun alMensaje(vista: android.webkit.WebView?, texto: String?, hostPagina: String, esPrincipal: Boolean, ua: String?, responder: (String) -> Unit) {
         if (!esPrincipal || texto == null || texto.length > MAX_PETICION + 20_000) return
         val o = try { JSONObject(texto) } catch (e: Exception) { return }
         val id = o.optString("id").take(80)
@@ -55,6 +81,8 @@ object RedScripts {
         val script = ReglasUsuario.jsPara(host).firstOrNull { token(it.js) == tok }
             ?: return err("este script no tiene permiso de red: instálalo con @grant GM_xmlhttpRequest y @connect, y abre la página otra vez")
         val cab = Userscripts.cabecera(script.js)
+        val op = o.optString("op", "")
+        if (op.isNotEmpty()) return operacion(op, o, script, cab, host, vista, tok, ::err, responder, id)
         if (!Userscripts.pideRed(cab)) return err("el script no declara @grant GM_xmlhttpRequest")
         val dominios = Userscripts.dominiosRed(cab).map { if (it == "self") host else it }
         if (dominios.isEmpty()) return err("el script no declara @connect con dominios válidos")
@@ -92,6 +120,58 @@ object RedScripts {
             } finally {
                 enCurso.decrementAndGet()
             }
+        }
+    }
+
+    private fun ok(id: String) = JSONObject().put("id", id).put("ok", true).toString()
+
+    /** Acciones con permiso que no son de red: pestaña, aviso, portapapeles, descarga. Cada una exige su @grant. */
+    private fun operacion(
+        op: String, o: JSONObject, script: ReglaJs, cab: CabeceraUserscript, host: String, vista: android.webkit.WebView?,
+        tok: String, err: (String) -> Unit, responder: (String) -> Unit, id: String
+    ) {
+        val a = acciones ?: return err("no disponible")
+        val nombre = script.titulo.ifEmpty { "Script" }.take(40)
+        when (op) {
+            "tab" -> {
+                if (!Userscripts.tieneGrant(cab, "gm_openintab", "gm.openintab")) return err("falta @grant GM_openInTab")
+                val u = o.optString("u")
+                if (u.length > 2000 || !(u.startsWith("https://") || u.startsWith("http://"))) return err("solo direcciones http o https")
+                if (!RedSegura.permitido(RedSegura.hostDe(u), host)) return err("es una dirección de red local y la página no lo es")
+                if (!permite("$tok|tab", 3, 10_000)) return err("demasiadas pestañas seguidas")
+                a.abrirPestana(vista, u, o.optBoolean("bg", false))
+                responder(ok(id))
+            }
+            "notif" -> {
+                if (!Userscripts.tieneGrant(cab, "gm_notification", "gm.notification")) return err("falta @grant GM_notification")
+                if (!permite("$tok|notif", 5, 60_000)) return err("demasiados avisos seguidos")
+                a.aviso(nombre, o.optString("title").take(60), o.optString("text").take(200))
+                responder(ok(id))
+            }
+            "copy" -> {
+                if (!Userscripts.tieneGrant(cab, "gm_setclipboard", "gm.setclipboard")) return err("falta @grant GM_setClipboard")
+                val t = o.optString("text")
+                if (t.isEmpty() || t.length > 100_000) return err("texto vacío o de más de 100 KB")
+                if (!permite("$tok|copy", 5, 60_000)) return err("demasiadas copias seguidas")
+                a.copiar(nombre, t)
+                responder(ok(id))
+            }
+            "dl" -> {
+                if (!Userscripts.tieneGrant(cab, "gm_download", "gm.download")) return err("falta @grant GM_download")
+                val u = o.optString("u")
+                val dominios = Userscripts.dominiosRed(cab).map { if (it == "self") host else it }
+                val h = try {
+                    if (u.length > 2000 || !(u.startsWith("https://") || u.startsWith("http://"))) return err("solo direcciones http o https")
+                    URL(u).host.lowercase()
+                } catch (e: Exception) { return err("dirección no válida") }
+                if (dominios.none { coincide(h, it) }) return err("«$h» no está en los @connect del script")
+                if (!RedSegura.permitido(RedSegura.hostDe(u), host)) return err("es una dirección de red local y la página no lo es")
+                if (!permite("$tok|dl", 3, 60_000)) return err("demasiadas descargas seguidas")
+                val n = o.optString("n").replace(Regex("[^\\p{L}\\p{N}._ -]"), "_").trim().take(80)
+                a.descargar(vista, u, n)
+                responder(ok(id))
+            }
+            else -> err("operación desconocida")
         }
     }
 
