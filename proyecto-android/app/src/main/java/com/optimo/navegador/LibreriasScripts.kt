@@ -40,9 +40,12 @@ object LibreriasScripts {
         Regex("""[#&]sha256=([0-9a-fA-F]{64})""").find(u.substringAfter('#', ""))?.groupValues?.get(1)?.lowercase()
             ?: Regex("""sha256=([0-9a-fA-F]{64})""").find(u)?.groupValues?.get(1)?.lowercase()
 
-    /** Direcciones de @require de [scripts] que aún no están guardadas. */
+    /** Todo lo que un script necesita descargado: sus @require y sus @resource. */
+    fun urlsDe(js: String): List<String> = Userscripts.cabecera(js).requires + Userscripts.recursos(js).map { it.second }
+
+    /** Direcciones (@require y @resource) de [scripts] que aún no están guardadas. */
     fun faltantes(scripts: List<ReglaJs>): List<String> =
-        scripts.filter { it.activa }.flatMap { Userscripts.cabecera(it.js).requires }.distinct().filter { leer(it) == null && normalizar(it) != null }
+        scripts.filter { it.activa }.flatMap { urlsDe(it.js) }.distinct().filter { leer(it) == null && normalizar(it) != null }
 
     /**
      * Descarga lo que falte, en un hilo aparte. Al terminar llama a [alTerminar] (en ese hilo) con cuántas bajó y los fallos
@@ -85,7 +88,7 @@ object LibreriasScripts {
     /** Borra las librerías que ya no usa ningún script. */
     fun limpiar(scripts: List<ReglaJs>) {
         val d = dir ?: return
-        val vivas = scripts.flatMap { Userscripts.cabecera(it.js).requires }.mapNotNull { normalizar(it) }.map { sha(it).take(40) + ".js" }.toSet()
+        val vivas = scripts.flatMap { urlsDe(it.js) }.mapNotNull { normalizar(it) }.map { sha(it).take(40) + ".js" }.toSet()
         d.listFiles()?.forEach { if (it.name !in vivas) try { it.delete() } catch (e: Exception) { } }
     }
 }
