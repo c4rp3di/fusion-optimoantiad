@@ -89,6 +89,7 @@ class MainActivity : Activity() {
         private const val REQ_ALMACENAMIENTO = 104
         private const val REQ_NOTIFICACIONES = 105
         private const val REQ_EXPORTAR_ENLACES = 108
+        private const val REQ_EXPORTAR_SCRIPT = 112
         private const val MAX_PESTANAS = 20
         private const val MAX_CERRADAS = 10
         private val NOMBRES_AUDIO_PESTANAS = listOf("preguntar", "seguir sonando", "pausar")
@@ -798,6 +799,11 @@ class MainActivity : Activity() {
             if (uri != null) controlCopia.leerSitio(uri)
         } else if (requestCode == ImportarUserscript.REQ_IMPORTAR_SCRIPT) {
             importarScript.leer(if (resultCode == RESULT_OK) data?.data else null)
+        } else if (requestCode == REQ_EXPORTAR_SCRIPT) {
+            val contenido = scriptPorExportar
+            scriptPorExportar = null
+            val uri = data?.data
+            if (resultCode == RESULT_OK && uri != null && contenido != null) escribirScript(uri, contenido)
         } else if (requestCode == REQ_EXPORTAR_ENLACES) {
             val contenido = enlacesPorExportar
             enlacesPorExportar = null
@@ -1062,7 +1068,14 @@ class MainActivity : Activity() {
             },
             { reinstalarAnuncios() },
             { url -> controlDescargas.descargar(url, actual?.web?.settings?.userAgentString, null, "text/javascript", actual?.privada == true) },
-            { actual?.web?.settings?.userAgentString }
+            { actual?.web?.settings?.userAgentString },
+            { sel, txt ->
+                val p = actual
+                val host = (try { Uri.parse(p?.web?.url ?: p?.url ?: "").host } catch (e: Exception) { null } ?: "").lowercase()
+                val sitio = ReglasUsuario.clave(host)
+                if (p == null || sitio.isEmpty()) toast("Solo se guardan scripts en páginas http/https")
+                else AsistenteScripts(this, paleta, anfitrionScripts, p, sitio).mostrar(sel, txt)
+            }
         )
         principal.addView(herramientas.vista, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 5f))
 
@@ -2927,6 +2940,8 @@ class MainActivity : Activity() {
     private fun mostrarAjustesLectura() = abrirMultimedia(PanelMultimedia.LECTURA)
 
     private val anfitrionWeb = object : AnfitrionWeb, ConAviso by comun {
+        override fun ofrecerUserscript(p: Pestana, url: String) { this@MainActivity.ofrecerUserscript(p, url) }
+
         override fun paleta(): Paleta = paleta
         override fun uaEscritorio(): String = uaEscritorio
         override fun controlMedios(): ControlMedios = this@MainActivity.controlMedios
@@ -3929,6 +3944,56 @@ class MainActivity : Activity() {
         }
 
         override fun importar(sitio: String, alVolver: () -> Unit) { importarScript.elegir(sitio, alVolver) }
+
+        override fun exportar(nombre: String, texto: String) { exportarScript(nombre, texto) }
+    }
+
+    private var scriptPorExportar: String? = null
+
+    /** Guarda un script como archivo .user.js donde elija el usuario (selector del sistema). */
+    private fun exportarScript(nombre: String, texto: String) {
+        scriptPorExportar = texto
+        val i = Intent(Intent.ACTION_CREATE_DOCUMENT)
+        i.addCategory(Intent.CATEGORY_OPENABLE)
+        i.type = "text/javascript"
+        i.putExtra(Intent.EXTRA_TITLE, nombre)
+        try {
+            @Suppress("DEPRECATION")
+            startActivityForResult(i, REQ_EXPORTAR_SCRIPT)
+        } catch (e: Exception) {
+            scriptPorExportar = null
+            toast("Este móvil no tiene selector de archivos")
+        }
+    }
+
+    private fun escribirScript(uri: Uri, texto: String) {
+        try {
+            contentResolver.openOutputStream(uri, "wt")?.use { it.write(texto.toByteArray(Charsets.UTF_8)) }
+            toast("Script exportado")
+        } catch (e: Exception) {
+            toast("No se pudo guardar el archivo")
+        }
+    }
+
+    /** Enlace tocado a un .user.js: se baja el texto (sin cookies, con ClienteSeguro) y se muestra para revisarlo antes de instalar. */
+    private fun ofrecerUserscript(p: Pestana, url: String) {
+        toast("Leyendo el script…")
+        val ua = p.web?.settings?.userAgentString
+        val origen = RedSegura.hostDe(p.url)
+        Thread {
+            val r = CodigoScript.bajar(url, origen, ua)
+            runOnUiThread {
+                when (r) {
+                    is CodigoScript.Resultado.Texto -> when {
+                        r.texto.isBlank() -> toast("El archivo está vacío")
+                        r.texto.length > ReglasUsuario.MAX_JS -> toast("El script es demasiado largo (máximo " + ReglasUsuario.MAX_JS + " caracteres)")
+                        else -> importarScript.revisarTexto(r.texto, null, null)
+                    }
+                    is CodigoScript.Resultado.Grande -> toast("El script pesa demasiado para instalarlo")
+                    is CodigoScript.Resultado.Error -> toast("No se pudo leer el script: " + r.motivo)
+                }
+            }
+        }.start()
     }
 
     private val importarScript: ImportarUserscript by lazy { ImportarUserscript(this, paleta, anfitrionScripts) }
