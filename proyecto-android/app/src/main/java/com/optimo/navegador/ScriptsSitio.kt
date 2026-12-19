@@ -126,6 +126,14 @@ class ScriptsSitio(
             mostrar()
         }
         if (r != null) {
+            if (ActualizarScript.direccion(r.js).isNotEmpty()) {
+                h.boton("🔄 Buscar actualización (a mano)") {
+                    ActualizarScript(act, paleta, g, p).buscar(r) {
+                        h.cerrar()
+                        mostrar()
+                    }
+                }
+            }
             h.boton("📤 Exportar como .user.js…") {
                 // Con lo que hay ahora en el editor, no solo con lo guardado.
                 val texto = Userscripts.paraExportar(nombre.text.toString().ifBlank { r.titulo }, sitio, codigo.text.toString())
