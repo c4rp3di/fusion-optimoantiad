@@ -1438,6 +1438,17 @@ Para que una pestaña (p. ej. un cuaderno de Colab con una celda en marcha) siga
 - **Arreglo:** se prueban las variantes con y sin `Secure`, y `Expires` en el pasado además de `Max-Age=0`. Sirve también para «Borrar cookies» de un solo sitio.
 - **Aviso honesto:** `borrarCookiesYAlmacenamiento` devuelve cuántas cookies de sitios no conservados siguen ahí; si quedan, el aviso lo dice en vez de «borrados».
 
+## 1.88.0 — Gestor de userscripts: pestañas, avisos, portapapeles, descargas y recursos
+
+- **`GM_openInTab`:** abre una dirección (http/https) en pestaña nueva, en primer plano o en segundo plano (`active:false` o `true` como segundo parámetro), con la misma privacidad que la pestaña del script. Solo funciona justo después de un toque tuyo en la página (`navigator.userActivation`); máximo 3 cada 10 s; sin red local; sale un aviso «Un script abrió una pestaña».
+- **`GM_notification`:** un aviso breve (toast con el nombre del script, título y texto); máximo 5 por minuto. `ondone` se llama al mostrarlo; `onclick` y las notificaciones del sistema no existen.
+- **`GM_setClipboard`:** copia un texto (hasta 100 KB) tras un toque tuyo; máximo 5 por minuto y aviso ««script» copió un texto».
+- **`GM_download`:** solo desde dominios de `@connect`, sin red local, máximo 3 por minuto; usa las descargas normales de Optimo (respeta «Confirmar antes de descargar»). Limitación: se comprueba la dirección inicial; las redirecciones y el DNS los resuelve el gestor de descargas del sistema, no `ClienteSeguro`.
+- **`@resource nombre dirección` + `GM_getResourceText/URL` (y `GM.getResourceText/Url`):** se descargan una vez junto a los `@require` (hasta 10 por script, 1 MB cada uno, mismo almacén y limpieza) y se entregan al script. Solo texto (CSS, JSON, SVG, JS, HTML); `GM_getResourceURL` devuelve una URL `data:`. Las imágenes binarias no valen.
+- **Mismo canal y misma protección que la red** (`RedScripts.operacion`): cada acción exige su `@grant`, el testigo del script y límite de ritmo, y el canal solo se abre en los sitios con un script que pida alguna de estas funciones. La revisión al instalar avisa de lo que el script podrá hacer.
+- **Fuera:** `GM_addValueChangeListener` y similares entre pestañas.
+- **Pruebas:** `probar_script_propio.py` con las acciones, el gesto del usuario y los recursos; `verificar.py`. Kotlin sin compilar.
+
 ## 1.87.0 — Gestor de userscripts completo: menús, @require, actualizaciones a mano y red con permisos
 
 - **Comandos de menú (`GM_registerMenuCommand`):** el script los registra y aparecen como botones «▶ nombre» bajo el script en la pestaña Script; al tocarlos la app le pide a la página que lo ejecute. Nada viaja de la página a la app. `GM_unregisterMenuCommand` los quita.
