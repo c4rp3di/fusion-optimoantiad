@@ -1,6 +1,6 @@
 (function(){
   // Plantilla de cada script propio. MotorAnuncios sustituye las marcas de doble guion bajo en mayúsculas (clave, nombre, páginas, arranque, forzar y código).
-  // Solo en la ventana principal. Sin red: no hay GM_xmlhttpRequest ni @require.
+  // Solo en la ventana principal. GM_xmlhttpRequest pasa por la app (solo a los dominios de @connect, nunca a la red local).
   if(window.top!==window) return;
   var CLAVE=__CLAVE__;
   if(CLAVE){ if(window[CLAVE]) return; window[CLAVE]=1; }
@@ -9,10 +9,11 @@
   var ARRANQUE=__ARRANQUE__;
   var FORZAR=__FORZAR__;
   var FUENTE=__FUENTE__;
+  var TOKEN=__TOKEN__;
   var ETQ='[Optimo · '+NOMBRE+']';
 
   // ---- estado visible desde las herramientas de desarrollo (pestaña Script): espera / ok / error / omitido
-  var ME={s:'espera',c:0,e:''};
+  var ME={s:'espera',c:0,e:'',m:[],f:[]};
   try{
     var SIM=Symbol.for('optimo.scripts'), H=window[SIM];
     if(!H){ H={}; Object.defineProperty(window,SIM,{value:H,enumerable:false,configurable:true}); }
@@ -79,10 +80,67 @@
     return st;
   }
   function GM_log(){ try{ console.log.apply(console,[ETQ].concat([].slice.call(arguments))); }catch(e){} }
-  function GM_registerMenuCommand(){ try{ console.warn(ETQ,'GM_registerMenuCommand no hace nada en Optimo'); }catch(e){} return 0; }
-  function GM_unregisterMenuCommand(){}
+  // Comandos de menú: los nombres se ven en la pestaña Script y la app los lanza desde ahí (la página no recibe nada de la app).
+  function GM_registerMenuCommand(nombre,fn){
+    if(typeof fn!=='function'||ME.m.length>=20) return 0;
+    ME.m.push(String(nombre).slice(0,60)); ME.f.push(fn); return ME.m.length;
+  }
+  function GM_unregisterMenuCommand(id){ var i=(+id)-1; if(ME.f[i]){ ME.f[i]=null; ME.m[i]=''; } }
   function noDisponible(n){ return function(){ throw new Error(n+' no está disponible en Optimo'); }; }
-  var GM_xmlhttpRequest=noDisponible('GM_xmlhttpRequest'), GM_download=noDisponible('GM_download'), GM_openInTab=noDisponible('GM_openInTab'),
+
+  // ---- red: GM_xmlhttpRequest. Un único puente por página (se guarda sin enumerar y congelado); la app comprueba @connect y el token.
+  var HUB=null;
+  try{
+    var SX=Symbol.for('optimo.xhr'); HUB=window[SX]||null;
+    if(!HUB){
+      var P0=window.__optimoXhr;
+      if(P0&&typeof P0.postMessage==='function'){
+        var pend={};
+        HUB={ enviar:function(msg,cb){
+          pend[msg.id]=cb;
+          try{ P0.postMessage(JSON.stringify(msg)); }catch(e){ delete pend[msg.id]; cb({error:'el canal de red se cerró'}); }
+        } };
+        P0.addEventListener('message',function(ev){
+          var d; try{ d=JSON.parse(ev.data); }catch(e){ return; }
+          var cb=d&&pend[d.id]; if(!cb) return; delete pend[d.id]; cb(d);
+        });
+        Object.freeze(HUB);
+        Object.defineProperty(window,SX,{value:HUB,enumerable:false});
+        try{ delete window.__optimoXhr; }catch(e){}
+      }
+    }
+  }catch(e){}
+  function llamar(f,a){ if(typeof f==='function'){ try{ f(a); }catch(e){ try{ console.error(ETQ,e); }catch(x){} } } }
+  function GM_xmlhttpRequest(d){
+    d=d||{};
+    var ctl={ abort:function(){ ctl.x=1; } };
+    function error(msg,tiempo){ setTimeout(function(){ var e={error:msg,status:0,readyState:4}; llamar(tiempo?d.ontimeout:d.onerror,e); llamar(d.onloadend,e); },0); return ctl; }
+    if(!HUB) return error('Sin canal de red en esta pestaña: el script necesita @grant GM_xmlhttpRequest y @connect, y la página debe abrirse de nuevo (pestaña nueva) tras instalarlo.');
+    var tipo=String(d.responseType||'').toLowerCase();
+    if(tipo&&tipo!=='text'&&tipo!=='json') return error('Optimo solo admite responseType text o json');
+    var dato=d.data;
+    if(dato!=null&&typeof dato==='object'){ if(typeof URLSearchParams!=='undefined'&&dato instanceof URLSearchParams) dato=dato.toString(); else return error('Optimo solo admite texto en «data»'); }
+    var h={}; try{ if(d.headers) for(var k in d.headers) h[String(k)]=String(d.headers[k]); }catch(e){}
+    var msg={ id:(Math.random().toString(36).slice(2)+Math.random().toString(36).slice(2)+(++SEQ)), t:TOKEN,
+      m:String(d.method||'GET').toUpperCase(), u:String(d.url||''), h:h, d:dato==null?null:String(dato), to:+d.timeout||0 };
+    HUB.enviar(msg,function(r){
+      if(ctl.x){ llamar(d.onabort,{}); return; }
+      if(r.error){ var e={error:r.error,status:0,readyState:4}; llamar(r.error==='timeout'?d.ontimeout:d.onerror,e); llamar(d.onloadend,e); return; }
+      var resp={ status:r.status, statusText:r.statusText, readyState:4, responseHeaders:r.headers, finalUrl:r.url, responseText:r.text, response:r.text, context:d.context };
+      if(tipo==='json'){ try{ resp.response=JSON.parse(r.text); }catch(e){ resp.response=null; } }
+      llamar(d.onload,resp); llamar(d.onloadend,resp);
+    });
+    return ctl;
+  }
+  var SEQ=0;
+  function xmlHttpRequestP(d){
+    return new Promise(function(ok,ko){
+      var c={}; for(var k in (d||{})) c[k]=d[k];
+      c.onload=function(r){ ok(r); }; c.onerror=function(r){ ko(r); }; c.ontimeout=function(r){ ko(r); };
+      GM_xmlhttpRequest(c);
+    });
+  }
+  var GM_download=noDisponible('GM_download'), GM_openInTab=noDisponible('GM_openInTab'),
       GM_notification=noDisponible('GM_notification'), GM_setClipboard=noDisponible('GM_setClipboard'),
       GM_getResourceText=noDisponible('GM_getResourceText'), GM_getResourceURL=noDisponible('GM_getResourceURL');
   var GM_info={ scriptHandler:'Optimo', version:'1', script:{ name:NOMBRE, namespace:'optimo' } };
@@ -93,7 +151,7 @@
     listValues:function(){ return Promise.resolve(GM_listValues()); },
     addStyle:function(c){ return Promise.resolve(GM_addStyle(c)); },
     registerMenuCommand:GM_registerMenuCommand,
-    xmlHttpRequest:noDisponible('GM.xmlHttpRequest'), openInTab:noDisponible('GM.openInTab'),
+    xmlHttpRequest:xmlHttpRequestP, openInTab:noDisponible('GM.openInTab'),
     notification:noDisponible('GM.notification'), setClipboard:noDisponible('GM.setClipboard'),
     log:GM_log, info:GM_info
   };
