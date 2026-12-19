@@ -36,6 +36,9 @@ def cabecera(js):
     return c
 
 
+RECURSOS = {"css": {"t": "a{color:red}", "m": "text/css"}}
+
+
 def guion(codigo, instalado=True):
     """Igual que MotorAnuncios.guionJs para un solo script."""
     c = cabecera(codigo)
@@ -44,7 +47,7 @@ def guion(codigo, instalado=True):
     return (PLANTILLA.replace("__CLAVE__", clave).replace("__NOMBRE__", json.dumps(c["nombre"] or "Script"))
             .replace("__MATCH__", json.dumps(c["match"])).replace("__INCLUDE__", json.dumps(c["include"]))
             .replace("__EXCLUDE__", json.dumps(c["exclude"])).replace("__ARRANQUE__", json.dumps(arranque))
-            .replace("__FORZAR__", "false" if instalado else "true").replace("__FUENTE__", json.dumps("optimo-script/prueba.user.js")).replace("__TOKEN__", json.dumps("tok123"))
+            .replace("__FORZAR__", "false" if instalado else "true").replace("__FUENTE__", json.dumps("optimo-script/prueba.user.js")).replace("__TOKEN__", json.dumps("tok123")).replace("__RECURSOS__", json.dumps(RECURSOS))
             .replace("__CODIGO__", codigo) + "\n//# sourceURL=optimo-script/prueba.user.js")
 
 
@@ -124,8 +127,8 @@ with sync_playwright() as pw:
     pg.goto(URL)
     ok("un script con error de sintaxis no frena a otro", pg.evaluate("window.__sano") == 1)
     ctx.close()
-    ctx, pg, cons = abrir(b, ["try{ GM_download({}); }catch(e){ window.__msg=e.message; }"])
-    ok("GM_download avisa de que no está disponible", "no está disponible" in (pg.evaluate("window.__msg") or ""), pg.evaluate("window.__msg"))
+    ctx, pg, cons = abrir(b, ["GM_download({url:'https://a.test/x',onerror:function(e){ window.__msg=e.details; }});"])
+    ok("GM_download sin canal da error claro", "sin canal" in (pg.evaluate("window.__msg") or ""), pg.evaluate("window.__msg"))
     ctx.close()
     ctx, pg, _ = abrir(b, ["// ==UserScript==\n// @name Mi script\n// ==/UserScript==\nwindow.__n2=GM_info.script.name;"])
     ok("GM_info.script.name sale de @name", pg.evaluate("window.__n2") == "Mi script", pg.evaluate("window.__n2"))
@@ -251,7 +254,7 @@ with sync_playwright() as pw:
     CANAL = """(function(){
       var ls=[]; window.__envios=[];
       window.__optimoXhr={ postMessage:function(s){ var m=JSON.parse(s); window.__envios.push(m);
-          setTimeout(function(){ var r = m.u.indexOf('mal')>=0 ? {id:m.id,error:'«x» no está en los @connect del script'} :
+          setTimeout(function(){ var r = (m.u||'').indexOf('mal')>=0 ? {id:m.id,error:'«x» no está en los @connect del script'} :
               {id:m.id,status:200,statusText:'OK',headers:'content-type: application/json\\r\\n',url:m.u,text:'{"a":1}'};
             ls.forEach(function(f){ f({data:JSON.stringify(r)}); }); },5); },
         addEventListener:function(t,f){ ls.push(f); } };
@@ -288,6 +291,25 @@ with sync_playwright() as pw:
     lib = ";try{\nwindow.LIB=function(){return 7;};\n}catch(e){}\n;try{\nthrow new Error('mala');\n}catch(e){try{console.error(ETQ,'@require falló',e)}catch(x){}}\n"
     ctx, pg, _ = abrir(b, [lib + "window.__l=window.LIB();"])
     ok("@require: la librería está disponible y una que falla no rompe", pg.evaluate("window.__l") == 7)
+    ctx.close()
+
+    # 16. Acciones con permiso: pestaña, aviso, portapapeles, descarga y recursos.
+    ctx, pg, errs = con_canal("GM_notification({text:'hola',title:'T',ondone:function(){window.__d=1;}});GM_notification('solo texto','título');GM_download({url:'https://cdn.test/a.zip',name:'a.zip',onload:function(){window.__dl=1;}});window.__rt=GM_getResourceText('css');window.__ru=GM_getResourceURL('css');window.__no=GM_getResourceText('nada');")
+    pg.wait_for_timeout(200)
+    e = pg.evaluate("window.__envios")
+    ok("notification: op, título y texto", e[0]["op"] == "notif" and e[0]["text"] == "hola" and e[0]["title"] == "T" and e[0]["t"] == "tok123", e)
+    ok("notification con texto suelto", e[1]["text"] == "solo texto" and e[1]["title"] == "título", e)
+    ok("download manda op, url y nombre", e[2]["op"] == "dl" and e[2]["u"] == "https://cdn.test/a.zip" and e[2]["n"] == "a.zip", e)
+    ok("ondone/onload se llaman al responder la app", pg.evaluate("window.__d") == 1 and pg.evaluate("window.__dl") == 1)
+    ok("recursos: texto, URL de datos y desconocido", pg.evaluate("window.__rt") == "a{color:red}" and pg.evaluate("window.__ru").startswith("data:text/css;charset=utf-8;base64,") and pg.evaluate("window.__no") is None)
+    ctx.close()
+    # openInTab y setClipboard solo tras un toque del usuario
+    ctx, pg, errs = con_canal("GM_openInTab('https://a.test/',true);GM_setClipboard('x');document.addEventListener('click',function(){ GM_openInTab('https://b.test/',{active:false}); GM_setClipboard('copiado'); });")
+    pg.wait_for_timeout(100)
+    ok("sin toque no se envía nada", pg.evaluate("window.__envios.length") == 0)
+    pg.mouse.click(2, 2); pg.wait_for_timeout(100)
+    e = pg.evaluate("window.__envios")
+    ok("con toque: pestaña en segundo plano y copia", len(e) == 2 and e[0]["op"] == "tab" and e[0]["bg"] is True and e[1]["op"] == "copy" and e[1]["text"] == "copiado", e)
     ctx.close()
 
     b.close()
