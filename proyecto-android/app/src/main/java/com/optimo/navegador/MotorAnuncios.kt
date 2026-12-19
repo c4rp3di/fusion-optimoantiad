@@ -302,6 +302,9 @@ class MotorAnuncios(contexto: Context, private val ajustes: Ajustes) {
      * impida a los demás. Con [instalado] (visitas) llevan una marca contra duplicados y respetan la pausa del bloqueo; sin él
      * (botón «Probar») se ejecutan siempre y sin mirar las páginas.
      */
+    /** Nombre apto para una URL de fuente: solo letras y cifras, el resto guiones. */
+    fun nombreFuente(t: String): String = t.lowercase().replace(Regex("[^a-z0-9]+"), "-").trim('-').take(40).ifEmpty { "script" }
+
     fun guionJs(scripts: List<ReglaJs>, instalado: Boolean): List<String> {
         if (scripts.isEmpty()) return emptyList()
         val plantilla = leerTexto("script_propio.js")
@@ -310,6 +313,7 @@ class MotorAnuncios(contexto: Context, private val ajustes: Ajustes) {
         for (r in scripts) {
             val c = r.js
             val cab = Userscripts.cabecera(c)
+            val fuente = "optimo-script/" + nombreFuente(r.titulo) + (if (instalado) "" else "-prueba") + ".user.js"
             val clave = if (instalado) JSONObject.quote("__optimoJs_" + c.hashCode()) else "''"
             val js = plantilla
                 .replace("__CLAVE__", clave)
@@ -319,8 +323,10 @@ class MotorAnuncios(contexto: Context, private val ajustes: Ajustes) {
                 .replace("__EXCLUDE__", JSONArray(cab.excludes).toString())
                 .replace("__ARRANQUE__", JSONObject.quote(Userscripts.arranque(cab)))
                 .replace("__FORZAR__", (!instalado).toString())
+                .replace("__FUENTE__", JSONObject.quote(fuente))
                 .replace("__CODIGO__", c)
-            salida.add(if (instalado) conPausa(js) else js)
+            // La línea sourceURL hace que los errores y la pestaña Fuentes muestren «optimo-script/nombre.user.js».
+            salida.add((if (instalado) conPausa(js) else js) + "\n//# sourceURL=" + fuente)
         }
         return salida
     }
