@@ -50,7 +50,7 @@ object CodigoScript {
             for (salto in 0..3) {
                 if (!(destino.startsWith("https://") || destino.startsWith("http://"))) return Resultado.Error("dirección no válida")
                 if (!RedSegura.permitido(RedSegura.hostDe(destino), hostOrigen)) return Resultado.Error("es una dirección de red local y la página no lo es")
-                val c = URL(destino).openConnection() as HttpURLConnection
+                val c = ClienteSeguro.abrir(destino, hostOrigen)
                 try {
                     c.connectTimeout = 8000
                     c.readTimeout = 10000
