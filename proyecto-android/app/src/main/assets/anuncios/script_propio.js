@@ -8,7 +8,24 @@
   var PAT={m:__MATCH__,i:__INCLUDE__,x:__EXCLUDE__};
   var ARRANQUE=__ARRANQUE__;
   var FORZAR=__FORZAR__;
+  var FUENTE=__FUENTE__;
   var ETQ='[Optimo · '+NOMBRE+']';
+
+  // ---- estado visible desde las herramientas de desarrollo (pestaña Script): espera / ok / error / omitido
+  var ME={s:'espera',c:0,e:''};
+  try{
+    var SIM=Symbol.for('optimo.scripts'), H=window[SIM];
+    if(!H){ H={}; Object.defineProperty(window,SIM,{value:H,enumerable:false,configurable:true}); }
+    H[CLAVE||('probar:'+NOMBRE)]=ME;
+  }catch(e){}
+  // «Recargar sin scripts»: una marca de unos segundos en sessionStorage hace que se omita (salvo en «Probar»).
+  try{
+    var sin=window.sessionStorage.getItem('__optimo_sin');
+    if(!FORZAR&&sin&&(Date.now()-(+sin))<8000){ ME.s='omitido'; return; }
+  }catch(e){}
+  window.addEventListener('error',function(ev){
+    try{ if(ev&&ev.filename&&ev.filename.indexOf(FUENTE)>=0){ ME.s='error'; ME.e=String(ev.message||'error').slice(0,300); } }catch(x){}
+  });
 
   // ---- ¿Se ejecuta en esta página? (@match, @include, @exclude; sin ellos, en todo el sitio)
   function esc(s){ return s.replace(/[.+?^${}()|[\]\\*]/g,'\\$&'); }
@@ -84,9 +101,10 @@
 
   // ---- ejecución
   function ejecutar(){
+    ME.c++; if(ME.s!=='error') ME.s='ok';
     try{
 __CODIGO__
-    }catch(e){ try{ console.error(ETQ,e); }catch(x){} }
+    }catch(e){ ME.s='error'; ME.e=String(e&&e.message||e).slice(0,300); try{ console.error(ETQ,e); }catch(x){} }
   }
   function arrancar(){
     if(ARRANQUE==='start'||(ARRANQUE!=='body'&&document.readyState!=='loading')) { ejecutar(); return; }
