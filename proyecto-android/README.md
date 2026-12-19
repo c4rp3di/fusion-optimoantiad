@@ -1438,6 +1438,10 @@ Para que una pestaña (p. ej. un cuaderno de Colab con una celda en marcha) siga
 - **Arreglo:** se prueban las variantes con y sin `Secure`, y `Expires` en el pasado además de `Max-Age=0`. Sirve también para «Borrar cookies» de un solo sitio.
 - **Aviso honesto:** `borrarCookiesYAlmacenamiento` devuelve cuántas cookies de sitios no conservados siguen ahí; si quedan, el aviso lo dice en vez de «borrados».
 
+## 1.88.1 — Texto de ayuda del editor de scripts al día
+
+- La nota del editor decía «Sin red (no hay GM_xmlhttpRequest ni @require)», de la versión 1.80. Ahora lista lo que hay: cabecera, @require/@resource/@connect/@grant y las funciones GM disponibles. Sin cambios de comportamiento.
+
 ## 1.88.0 — Gestor de userscripts: pestañas, avisos, portapapeles, descargas y recursos
 
 - **`GM_openInTab`:** abre una dirección (http/https) en pestaña nueva, en primer plano o en segundo plano (`active:false` o `true` como segundo parámetro), con la misma privacidad que la pestaña del script. Solo funciona justo después de un toque tuyo en la página (`navigator.userActivation`); máximo 3 cada 10 s; sin red local; sale un aviso «Un script abrió una pestaña».
