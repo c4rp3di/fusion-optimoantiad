@@ -128,4 +128,15 @@ object Userscripts {
         "body" -> "en cuanto existe el cuerpo de la página"
         else -> "al terminar de leer la página"
     }
+
+    /** Texto listo para guardar como .user.js: si el código no lleva cabecera, se le añade una con el nombre y las páginas del sitio. */
+    fun paraExportar(titulo: String, host: String, js: String): String {
+        if (cabecera(js).hay) return js
+        val n = titulo.replace(Regex("[\\r\\n]+"), " ").trim().ifEmpty { "Script de Optimo" }
+        return "// ==UserScript==\n// @name        $n\n// @match       *://*.$host/*\n// @run-at      document-end\n// ==/UserScript==\n\n" + js
+    }
+
+    /** Nombre de archivo seguro para exportar: letras, cifras y guiones, terminado en .user.js. */
+    fun nombreArchivo(titulo: String): String =
+        titulo.replace(Regex("[^\\p{L}\\p{N}]+"), "-").trim('-').take(40).ifEmpty { "script" } + ".user.js"
 }
