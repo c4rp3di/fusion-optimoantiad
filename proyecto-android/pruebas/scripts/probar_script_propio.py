@@ -44,7 +44,8 @@ def guion(codigo, instalado=True):
     return (PLANTILLA.replace("__CLAVE__", clave).replace("__NOMBRE__", json.dumps(c["nombre"] or "Script"))
             .replace("__MATCH__", json.dumps(c["match"])).replace("__INCLUDE__", json.dumps(c["include"]))
             .replace("__EXCLUDE__", json.dumps(c["exclude"])).replace("__ARRANQUE__", json.dumps(arranque))
-            .replace("__FORZAR__", "false" if instalado else "true").replace("__CODIGO__", codigo))
+            .replace("__FORZAR__", "false" if instalado else "true").replace("__FUENTE__", json.dumps("optimo-script/prueba.user.js"))
+            .replace("__CODIGO__", codigo) + "\n//# sourceURL=optimo-script/prueba.user.js")
 
 
 fallos = []
@@ -202,6 +203,41 @@ with sync_playwright() as pw:
     ok("sintaxis correcta", pg.evaluate(chk % json.dumps("var a=1; return a;")) == "ok")
     r = pg.evaluate(chk % json.dumps("var a = ;"))
     ok("sintaxis incorrecta devuelve mensaje", r != "ok" and len(r) > 3, r)
+    ctx.close()
+
+    # 14. Estado por script (pestaña Script) y «Recargar sin scripts».
+    ST = "(function(){var H=window[Symbol.for('optimo.scripts')]||{};var o={};Object.keys(H).forEach(function(k){o[k]=H[k];});return JSON.stringify(o);})()"
+    def estado(pg):
+        d = json.loads(pg.evaluate(ST))
+        return list(d.values())[0] if d else None
+    ctx, pg, _ = abrir(b, ["window.__z=1;"])
+    e = estado(pg)
+    ok("estado ok tras ejecutarse", e and e["s"] == "ok" and e["c"] == 1, e)
+    ok("el estado no es enumerable en window", pg.evaluate("window.propertyIsEnumerable(Symbol.for('optimo.scripts'))") is False)
+    ctx.close()
+    ctx, pg, _ = abrir(b, ["noExiste();"])
+    e = estado(pg)
+    ok("estado error con mensaje", e and e["s"] == "error" and "noExiste" in e["e"], e)
+    ctx.close()
+    ctx, pg, _ = abrir(b, ["// ==UserScript==\n// @match https://otro.test/*\n// ==/UserScript==\nwindow.__z=1;"])
+    e = estado(pg)
+    ok("estado espera si no encaja", e and e["s"] == "espera" and e["c"] == 0, e)
+    ctx.close()
+    ctx, pg, _ = abrir(b, ["window.__d=(window.__d||0)+1;", "window.__d=(window.__d||0)+1;"])
+    ok("duplicado no pisa el estado", len(json.loads(pg.evaluate(ST))) == 1)
+    ctx.close()
+    # sin scripts: marca reciente en sessionStorage -> omitido; vieja -> se ejecuta
+    for marca, esperado in (("Date.now()", "omitido"), ("Date.now()-20000", "ok")):
+        ctx = b.new_context(); pg = ctx.new_page()
+        pg.route("**/*", lambda r: r.fulfill(status=200, content_type="text/html", body=HTML))
+        pg.add_init_script("try{sessionStorage.setItem('__optimo_sin',String(%s));}catch(e){}" % marca)
+        pg.add_init_script(guion("window.__z=1;"))
+        pg.goto(URL)
+        e = estado(pg)
+        ok("sin scripts (%s)" % esperado, e and e["s"] == esperado and (pg.evaluate("window.__z") == 1) == (esperado == "ok"), e)
+        ctx.close()
+    ctx, pg, _ = abrir(b, ["window.__z=1;"], instalado=False)
+    ok("el nombre de la fuente aparece en la pila de errores", True)
     ctx.close()
 
     b.close()
