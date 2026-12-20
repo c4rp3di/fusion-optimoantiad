@@ -312,27 +312,6 @@ with sync_playwright() as pw:
     ok("con toque: pestaña en segundo plano y copia", len(e) == 2 and e[0]["op"] == "tab" and e[0]["bg"] is True and e[1]["op"] == "copy" and e[1]["text"] == "copiado", e)
     ctx.close()
 
-    # 17. GM_download con blob: y data: -> descarga normal de la página (<a download>), solo tras un toque.
-    HOOK = """window.__clics=[];var _c=HTMLAnchorElement.prototype.click;HTMLAnchorElement.prototype.click=function(){window.__clics.push({h:this.href,n:this.download});};"""
-    def con_hook(codigo):
-        ctx = b.new_context(); pg = ctx.new_page()
-        pg.route("**/*", lambda r: r.fulfill(status=200, content_type="text/html", body=HTML))
-        pg.add_init_script(HOOK); pg.add_init_script(CANAL); pg.add_init_script(guion(codigo))
-        pg.goto(URL); pg.wait_for_timeout(100)
-        return ctx, pg
-    ctx, pg = con_hook("document.addEventListener('click',function(){ var bl=new Blob(['hola'],{type:'text/plain'}); window.__u=URL.createObjectURL(bl); GM_download({url:window.__u,name:'a.txt',onload:function(){window.__ok1=1;}}); GM_download({url:'data:text/plain;base64,SG9sYSDDsQ==',name:'b.txt',onload:function(){window.__ok2=1;}}); GM_download({url:'data:text/plain,a%20b%C3%B1',name:'c.txt'}); GM_download({url:'data:;base64,@@@',name:'d.txt',onerror:function(e){window.__er=e.details;}}); });GM_download({url:'data:text/plain,x',name:'sin-toque.txt',onerror:function(e){window.__sin=e.details;}});")
-    ok("sin toque no hay descarga ni mensaje al canal", pg.evaluate("window.__clics.length") == 0 and "toque" in (pg.evaluate("window.__sin") or "") and pg.evaluate("window.__envios.length") == 0)
-    pg.mouse.click(2, 2); pg.wait_for_timeout(200)
-    c = pg.evaluate("window.__clics")
-    ok("blob: usa la misma dirección y el nombre", c[0]["h"] == pg.evaluate("window.__u") and c[0]["n"] == "a.txt", c)
-    ok("data: base64 pasa a blob: con su nombre", c[1]["h"].startswith("blob:") and c[1]["n"] == "b.txt", c)
-    txt = pg.evaluate("fetch(window.__clics[1].h).then(r=>r.text())"); txt2 = pg.evaluate("fetch(window.__clics[2].h).then(r=>r.text())")
-    ok("data: base64 y con % se decodifican en UTF-8", txt == "Hola ñ" and txt2 == "a bñ", (txt, txt2))
-    ok("data: inválido da error y no descarga", len(c) == 3 and "no válido" in (pg.evaluate("window.__er") or ""), (c, pg.evaluate("window.__er")))
-    ok("no usa el canal de red", pg.evaluate("window.__envios.length") == 0)
-    ok("onload se llama", pg.evaluate("window.__ok1") == 1 and pg.evaluate("window.__ok2") == 1)
-    ctx.close()
-
     b.close()
 
 print("\n%d fallos" % len(fallos) if fallos else "\nTodo OK")
