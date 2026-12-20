@@ -802,7 +802,7 @@ class Ajustes(contexto: Context) {
         "emergentes_est" to "ss", "emergentes_rec" to "ss", "cookies3_si" to "ss", "cookies3_no" to "ss",
         "imagenes_si" to "ss", "imagenes_no" to "ss", "no_suspender" to "ss", "mantener_activo" to "ss",
         "conservar_sitios" to "ss", "html_local_modo" to "i", "html_descargas" to "b", "texto_zoom" to "i", "forzar_zoom" to "b", "alto_contraste" to "b", "reducir_anim" to "b", "menu_rapidos" to "s", "descarga_confirmar" to "b", "descarga_wifi" to "b", "descarga_recordar" to "b", "texto_zoom_sitios" to "ss",
-        "pwa_aviso" to "i", "pwa_rechazados" to "ss", "inicio_apps" to "i", "pwa_borrar_todo" to "b", "visor_archivos" to "b", "exportar_sin_scripts" to "b", "menu_buscador" to "b", "red_local_bloq" to "b", "rechazar_rutas_propias" to "b"
+        "pwa_aviso" to "i", "pwa_rechazados" to "ss", "inicio_apps" to "i", "pwa_borrar_todo" to "b", "visor_archivos" to "b", "exportar_sin_scripts" to "b", "menu_buscador" to "b", "red_local_bloq" to "b", "rechazar_rutas_propias" to "b", "anon_huella" to "i", "anon_limpiar" to "b", "anon_region" to "s"
     )
 
     fun exportarJson(): org.json.JSONObject {
@@ -1097,6 +1097,41 @@ class Ajustes(contexto: Context) {
         get() = sp.getBoolean("red_local_bloq", true)
         set(v) {
             sp.edit().putBoolean("red_local_bloq", v).apply()
+        }
+
+    /** Anonimato: huella digital del navegador. 0 = desactivado, 1 = estándar, 2 = estricto (ver [Anonimato]). */
+    var anonHuella: Int
+        get() = sp.getInt("anon_huella", 1).coerceIn(0, 2)
+        set(v) {
+            sp.edit().putInt("anon_huella", v.coerceIn(0, 2)).apply()
+        }
+
+    /** Quitar de los enlaces los parámetros de seguimiento (utm_*, fbclid, gclid…). */
+    var anonLimpiarUrl: Boolean
+        get() = sp.getBoolean("anon_limpiar", true)
+        set(v) {
+            sp.edit().putBoolean("anon_limpiar", v).apply()
+        }
+
+    /** Proxy por el que sale todo el tráfico (WebView y red propia); vacío = conexión directa. No entra en la copia de seguridad. */
+    var anonProxy: String
+        get() = sp.getString("anon_proxy", "") ?: ""
+        set(v) {
+            sp.edit().putString("anon_proxy", v.trim()).apply()
+        }
+
+    /** Zona horaria e idioma anunciados, «zona|idioma» (p. ej. «Europe/Berlin|de-DE»); vacío = los reales. */
+    var anonRegion: String
+        get() = sp.getString("anon_region", "") ?: ""
+        set(v) {
+            sp.edit().putString("anon_region", v.trim().take(80)).apply()
+        }
+
+    /** Con proxy, permitir pestañas privadas aunque no se confirme que su perfil aislado también use el proxy. No entra en la copia. */
+    var anonPrivadasProxy: Boolean
+        get() = sp.getBoolean("anon_privadas_proxy", false)
+        set(v) {
+            sp.edit().putBoolean("anon_privadas_proxy", v).apply()
         }
 
     /** Rechazar los .html que otra app abra con una ruta file:// a los datos privados de Optimo. Desactivado: se abre como siempre. */
