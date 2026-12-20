@@ -316,6 +316,37 @@ class CentroProteccion(
             ajustes.rechazarRutasPropias
         ) { v -> ajustes.rechazarRutasPropias = v }
 
+        // ---- anonimato
+        hoja.seccion("Anonimato")
+        val niveles = listOf("Desactivado", "Estándar", "Estricto")
+        hoja.fila("Huella digital del navegador", "Lo que una web puede medir para reconocerte", niveles[ajustes.anonHuella]) {
+            Dialogos.elegir(act, paleta, p.privada, "Huella digital del navegador", listOf(
+                "Desactivado",
+                "Estándar: «no me rastrees», sin batería, red ni núcleos",
+                "Estricto: además altera canvas, WebGL y audio, sin referer entre sitios y sin WebRTC"
+            ), ajustes.anonHuella) { i ->
+                ajustes.anonHuella = i
+                g.aplicarAnonimato()
+                repintar()
+            }
+        }
+        hoja.fila("Hora e idioma", "La zona horaria y el idioma que anuncia el navegador", Anonimato.nombreRegion(ajustes.anonRegion)) { elegirRegion() }
+        hoja.interruptor("Quitar rastreadores de los enlaces", "utm_, fbclid, gclid… al tocar un enlace", ajustes.anonLimpiarUrl) { v ->
+            ajustes.anonLimpiarUrl = v
+        }
+        hoja.fila("Proxy o Tor", "Oculta tu IP: todo el tráfico sale por otro equipo", Anonimato.nombreProxy(ajustes.anonProxy)) { elegirProxy() }
+        if (ajustes.anonProxy.isNotEmpty()) {
+            hoja.interruptor(
+                "Permitir pestañas privadas con proxy", "Su perfil aislado puede no usar el proxy: compruébalo antes con «Comprobar mi IP» en una pestaña privada",
+                ajustes.anonPrivadasProxy
+            ) { v ->
+                ajustes.anonPrivadasProxy = v
+                repintar()
+            }
+        }
+        hoja.fila("Comprobar mi IP y país", "Con el proxy activo, debe salir el del proxy") { comprobarIp() }
+        hoja.nota("Con un proxy, si no está en marcha las páginas no cargan ni se descarga (no se vuelve a la conexión directa). Para Tor instala Orbot y arráncalo antes; solo con Tor se abren las direcciones .onion. Con proxy se desactivan WebRTC, la ubicación y Safe Browsing. En un sitio que se rompa, usa «Protección en este sitio».")
+
         // ---- privacidad
         hoja.seccion("Privacidad y datos")
         hoja.fila("Privacidad y datos", "Historial, datos por sitio, permisos, borrado al salir") { ir(Destino.PRIVACIDAD) }
@@ -336,6 +367,73 @@ class CentroProteccion(
                 }
             }
         }
+    }
+
+    private fun elegirProxy() {
+        val actual = ajustes.anonProxy
+        val opciones = listOf("Desactivado", "Tor con Orbot (HTTP 127.0.0.1:8118)", "Tor con Orbot (SOCKS 127.0.0.1:9050)", "Otro proxy…")
+        val sel = when (actual) { "" -> 0; Anonimato.PROXY_TOR_HTTP -> 1; Anonimato.PROXY_TOR_SOCKS -> 2; else -> 3 }
+        val fijar = { dir: String ->
+            ajustes.anonProxy = dir
+            g.aplicarAnonimato()
+            repintar()
+        }
+        Dialogos.elegir(act, paleta, p.privada, "Proxy o Tor", opciones, sel) { i ->
+            when (i) {
+                0 -> fijar("")
+                1 -> fijar(Anonimato.PROXY_TOR_HTTP)
+                2 -> fijar(Anonimato.PROXY_TOR_SOCKS)
+                else -> Dialogos.texto(act, paleta, p.privada, "Proxy (http://equipo:puerto o socks5://equipo:puerto)", actual) { t -> fijar(t) }
+            }
+        }
+    }
+
+    private fun elegirRegion() {
+        val actual = ajustes.anonRegion
+        val partes = Anonimato.partesRegion(actual)
+        val nombres = ArrayList<String>()
+        nombres.add("Real (sin cambios)")
+        for (r in Anonimato.REGIONES) nombres.add(r.first + " · " + r.second + " · " + r.third)
+        nombres.add("Otra… (zona|idioma)")
+        val sel = when {
+            partes == null -> 0
+            else -> {
+                val i = Anonimato.REGIONES.indexOfFirst { it.second == partes.first && it.third == partes.second }
+                if (i >= 0) i + 1 else nombres.size - 1
+            }
+        }
+        val fijar = { r: String ->
+            ajustes.anonRegion = r
+            g.aplicarAnonimato()
+            repintar()
+        }
+        Dialogos.elegir(act, paleta, p.privada, "Hora e idioma", nombres, sel) { i ->
+            when {
+                i == 0 -> fijar("")
+                i <= Anonimato.REGIONES.size -> Anonimato.REGIONES[i - 1].let { fijar(it.second + "|" + it.third) }
+                else -> Dialogos.texto(act, paleta, p.privada, "Zona e idioma, p. ej. Europe/Berlin|de-DE", actual) { t ->
+                    val x = Anonimato.partesRegion(t)
+                    val valida = x != null && (x.first == "UTC" || java.util.TimeZone.getAvailableIDs().contains(x.first))
+                    if (x != null && valida) fijar(x.first + "|" + x.second)
+                    else g.avisar("Formato no válido: usa una zona como Europe/Berlin, una barra | y un idioma como de-DE")
+                }
+            }
+        }
+    }
+
+    private fun comprobarIp() {
+        g.avisar("Comprobando…")
+        Thread {
+            val texto = try { Anonimato.comprobarIp() } catch (e: Exception) { "No se pudo comprobar: " + (e.message ?: e.javaClass.simpleName) }
+            manejadorUi.post {
+                val h = Hoja(act, paleta, p.privada)
+                h.encabezado("Tu salida a internet")
+                for (linea in texto.split('\n')) h.nota(linea)
+                h.nota("Esto lo ve la red propia de Optimo. Para las páginas, abre check.torproject.org o una web de IP en una pestaña.")
+                h.boton("Cerrar") { h.cerrar() }
+                h.mostrar()
+            }
+        }.start()
     }
 
     /** Lista larga (hasta 50) de los dominios bloqueados o de los sitios con más bloqueos. */
