@@ -1438,6 +1438,10 @@ Para que una pestaña (p. ej. un cuaderno de Colab con una celda en marcha) siga
 - **Arreglo:** se prueban las variantes con y sin `Secure`, y `Expires` en el pasado además de `Max-Age=0`. Sirve también para «Borrar cookies» de un solo sitio.
 - **Aviso honesto:** `borrarCookiesYAlmacenamiento` devuelve cuántas cookies de sitios no conservados siguen ahí; si quedan, el aviso lo dice en vez de «borrados».
 
+## 1.88.3 — El contador de pestañas de la barra coincide con el gestor
+
+- El botón de pestañas de la barra contaba también la entrada permanente «Nueva pestaña» (inicio no privado) y marcaba una más que el gestor. Ahora usa el mismo criterio que «Pestañas · N».
+
 ## 1.88.2 — Gestor de pestañas: los contadores de los filtros coinciden con la lista
 
 - Los números de los chips (Todas, Sonando, Dormidas, Privadas, Duplicadas) se calculaban con criterios distintos a los del filtro y contaban la entrada «Nueva pestaña», que la lista no muestra: «Todas» salía con una de más y «Duplicadas» contaba solo las que sobran en vez de todas las repetidas que enseña la lista. Ahora cada número se cuenta con la misma función del filtro (`cumpleFiltro`) y sin «Nueva pestaña».
