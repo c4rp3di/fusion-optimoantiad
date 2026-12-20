@@ -1542,3 +1542,17 @@ Para que una pestaña (p. ej. un cuaderno de Colab con una celda en marcha) siga
 - Las direcciones `http(s)` siguen yendo por `@connect` y sin red local, como antes.
 - Pruebas: `probar_script_propio.py` (blob:, data: base64 y con %, inválido, sin toque, sin uso del canal).
 
+
+## 1.90.0 — Anonimato: huella, hora e idioma, enlaces limpios, proxy/Tor en toda la red y .onion (sobre 1.89.1)
+
+- **`Anonimato.kt` (nuevo).** Escudo › «Anonimato»: *Huella digital* (Desactivado / Estándar, por defecto / Estricto), *Hora e idioma*, *Quitar rastreadores de los enlaces*, *Proxy o Tor*, *Comprobar mi IP y país*.
+- **Huella.** Estándar: `Sec-GPC` y `navigator.globalPrivacyControl`/`doNotTrack`; batería, `connection`, memoria y núcleos con valores fijos. Estricto: ruido estable en canvas, WebGL (fabricante/renderizador) y audio, sin `document.referrer` ni referer entre sitios, sin lista de dispositivos multimedia y sin WebRTC. Ya no deja ninguna marca en `window`.
+- **Hora e idioma.** Real, «Neutro» (UTC + en-US) o un país (zona + idioma). Reescribe en JS `Date` (getters, setters, `toString`, constructor con componentes), `Intl` y `toLocale*String`, `navigator.language(s)`; y manda `Accept-Language` en la carga principal. **Límite:** el `Accept-Language` de los subrecursos lo pone el WebView con el idioma real del sistema.
+- **Enlaces limpios.** `utm_*`, `fbclid`, `gclid`, `msclkid`, `mc_eid`… se quitan al tocar un enlace o seguir una redirección (`ClienteWebPagina`).
+- **Proxy en toda la red, fallando cerrado.** `ProxyController` para el WebView y `java.net.Proxy` en `ClienteSeguro.abrir` para todo lo demás (descargador, vídeo por trozos, rastreador, miniaturas, tamaños, scripts, `@require`, PWA, listas, visor). El proxy resuelve los nombres: con proxy `RedSegura.esPrivada` no hace DNS local. Proxy mal escrito, WebView sin soporte o proxy caído = no se navega ni se descarga. Con proxy: descargador propio obligatorio (el gestor de Android no usa proxy, se bloquea), sin ubicación, sin Safe Browsing, WebRTC apagado.
+- **Pestañas privadas con proxy.** No se garantiza que el perfil aislado use el proxy del WebView (sin verificar): con proxy configurado no navegan, salvo el interruptor «Permitir pestañas privadas con proxy» (comprobarlo con una web de IP).
+- **`.onion`** (`Omnibox.esLocal` las trata como http directo): solo se abren con Tor (Orbot); sin Tor avisan y no se resuelve el nombre en ningún sitio.
+- **Indicador:** la insignia del escudo muestra «Tor» o «P» con proxy activo y sin contador de bloqueos.
+- **Seguridad de red (hallazgos de revisión):** nuevo `DescargaSegura.abrir` (redirecciones a mano, máx. 5 saltos, cada uno con https/host/IP pública/sin bajar de esquema, por `ClienteSeguro`). `Listas.kt` ya no sigue redirecciones automáticas. `VisorArchivos.kt` usa la red segura y pide las cookies del sitio de **cada** salto, no las del primero.
+- Sigue fuera del proxy (por diseño): lo que se entrega a otras apps (Optimo Play, reproductores externos, «Abrir con»).
+
