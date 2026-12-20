@@ -214,7 +214,7 @@ object AppLocal {
   }
   function enviar(m){ var q=puente(); if(q){ q.postMessage(JSON.stringify(m)); return true; } return false; }
   function aviso(a){
-    try{ if(a&&a.href&&String(a.href).indexOf('blob:')===0){ enviar({a:'pedir',u:String(a.href),n:String(a.download||'')}); } }catch(e){}
+    try{ if(a&&a.href&&String(a.href).indexOf('blob:')===0){ var o=mapa.get(String(a.href)); enviar({a:'pedir',u:String(a.href),n:String(a.download||''),s:(o&&o.size)||0}); } }catch(e){}
   }
   var clic=HTMLAnchorElement.prototype.click;
   HTMLAnchorElement.prototype.click=function(){ aviso(this); return clic.apply(this,arguments); };
