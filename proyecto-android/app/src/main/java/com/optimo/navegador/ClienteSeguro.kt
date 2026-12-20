@@ -22,6 +22,12 @@ import javax.net.ssl.SSLSocketFactory
 object ClienteSeguro {
     fun abrir(url: String, hostOrigen: String): HttpURLConnection {
         val u = URL(url)
+        if (Anonimato.configurado) {
+            // Con proxy no hay conexión directa: si el proxy no vale, se falla (nunca se sale con la IP real). El proxy resuelve el nombre.
+            val proxy = Anonimato.proxyJava ?: throw IOException("proxy no válido")
+            if (RedSegura.esPrivada(u.host)) throw IOException("red local no disponible con proxy")
+            return u.openConnection(proxy) as HttpURLConnection
+        }
         val permitirPrivada = RedSegura.esPrivada(hostOrigen)
         if (u.protocol.equals("https", ignoreCase = true)) {
             val c = u.openConnection() as HttpURLConnection
