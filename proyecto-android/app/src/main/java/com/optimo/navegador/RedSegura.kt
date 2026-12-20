@@ -36,6 +36,13 @@ object RedSegura {
         val h = host.trim().lowercase().removePrefix("[").removeSuffix("]")
         if (h.isEmpty()) return false
         if (h == "localhost" || h.endsWith(".localhost")) return true
+        if (Anonimato.configurado) {
+            // Con proxy el nombre lo resuelve el proxy: resolverlo aquí sería una fuga de DNS. Solo se miran direcciones literales y nombres locales.
+            if (Anonimato.esOnion(h)) return false
+            if (Omnibox.esLocal(h)) return true
+            val literal = h.contains(':') || h.all { it.isDigit() || it == '.' }
+            return try { literal && privada(InetAddress.getByName(h)) } catch (e: Exception) { false }
+        }
         return try {
             InetAddress.getAllByName(h).any { privada(it) }
         } catch (e: Exception) {
