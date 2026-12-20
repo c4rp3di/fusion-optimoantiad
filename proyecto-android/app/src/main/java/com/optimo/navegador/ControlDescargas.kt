@@ -26,6 +26,9 @@ interface AnfitrionControlDescargas : ConAviso, ConCopia, ConMenu {
     fun paginaActual(): String
     fun appActual(): Pestana?
     fun abrirEnPestana(url: String)
+
+    /** Aviso con un botón (p. ej. «Abrir» al terminar una descarga). Si el anfitrión no lo sabe hacer, queda un aviso normal. */
+    fun avisarConAccion(texto: String, boton: String, accion: () -> Unit) = avisar(texto)
 }
 
 /** Descarga de una aplicación web en curso: nombre, bytes guardados y total (0 si la página no lo dijo). */
@@ -42,6 +45,26 @@ class ControlDescargas(
     private val ajustes: Ajustes,
     private val g: AnfitrionControlDescargas
 ) {
+    init {
+        MotorDescargas.iniciar(act.applicationContext, ajustes)
+        // Referencia débil: el descargador vive más que esta actividad.
+        val yo = java.lang.ref.WeakReference(this)
+        MotorDescargas.enlazar(g) { d -> yo.get()?.avisoTerminada(d.nombre, d.uriAbrir, d.mime) }
+    }
+
+    /** «Descargado X» con el botón «Abrir» (si se sabe dónde quedó el archivo). */
+    private fun avisoTerminada(nombre: String, uri: String, mime: String) {
+        if (!uri.startsWith("content://")) {
+            g.avisar("Descargado: $nombre")
+            return
+        }
+        g.avisarConAccion("Descargado: $nombre", "Abrir") {
+            if (!AbrirArchivo.abrir(act, Uri.parse(uri), nombre, mime, false)) {
+                g.avisar("No hay ninguna app que lo abra; en Descargas tienes «Abrir con…» y «Compartir»")
+            }
+        }
+    }
+
     // ---------------------------------------------------------------- vídeo por trozos (m3u8 / mpd)
 
     private val flujo by lazy { DescargaFlujo(act, paleta, ajustes, g) }
@@ -52,9 +75,13 @@ class ControlDescargas(
 
     // ---------------------------------------------------------------- descargas normales
 
+    /**
+     * [nombreElegido] es el nombre propuesto (o el ya confirmado); con «Confirmar antes de descargar» se pregunta siempre, salvo si
+     * [sinPreguntar] (ya se confirmó, o es un reintento). [referer] es la página de la que sale el enlace.
+     */
     fun descargar(
         url: String, ua: String?, disposicion: String?, mime: String?, privada: Boolean = false, nombreElegido: String? = null,
-        tamano: Long = -1L
+        tamano: Long = -1L, referer: String? = null, sinPreguntar: Boolean = false
     ) {
         if (!(url.startsWith("http://") || url.startsWith("https://"))) {
             g.avisar("Este tipo de descarga no es compatible")
@@ -67,14 +94,15 @@ class ControlDescargas(
                 return
             }
         }
-        // «Confirmar antes de descargar»: se muestra el sitio y se deja cambiar el nombre.
-        if (nombreElegido == null && ajustes.descargaConfirmar) {
-            confirmarDescarga(act, paleta, privada, URLUtil.guessFileName(url, disposicion, mime), Omnibox.hostDe(url), mime ?: "", tamano) { n ->
-                descargar(url, ua, disposicion, mime, privada, n, tamano)
+        // «Confirmar antes de descargar»: se muestra el sitio y se deja cambiar el nombre (también si un script propone uno).
+        if (!sinPreguntar && ajustes.descargaConfirmar) {
+            confirmarDescarga(act, paleta, privada, nombreElegido ?: URLUtil.guessFileName(url, disposicion, mime), Omnibox.hostDe(url), mime ?: "", tamano) { n ->
+                descargar(url, ua, disposicion, mime, privada, n, tamano, referer, true)
             }
             return
         }
-        if (!g.permisoAlmacenamiento { descargar(url, ua, disposicion, mime, privada, nombreElegido, tamano) }) return
+        if (!g.permisoAlmacenamiento { descargar(url, ua, disposicion, mime, privada, nombreElegido, tamano, referer, true) }) return
+        if (ajustes.descargasPropias && descargarPropia(url, nombreElegido ?: URLUtil.guessFileName(url, disposicion, mime), ua, mime, privada, referer)) return
         try {
             val nombre = nombreElegido ?: URLUtil.guessFileName(url, disposicion, mime)
             val pet = DownloadManager.Request(Uri.parse(url))
@@ -82,6 +110,8 @@ class ControlDescargas(
             if (!ua.isNullOrEmpty()) pet.addRequestHeader("User-Agent", ua)
             val cookie = g.cookiesDe(url, privada)
             if (!cookie.isNullOrEmpty()) pet.addRequestHeader("Cookie", cookie)
+            val ref = referer ?: g.paginaActual()
+            if (ref.startsWith("http") && !(ref.startsWith("https://") && url.startsWith("http://"))) pet.addRequestHeader("Referer", ref)
             pet.setTitle(nombre)
             pet.setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
             pet.setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, nombre)
@@ -104,6 +134,19 @@ class ControlDescargas(
         }
     }
 
+    /** Descarga con el descargador de Optimo: va a la cola y se ve en las notificaciones y en la pantalla de Descargas. */
+    private fun descargarPropia(url: String, nombre: String, ua: String?, mime: String?, privada: Boolean, referer: String?): Boolean {
+        val pagina = (referer ?: g.paginaActual()).let { if (it.startsWith("http")) it else "" }
+        val host = Omnibox.hostDe(url).lowercase().removePrefix("www.")
+        val d = MotorDescargas.encolar(
+            PeticionDescarga(url, nombre, mime ?: "", ua, pagina.ifEmpty { null }, privada, pagina, host),
+            !privada && ajustes.descargaRecordar
+        )
+        // Si el descargador no está disponible, se usa el gestor de Android.
+        if (d != null) g.avisar("Descargando $nombre")
+        return d != null
+    }
+
     // ---------------------------------------------------------------- pantalla de Descargas
 
     /** Pantalla de Descargas de Optimo (las hechas desde aquí, con progreso, filtros y acciones). */
@@ -115,7 +158,7 @@ class ControlDescargas(
         override fun abrirCarpeta() = abrirCarpetaDescargas()
 
         override fun reintentar(r: RegistroDescarga) {
-            descargar(r.url, null, null, r.mime.ifEmpty { null }, false, r.nombre)
+            descargar(r.url, null, null, r.mime.ifEmpty { null }, false, r.nombre, -1L, r.origen.ifEmpty { null }, true)
         }
 
         override fun abrirEnPestana(url: String) = g.abrirEnPestana(url)
@@ -231,7 +274,7 @@ class ControlDescargas(
                 val e = esc
                 if (ok && e != null) {
                     if (!privada) registrarLocal(e, "Página del dispositivo")
-                    g.avisar("Descargado en Descargas: " + e.nombre)
+                    avisoTerminada(e.nombre, e.ubicacion, e.mime)
                 } else {
                     g.avisar("No se pudo guardar el archivo")
                 }
@@ -242,7 +285,7 @@ class ControlDescargas(
     // ---------------------------------------------------------------- páginas web normales: descargas blob: con confirmación (1.78.0)
 
     /** Descarga `blob:` anunciada por el script de una página (llega antes que el aviso del WebView); [proxy] responde a ese marco. */
-    private class PendienteWeb(val url: String, val nombre: String, val origen: String, val proxy: androidx.webkit.JavaScriptReplyProxy, val ms: Long, val tamano: Long = 0L)
+    private class PendienteWeb(val url: String, val nombre: String, val origen: String, val proxy: androidx.webkit.JavaScriptReplyProxy, val ms: Long)
 
     private val pendientesWeb = ArrayList<PendienteWeb>()
     @Volatile private var blobWeb = false
@@ -272,7 +315,7 @@ class ControlDescargas(
             while (pendientesWeb.size >= 8) pendientesWeb.removeAt(0)
             val host = origen.host?.removePrefix("www.").orEmpty()
             val sitio = if (host.isNotEmpty()) host else "una página web"
-            pendientesWeb.add(PendienteWeb(u, j.optString("n").take(200), sitio, respuesta, ahora, j.optLong("s", 0L).coerceAtLeast(0L)))
+            pendientesWeb.add(PendienteWeb(u, j.optString("n").take(200), sitio, respuesta, ahora))
             return
         }
         alMensaje(origen, texto, respuesta)
@@ -301,7 +344,7 @@ class ControlDescargas(
         val sugerido = if (pen.nombre.isNotEmpty()) pen.nombre
             else if (disposicion != null && disposicion.contains("filename", true)) URLUtil.guessFileName(url, disposicion, tipo)
             else "descarga"
-        confirmarDescarga(act, paleta, privada, sugerido, pen.origen, tipo, if (pen.tamano > 0L) pen.tamano else -1L) { nombre ->
+        confirmarDescarga(act, paleta, privada, sugerido, pen.origen, tipo) { nombre ->
             if (tokenBlob != null || descargaBlob != null) {
                 g.avisar("Ya hay una descarga en curso")
                 return@confirmarDescarga
@@ -400,7 +443,7 @@ class ControlDescargas(
                     val ok = esc.cerrar()
                     act.runOnUiThread {
                         if (ok && !(eraWeb && eraPrivada)) registrarLocal(esc, if (eraWeb) origenWeb else null)
-                        g.avisar(if (ok) "Descargado en Descargas: " + esc.nombre else "No se pudo guardar el archivo")
+                        if (ok) avisoTerminada(esc.nombre, esc.ubicacion, esc.mime) else g.avisar("No se pudo guardar el archivo")
                     }
                 }
             }
