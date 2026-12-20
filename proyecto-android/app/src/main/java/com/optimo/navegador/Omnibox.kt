@@ -124,8 +124,9 @@ object Omnibox {
     /** Hosts a los que se accede por http por defecto: red local (localhost, .local e IP de rangos privados). */
     fun esLocal(host: String): Boolean {
         val h = host.lowercase()
+        // .onion: va por http porque Tor ya cifra todo el trayecto (y solo se abre con Tor activo, ver Anonimato).
         if (h == "localhost" || h.endsWith(".localhost") || h.endsWith(".local") || h.endsWith(".lan") ||
-            h.endsWith(".internal") || h == "home.arpa" || h.endsWith(".home.arpa")
+            h.endsWith(".internal") || h == "home.arpa" || h.endsWith(".home.arpa") || h.endsWith(".onion")
         ) return true
         if (h.startsWith("[")) {
             if (h == "[::1]" || h == "[::]" || h.startsWith("[fc") || h.startsWith("[fd") ||
