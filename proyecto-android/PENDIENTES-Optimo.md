@@ -1,6 +1,6 @@
 # Pendientes de Optimo y Optimo Play
 
-Estado a **1.90.0**. Reescrito a partir del diario por versiones (conservado en `docs/historial-pendientes.md`) y contrastado con el código.
+Estado a **1.90.1**. Reescrito a partir del diario por versiones (conservado en `docs/historial-pendientes.md`) y contrastado con el código.
 El historial de lo hecho está en el README. Cuatro bloques: **1** por probar en el móvil, **2** pendiente, **3** decidido no hacer, **4** retirado por estar hecho.
 Mientras no haya SDK en el entorno de trabajo, el Kotlin se comprueba con `pruebas/estatica/verificar.py` y el JS con Playwright (`pruebas/`); nada de eso sustituye a compilar y probar en el móvil.
 
@@ -16,7 +16,7 @@ Tacha lo que ya hayas visto funcionar. Si algo falla, el apartado entre parénte
 - [ ] Volumen multimedia a cero y motor de voz sin datos: debe avisar. ✕ o cambiar de página mientras lee: debe callar.
 - [ ] Artículo muy largo (centenares de párrafos).
 
-**Anonimato (1.90.0, sin compilar)**
+**Anonimato (1.90.1, sin compilar)**
 - [ ] Escudo › Anonimato. Estándar: webs normales y con login funcionan. Estricto: probar una con vídeo, una con mapas y una videollamada (WebRTC no funciona: esperado; si molesta, «Protección en este sitio»).
 - [ ] Hora e idioma: elegir «Japón» y abrir una web de hora (time.is): hora de Tokio y `navigator.language` ja-JP. Reloj de una web con calendario o reservas, por si algo se desajusta. «Real» lo deja como estaba.
 - [ ] Enlace con `?utm_source=x&id=7` → `?id=7`; solo `utm_*` → sin `?`. Con el interruptor apagado no cambia.
