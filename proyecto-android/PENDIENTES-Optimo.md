@@ -1,6 +1,6 @@
 # Pendientes de Optimo y Optimo Play
 
-Estado a **1.89.1**. Reescrito a partir del diario por versiones (conservado en `docs/historial-pendientes.md`) y contrastado con el código.
+Estado a **1.90.0**. Reescrito a partir del diario por versiones (conservado en `docs/historial-pendientes.md`) y contrastado con el código.
 El historial de lo hecho está en el README. Cuatro bloques: **1** por probar en el móvil, **2** pendiente, **3** decidido no hacer, **4** retirado por estar hecho.
 Mientras no haya SDK en el entorno de trabajo, el Kotlin se comprueba con `pruebas/estatica/verificar.py` y el JS con Playwright (`pruebas/`); nada de eso sustituye a compilar y probar en el móvil.
 
@@ -15,6 +15,18 @@ Tacha lo que ya hayas visto funcionar. Si algo falla, el apartado entre parénte
 - [ ] Tablas (celda a celda), citas y listas anidadas sin leerse dos veces, `<br>` separa palabras.
 - [ ] Volumen multimedia a cero y motor de voz sin datos: debe avisar. ✕ o cambiar de página mientras lee: debe callar.
 - [ ] Artículo muy largo (centenares de párrafos).
+
+**Anonimato (1.90.0, sin compilar)**
+- [ ] Escudo › Anonimato. Estándar: webs normales y con login funcionan. Estricto: probar una con vídeo, una con mapas y una videollamada (WebRTC no funciona: esperado; si molesta, «Protección en este sitio»).
+- [ ] Hora e idioma: elegir «Japón» y abrir una web de hora (time.is): hora de Tokio y `navigator.language` ja-JP. Reloj de una web con calendario o reservas, por si algo se desajusta. «Real» lo deja como estaba.
+- [ ] Enlace con `?utm_source=x&id=7` → `?id=7`; solo `utm_*` → sin `?`. Con el interruptor apagado no cambia.
+- [ ] Proxy Orbot HTTP (8118) con Orbot en marcha: «Comprobar mi IP y país» y una web de IP en una pestaña dan una salida de Tor; con Orbot parado nada carga, ni páginas ni descargas ni listas. Probar SOCKS (`socks5://` puede no admitirlo `addProxyRule` en algún WebView; si falla, queda la HTTP). Quitar el proxy vuelve a directo. Reiniciar con proxy puesto: sigue activo.
+- [ ] **Pestaña privada con proxy**: sin el interruptor no debe navegar. Con el interruptor, abrir una web de IP en una privada: si NO sale la IP de Tor, el perfil aislado no usa el proxy (dejar el bloqueo). Si sale la de Tor, quitar el bloqueo (`anonimatoPermiteCargar` y `ClienteWebPagina`).
+- [ ] Con proxy: descargar un archivo (descargador propio, con y sin «Descargador propio» activado), un PDF en el visor, una lista de bloqueo («Actualizar listas»), el rastreador y una miniatura. Ninguna debe salir con la IP real. «Comprobar mi IP» vía `ClienteSeguro`.
+- [ ] `.onion` (con Tor): `http://…onion` abre sin avisos de http ni de https; sin Tor avisa y no carga. La barra de direcciones lo reconoce.
+- [ ] Insignia del escudo: «Tor»/«P» con proxy; el contador de bloqueos tiene prioridad si lo activas.
+- [ ] `DescargaSegura`: una lista o un PDF con redirección 302 a otro host (el servidor de `pruebas/descargas/servidor_pruebas.py` sirve): sigue y descarga; 302 a una IP privada o de https a http: falla con motivo. El visor no manda la cookie de A a B.
+- [ ] Si no compila: `Anonimato.aplicarProxy` (`ProxyConfig`/`ProxyController` de androidx.webkit 1.11), `ClienteSeguro.abrir` (rama proxy), `PanelProteccion.elegirRegion`, `MainActivity.anonimatoPermiteCargar`.
 
 **Seguridad y sitios (1.18 – 1.21)**
 - [ ] Certificado autofirmado (router/NAS): aviso con huella, «Solo esta sesión», «Recordar», candado ⚠, panel del certificado, revocar en Ajustes y que **vuelva a preguntar** (`clearSslPreferences()`). En Android 8-9, que se obtiene la huella (clave `x509-certificate`). Retención y borrado por rango del historial.
