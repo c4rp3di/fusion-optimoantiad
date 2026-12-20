@@ -1438,15 +1438,6 @@ Para que una pestaña (p. ej. un cuaderno de Colab con una celda en marcha) siga
 - **Arreglo:** se prueban las variantes con y sin `Secure`, y `Expires` en el pasado además de `Max-Age=0`. Sirve también para «Borrar cookies» de un solo sitio.
 - **Aviso honesto:** `borrarCookiesYAlmacenamiento` devuelve cuántas cookies de sitios no conservados siguen ahí; si quedan, el aviso lo dice en vez de «borrados».
 
-## 1.89.0 — GM_download acepta blob: y data:, siempre con confirmación y tamaño
-
-- `GM_download` con una dirección `blob:` o `data:` ya no se rechaza. No usa la red ni el canal de los scripts (no necesita `@connect`): la plantilla lanza una descarga normal de la página (`<a download>`; los `data:` se convierten antes en un Blob sin pasar por `fetch`, para no depender de la CSP) y la app la trata como cualquier descarga `blob:` de una web (`ControlDescargas.descargarBlobWeb`).
-- **Pregunta siempre**, sea cual sea el tamaño y aunque «Confirmar antes de descargar» esté desactivado, con el nombre editable, el sitio, el tipo y el **tamaño** (el script de `GUION_WEB` ahora avisa del tamaño del blob en el mensaje `pedir`; también lo muestra para las descargas blob: de cualquier web). Si el tamaño no se conoce, no se muestra.
-- Solo funciona justo después de un toque del usuario (`navigator.userActivation`), como `GM_openInTab` y `GM_setClipboard`; sin toque da `onerror` con el motivo. Los `data:` inválidos también dan `onerror`.
-- Límites: lo que ya había para blob: (hasta 128 MB guardados en memoria de la página; si no, se pide con `fetch`). El diálogo muestra el sitio de la página, no el nombre del script. `onload` significa «descarga lanzada», no «terminada».
-- Las direcciones `http(s)` siguen yendo por `@connect` y sin red local, como antes.
-- Pruebas: `probar_script_propio.py` (blob:, data: base64 y con %, inválido, sin toque, sin uso del canal).
-
 ## 1.88.3 — El contador de pestañas de la barra coincide con el gestor
 
 - El botón de pestañas de la barra contaba también la entrada permanente «Nueva pestaña» (inicio no privado) y marcaba una más que el gestor. Ahora usa el mismo criterio que «Pestañas · N».
@@ -1529,3 +1520,15 @@ Para que una pestaña (p. ej. un cuaderno de Colab con una celda en marcha) siga
 - Tras la 1.85.3 solo quedaba `cf_clearance` (Cloudflare) de un sitio no conservado: son cookies **particionadas** (`Partitioned`, CHIPS) y su clave incluye la partición, así que caducarlas sin ese atributo no las alcanza. `borrarCookie` prueba también la variante `; Secure; SameSite=None; Partitioned`.
 - El aviso cuando quedan cookies era demasiado largo y se cortaba: ahora «Borrado, salvo N cookie(s) que no se pudo quitar».
 - Si aun así queda, es una cookie particionada bajo otro sitio de nivel superior, que la API `CookieManager` de Android no deja tocar de forma selectiva; se quita con el borrado total (sin sitios conservados).
+
+## 1.89.0 — Descargador propio de Optimo y «Abrir» al terminar
+
+- **Descargador propio** (nuevo ajuste «Descargador propio de Optimo» en Descargas › Ajustes, activado por defecto; desactivado se usa el gestor de Android como antes): las descargas normales pasan por `MotorDescargas`. Hasta 3 a la vez y el resto «En cola»; **Pausar y Reanudar** (en la pantalla de Descargas y en la notificación); reintentos solos con espera si falla la red o el servidor (408, 429, 5xx) y espera sin gastar intentos si no hay red; **reanuda por rango** tras un corte, tras cerrar la app o tras reiniciar (comprueba ETag/Last-Modified con `If-Range`: si el archivo cambió, empieza de nuevo); «Solo con Wi-Fi» pausa y reanuda al conectarse a Wi-Fi; una notificación por descarga (progreso, velocidad, Pausar/Reanudar, Cancelar) agrupadas bajo un resumen.
+- **Red segura también en las descargas:** `RedDescarga` usa `ClienteSeguro` y `RedSegura` (sin saltar a la red local, sin bajar de https a http, redirecciones comprobadas una a una) y manda las cookies de **cada** sitio por el que pasa, no las del primero a todos. Envía el `Referer` de la página (con el gestor de Android también, en la ruta de respaldo).
+- Lo descargado se guarda como `.part` en una carpeta de la app y al terminar se copia a Descargas con `EscritorDescarga` (MediaStore en Android 10+, con «(1)» si ya existía); necesita espacio libre para el archivo dos veces mientras se copia. Las de pestañas privadas no se anotan en la lista ni se conservan al cerrar, y sus notificaciones no muestran el nombre.
+- **Abrir con las apps de siempre** (`AbrirArchivo`): el tipo sale de la extensión cuando el servidor dio uno vacío o genérico (un zip como `octet-stream` o `x-zip-compressed` ofrece ahora los compresores); si ninguna app acepta el tipo, selector con «cualquier tipo». Vale para «Abrir», «Abrir con…», «Compartir» y la notificación.
+- **Aviso al terminar con «Abrir»** para todas las rutas: notificación «Descargado X» que abre el archivo (`AbrirDescargaActivity`, sin pantalla) y aviso dentro de la app con botón «Abrir». `data:` y `blob:` usan el mismo aviso. Mensajes iguales («Descargando X» / «Descargado: X»).
+- **GM_download** respeta «Confirmar antes de descargar» (el nombre del script se propone en la hoja). «Reintentar» en Descargas sigue sin preguntar; en las del descargador propio continúa por donde se quedó.
+- **Vídeo por trozos:** «Solo con Wi-Fi» también vale; los vídeos se ponen en cola (uno a uno, en orden) en vez de rechazarse; la notificación final abre el vídeo.
+- `pruebas/descargas/`: servidor de pruebas para el ordenador (`servidor_pruebas.py`: rangos, cortes, ETag que cambia, `Referer`, 503, redirecciones, tipos mal declarados), su comprobación (`probar_servidor.py`) y un modelo de la lógica de reanudación (`modelo_motor.py`).
+
