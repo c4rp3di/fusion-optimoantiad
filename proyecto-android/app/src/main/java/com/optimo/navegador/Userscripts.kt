@@ -94,8 +94,8 @@ object Userscripts {
             r.add("Podrá abrir pestañas, mostrar avisos o copiar al portapapeles, con límites (abrir y copiar solo tras un toque tuyo) y siempre con un aviso visible.")
         }
         if (tieneGrant(c, "gm_download", "gm.download")) {
-            if (dominiosRed(c).isEmpty()) r.add("Pide descargar archivos (GM_download) pero no declara @connect: no podrá.")
-            else r.add("Podrá descargar archivos de: " + dominiosRed(c).joinToString(", ") + " (con tu confirmación si tienes activada «Confirmar antes de descargar»).")
+            if (dominiosRed(c).isEmpty()) r.add("Pide descargar archivos (GM_download) pero no declara @connect: solo podrá guardar enlaces blob: o data:, siempre con tu confirmación.")
+            else r.add("Podrá descargar archivos de: " + dominiosRed(c).joinToString(", ") + " (con tu confirmación si tienes activada «Confirmar antes de descargar»). Con enlaces blob: o data: siempre pregunta, con nombre y tamaño.")
         }
         if (c.connects.any { it.trim() == "*" }) r.add("@connect * (cualquier dominio) no se admite: solo valen los dominios que se nombren uno a uno.")
         val raros = c.grants.map { it.trim() }.filter { it.isNotEmpty() && !GRANTS_OK.contains(it.lowercase()) }.distinct()
