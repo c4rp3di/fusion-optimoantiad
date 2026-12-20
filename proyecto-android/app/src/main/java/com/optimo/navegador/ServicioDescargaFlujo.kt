@@ -44,6 +44,11 @@ class TrabajoFlujo(
     @Volatile var fraccion = -1f
     @Volatile var texto = "Preparando…"
 
+    /** Dónde quedó el vídeo guardado (vacío si no se guardó), para ofrecer «Abrir» en la notificación final. */
+    @Volatile var ubicacion = ""
+    @Volatile var nombreGuardado = ""
+    @Volatile var mimeGuardado = ""
+
     class Resultado(val aviso: String)
 
     private var bytesBajados = 0L
@@ -178,6 +183,9 @@ class TrabajoFlujo(
             throw e
         }
         if (!esc.cerrar()) throw ErrorFlujo("No se pudo guardar el archivo")
+        ubicacion = esc.ubicacion
+        nombreGuardado = esc.nombre
+        mimeGuardado = esc.mime
         if (registrar) {
             val ahora = System.currentTimeMillis()
             try {
@@ -292,15 +300,21 @@ class ServicioDescargaFlujo : Service() {
             return START_NOT_STICKY
         }
         pendiente = null
+        comenzar(t)
+        return START_NOT_STICKY
+    }
+
+    /** Empieza [t] (el servicio pasa a primer plano). Al terminar un vídeo se empieza el siguiente de la cola, si lo hay. */
+    private fun comenzar(t: TrabajoFlujo) {
         actual = t
         crearCanales()
         val n = construir(t)
         if (Build.VERSION.SDK_INT >= 29) startForeground(ID, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC) else startForeground(ID, n)
         vivo = true
+        principal.removeCallbacks(pulso)
         principal.postDelayed(pulso, 1000L)
         val ctx = applicationContext
         Thread({ correr(ctx, t) }, "optimo-flujo").start()
-        return START_NOT_STICKY
     }
 
     private val pulso = object : Runnable {
@@ -351,12 +365,16 @@ class ServicioDescargaFlujo : Service() {
                     .setContentText(texto)
                     .setStyle(Notification.BigTextStyle().bigText(texto))
                     .setAutoCancel(true)
-                val abrir = packageManager.getLaunchIntentForPackage(packageName)
-                if (abrir != null) b.setContentIntent(PendingIntent.getActivity(this, 0, abrir, PendingIntent.FLAG_IMMUTABLE))
-                nm.notify(ID + 1, b.build())
+                // Con el vídeo guardado, tocar la notificación lo abre; si no, lleva a Optimo.
+                val idFin = ID + 1 + (t.hashCode() and 0xFF)
+                val abrir = if (exito && t.ubicacion.startsWith("content://")) NotifDescargas.abrirArchivo(this, idFin, t.ubicacion, t.nombreGuardado, t.mimeGuardado)
+                    else NotifDescargas.abrirOptimo(this)
+                if (abrir != null) b.setContentIntent(abrir)
+                nm.notify(idFin, b.build())
             } catch (e: Exception) { }
             try { Toast.makeText(applicationContext, texto, Toast.LENGTH_LONG).show() } catch (e: Exception) { }
-            stopSelf()
+            val proximo = siguiente()
+            if (proximo != null) comenzar(proximo) else stopSelf()
         }
     }
 
@@ -401,10 +419,18 @@ class ServicioDescargaFlujo : Service() {
         @Volatile private var pendiente: TrabajoFlujo? = null
         @Volatile private var actual: TrabajoFlujo? = null
 
+        /** Vídeos esperando su turno: se descargan de uno en uno, en el orden en que se pidieron. */
+        private val cola = java.util.ArrayDeque<TrabajoFlujo>()
+
+        private fun siguiente(): TrabajoFlujo? = synchronized(cola) { cola.pollFirst() }
+
         fun ocupado(): Boolean = pendiente != null || actual != null
 
         fun iniciar(c: Context, t: TrabajoFlujo): Boolean {
-            if (ocupado()) return false
+            if (ocupado()) {
+                synchronized(cola) { cola.addLast(t) }
+                return true
+            }
             pendiente = t
             try {
                 c.startForegroundService(Intent(c, ServicioDescargaFlujo::class.java))
