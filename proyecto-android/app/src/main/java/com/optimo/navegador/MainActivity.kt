@@ -1202,7 +1202,8 @@ class MainActivity : Activity() {
         val guardado = urlM.isNotEmpty() && marcadores.contiene(urlM)
         btnMarcador.text = if (guardado) "★" else "☆"
         btnMarcador.setTextColor(if (guardado) paleta.acento else paleta.texto)
-        btnPestanas.text = pestanas.size.toString()
+        // Mismo número que «Pestañas · N» del gestor: la entrada permanente «Nueva pestaña» (inicio no privado) no cuenta.
+        btnPestanas.text = pestanas.count { !(it.inicio && !it.privada) }.toString()
         val verAltavoz = p.silenciada || p.suena
         btnAltavoz.visibility = if (verAltavoz) View.VISIBLE else View.GONE
         btnAltavoz.text = if (p.silenciada) "🔇" else "🔊"
