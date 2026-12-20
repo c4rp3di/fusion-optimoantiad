@@ -40,6 +40,8 @@ interface AnfitrionProteccion : ConAviso, ConMenu {
     fun estado(p: Pestana): EstadoEscudo
     fun fijarBloqueoGlobal(activo: Boolean)
     fun fijarCookiesTerceros(activas: Boolean)
+    /** Aplica los ajustes de anonimato: reinstala el script en las pestañas, reconfigura el proxy y refresca la barra. */
+    fun aplicarAnonimato()
     /** Pausa (preguntando cuánto tiempo) o reanuda el bloqueo en el sitio; [alTerminar] cuando se aplicó el cambio. */
     fun alternarPausa(p: Pestana, alTerminar: () -> Unit)
     fun recargarConAjustes(p: Pestana, host: String)
