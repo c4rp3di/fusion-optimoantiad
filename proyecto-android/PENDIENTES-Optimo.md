@@ -1,6 +1,6 @@
 # Pendientes de Optimo y Optimo Play
 
-Estado a **1.89.0**. Reescrito a partir del diario por versiones (conservado en `docs/historial-pendientes.md`) y contrastado con el código.
+Estado a **1.88.0**. Reescrito a partir del diario por versiones (conservado en `docs/historial-pendientes.md`) y contrastado con el código.
 El historial de lo hecho está en el README. Cuatro bloques: **1** por probar en el móvil, **2** pendiente, **3** decidido no hacer, **4** retirado por estar hecho.
 Mientras no haya SDK en el entorno de trabajo, el Kotlin se comprueba con `pruebas/estatica/verificar.py` y el JS con Playwright (`pruebas/`); nada de eso sustituye a compilar y probar en el móvil.
 
@@ -22,7 +22,6 @@ Tacha lo que ya hayas visto funcionar. Si algo falla, el apartado entre parénte
 - [ ] Ajustes por sitio en webs reales: emergentes (3 modos), cookies de terceros con un inicio de sesión, imágenes, suspensión; «Ajustes por sitio» (ver, restablecer); que `setAcceptThirdPartyCookies` se respeta al saltar de sitio en la misma pestaña.
 - [ ] «Al abrir Optimo» en los dos modos con varias pestañas; abrir un enlace desde otra app con «pantalla de inicio» (sin pestaña de inicio de más) y con el guardado de pestañas apagado.
 
-- [ ] 1.89.0 (sin compilar): `GM_download({url:URL.createObjectURL(new Blob(['hola'])),name:'a.txt'})` y `GM_download({url:'data:text/plain;base64,SG9sYQ==',name:'b.txt'})` dentro de un clic en la página: sale el diálogo de descarga con el nombre y el tamaño (aunque «Confirmar antes de descargar» esté apagado) y se guarda en Descargas. Sin tocar la página antes, no hace nada y la consola lo explica. En cualquier descarga blob: de una web, el diálogo muestra ahora el tamaño si se conoce.
 - [ ] Scripts 1.88.0 (sin compilar): un script con `@grant GM_notification`, `GM_setClipboard`, `GM_openInTab`, `GM_download` (+ `@connect`) y `@resource css https://…/x.css`. Tocando un botón de la página: se abre la pestaña (también en segundo plano) y sale el aviso; copiar muestra «copió un texto»; descargar pide confirmación si está activa; `GM_getResourceText('css')` devuelve el texto. Sin toque previo, abrir y copiar no hacen nada (la consola lo explica). Si falla la compilación, mirar `RedScripts.operacion`, `accionesScripts` en `MainActivity` y `Userscripts.recursos`.
 - [ ] Gestor de scripts 1.87.0 (sin compilar): **a)** un script con `GM_registerMenuCommand('Hola', ()=>console.log(1))` muestra «▶ Hola» en la pestaña Script y al tocarlo lanza el comando. **b)** `@require https://code.jquery.com/jquery-1.12.4.min.js`: al guardar sale «Librería descargada»; el script puede usar `$`. **c)** Un script con `@grant GM_xmlhttpRequest` y `@connect httpbin.org` hace `GM_xmlhttpRequest({url:'https://httpbin.org/get',onload:r=>console.log(r.status)})` y funciona (en una pestaña abierta después de instalarlo); a otro dominio o a una IP local da error claro. **d)** Editor › «🔄 Buscar actualización» con un script de Greasy Fork: «Ya tienes la última versión» o la pantalla con diferencias. Si no compila: lo más probable está en `RedScripts.kt`, `LibreriasScripts.kt`, `ActualizarScript.kt` o el canal nuevo de `MotorAnuncios.instalarCanalRed`.
 - [ ] Scripts 1.86.0 (sin compilar): **a)** pestaña Script › «↻ Releer»: tus scripts muestran «✓ Se ejecutó» / «No encaja» / «⚠ Error» según la página; con un `noExiste();` sale el error. **b)** «Sin scripts»: recarga y tus scripts no actúan solo esa vez. **c)** En Greasy Fork, tocar el enlace de instalar un `.user.js`: sale la revisión; si pide todas las páginas, pregunta el sitio; instala y se ejecuta. **d)** Scripts › «📚 Todos mis scripts»: lista, buscador, interruptor y editar. **e)** Editor › «📤 Exportar como .user.js…» guarda el archivo. **f)** Scripts › «🪄 Asistente» con cada receta (probar, ver código, guardar) y desde Elementos › Editar › «🪄 Crear un script con este elemento…» (el selector llega relleno).
@@ -276,3 +275,22 @@ Mantener activa (por sitio):
 
 ## Estado a 1.85.4 — por probar
 - [ ] «Borrar cookies y datos de todos los sitios» con sitios conservados: `cf_clearance` de yifytorrentyify.net desaparece y el aviso es «Cookies y datos de sitios borrados».
+
+## Estado a 1.89.0 — descargador propio y «Abrir» al terminar
+Para estas pruebas, en el ordenador: `python3 pruebas/descargas/servidor_pruebas.py` y abrir `http://IP-DEL-ORDENADOR:8765/` en Optimo (ver `pruebas/descargas/LEEME.md`).
+- [ ] Zip servido como octet-stream (`zip-octet.zip`): al terminar, «Abrir» (en la lista y en la notificación) ofrece los mismos compresores que el gestor de archivos. «Abrir con…» también. Si no hay app para el tipo, sale el selector con cualquier tipo.
+- [ ] Descarga lenta (`grande-lento.bin`): notificación con progreso y velocidad; Pausar (en la notificación y en Descargas) detiene el avance; Reanudar sigue por donde iba; el sha256 del archivo final coincide con el de la página.
+- [ ] Cuatro lentas a la vez: tres descargan y la cuarta queda «En cola» hasta que acaba una.
+- [ ] Cancelar una en curso la quita de la lista y borra lo descargado a medias (no queda nada en Descargas).
+- [ ] `corta-conexion.bin`: el servidor corta a mitad; la descarga se recupera sola («Reintentando») y el sha256 coincide.
+- [ ] Modo avión a mitad: pasa a «Sin conexión» y sigue sola al volver la red. Con «Solo con Wi-Fi» y datos móviles: «Esperando Wi-Fi»; al conectarse a Wi-Fi sigue.
+- [ ] `sin-rango.bin` y `cambia.bin`: pausar y reanudar empieza de cero y el archivo queda entero (sha256 correcto).
+- [ ] `error503.bin`: reintenta solo y termina. `no-existe.bin`: falla con «No encontrado» y notificación de fallo; «Reintentar (sigue donde se quedó)» en el menú. `necesita-referer.bin` se descarga (con el gestor de Android, desactivando el ajuste, también).
+- [ ] Cerrar Optimo (deslizar desde recientes) con una descarga a medias y volver a abrirlo: se retoma al cabo de unos segundos; lo pausado por el usuario sigue pausado.
+- [ ] Pestaña privada: se descarga, no aparece en la lista y la notificación no muestra el nombre; al cerrar la app no queda ningún `.part`.
+- [ ] Notificación «Descargado X»: tocarla abre el archivo; si no hay app, avisa y lleva a Optimo. Con el permiso de notificaciones denegado, las descargas funcionan y el aviso «Descargado: X · Abrir» sale dentro de la app.
+- [ ] Ajustes › «Descargador propio de Optimo» desactivado: vuelve al gestor de Android (notificación del sistema, sin Pausar), con `Referer`.
+- [ ] `blob:` y `data:` terminan con «Descargado: X · Abrir». GM_download pregunta con «Confirmar antes de descargar» activo.
+- [ ] Vídeo por trozos: dos vídeos seguidos → el segundo en cola; «Solo con Wi-Fi» en datos móviles lo impide con aviso; la notificación final abre el vídeo.
+- [ ] Android 14 o superior: el servicio en primer plano arranca sin errores al descargar; descarga larga con la pantalla apagada sigue avanzando.
+
