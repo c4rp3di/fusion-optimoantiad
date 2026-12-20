@@ -165,38 +165,10 @@
     if(!gesto()){ aviso('GM_setClipboard solo funciona justo después de un toque tuyo en la página'); return; }
     operar('copy',{text:String(texto==null?'':texto)});
   }
-  // Texto «data:» -> Blob (sin red ni fetch, para que no lo frene la CSP de la página).
-  function dataABlob(u){
-    var m=/^data:([^,]*),([\s\S]*)$/i.exec(u); if(!m) return null;
-    var cab=m[1], b64=/;base64$/i.test(cab), mime=(cab.replace(/;base64$/i,'').split(';')[0])||'text/plain', carga=m[2];
-    try{
-      if(carga.indexOf('%')>=0) carga=decodeURIComponent(carga);
-      var bytes;
-      if(b64){ var bin=atob(carga.replace(/\s+/g,'')); bytes=new Uint8Array(bin.length); for(var i=0;i<bin.length;i++) bytes[i]=bin.charCodeAt(i); }
-      else bytes=new TextEncoder().encode(carga);
-      return new Blob([bytes],{type:mime});
-    }catch(e){ return null; }
-  }
-  // blob: y data: no usan la red ni el canal: se lanza una descarga normal de la página (<a download>) y la app pregunta siempre,
-  // con el nombre y el tamaño, por el mismo camino que cualquier descarga blob: de una web. Solo tras un toque del usuario.
-  function descargaLocal(u,nombre,det){
-    function error(m){ llamar(det.onerror,{error:'not_succeeded',details:m}); }
-    if(!gesto()){ aviso('GM_download con blob: o data: solo funciona justo después de un toque tuyo en la página'); error('hace falta un toque del usuario'); return; }
-    var href=u;
-    if(/^data:/i.test(u)){ var bl=dataABlob(u); if(!bl){ error('data: no válido'); return; } href=URL.createObjectURL(bl); }
-    var el=document.createElement('a');
-    el.href=href; el.download=nombre||'descarga'; el.style.display='none';
-    (document.body||document.documentElement).appendChild(el);
-    el.click();
-    setTimeout(function(){ try{ el.remove(); if(href!==u) URL.revokeObjectURL(href); }catch(e){} },120000);
-    llamar(det.onload,{});
-  }
   function GM_download(a,b){
     var det=(a&&typeof a==='object')?a:{url:a,name:b};
     var ctl={ abort:function(){} };
-    var u=String(det.url||''), nombre=String(det.name||'');
-    if(/^(blob|data):/i.test(u)){ descargaLocal(u,nombre,det); return ctl; }
-    operar('dl',{u:u,n:nombre},function(r){
+    operar('dl',{u:String(det.url||''),n:String(det.name||'')},function(r){
       if(r.error){ var e={error:'not_succeeded',details:r.error}; llamar(det.onerror,e); }
       else { llamar(det.onload,{}); }
     });
