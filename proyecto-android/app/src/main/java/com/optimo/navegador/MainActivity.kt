@@ -4248,6 +4248,7 @@ class MainActivity : Activity() {
         }
 
         override fun paginaActual(): String = actual?.url ?: ""
+        override fun avisarConAccion(texto: String, boton: String, accion: () -> Unit) = avisoAccion.mostrar(texto, boton, 7000L, accion)
         override fun appActual(): Pestana? = actual
         override fun abrirEnPestana(url: String) {
             nuevaPestana(url)
