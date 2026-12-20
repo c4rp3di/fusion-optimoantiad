@@ -160,6 +160,7 @@ class MainActivity : Activity() {
     private lateinit var paleta: Paleta
     private lateinit var ajustes: Ajustes
     private lateinit var anuncios: MotorAnuncios
+    private lateinit var anonimato: Anonimato
     private lateinit var silenciador: Silenciador
     private val manejadorPrincipal = Handler(Looper.getMainLooper())
     private lateinit var agenteDev: AgenteDev
@@ -235,6 +236,8 @@ class MainActivity : Activity() {
         ajustes = Ajustes(this)
         borrarPerfilPrivado()
         anuncios = MotorAnuncios(this, ajustes)
+        anonimato = Anonimato(ajustes)
+        anonimato.aplicarProxy()
         silenciador = Silenciador(this)
         agenteDev = AgenteDev(this, ajustes)
         ReglasUsuario.iniciar(this)
@@ -1316,6 +1319,10 @@ class MainActivity : Activity() {
         if (estado == EstadoEscudo.ACTIVO && n > 0 && BarraConfig.contador) {
             escudoNum.text = if (n > 99) "99+" else n.toString()
             escudoNum.visibility = View.VISIBLE
+        } else if (Anonimato.configurado) {
+            // Indicador de proxy activo: «Tor» o «P» en la insignia del escudo cuando no hay contador.
+            escudoNum.text = if (Anonimato.tor) "Tor" else "P"
+            escudoNum.visibility = View.VISIBLE
         } else {
             escudoNum.visibility = View.GONE
         }
@@ -1382,6 +1389,24 @@ class MainActivity : Activity() {
                 val w = q.web
                 if (w != null) aplicarAjustesWeb(w)
             }
+        }
+
+        override fun aplicarAnonimato() {
+            val ok = anonimato.aplicarProxy()
+            for (q in pestanas) {
+                val w = q.web ?: continue
+                w.settings.safeBrowsingEnabled = !Anonimato.configurado
+                w.settings.setGeolocationEnabled(!Anonimato.configurado && !q.sinConexion)
+            }
+            reinstalarAnuncios()
+            actual?.let { actualizarEscudo(it) }
+            val privadas = Anonimato.configurado && !ajustes.anonPrivadasProxy && pestanas.any { it.privada && it.web != null }
+            toast(
+                if (Anonimato.configurado && !ok) "El proxy no es válido o este WebView no lo admite: no se navegará hasta corregirlo"
+                else if (privadas) "Cierra las pestañas privadas abiertas: con proxy no se garantiza que lo usen"
+                else if (Anonimato.configurado) "Proxy activo: si no conecta, comprueba que Orbot esté en marcha"
+                else "Anonimato actualizado. Recarga las páginas abiertas"
+            )
         }
 
         override fun alternarPausa(p: Pestana, alTerminar: () -> Unit) {
@@ -1689,8 +1714,9 @@ class MainActivity : Activity() {
         s.javaScriptCanOpenWindowsAutomatically = false
         s.allowFileAccess = false
         s.allowContentAccess = false
-        s.setGeolocationEnabled(true)
-        s.safeBrowsingEnabled = true
+        // Con proxy, ni ubicación ni Safe Browsing (consulta a Google fuera del proxy).
+        s.setGeolocationEnabled(!Anonimato.configurado)
+        s.safeBrowsingEnabled = !Anonimato.configurado
         s.mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
         MotorWeb.sinCabeceraApp(s)
         s.cacheMode = if (p.privada) WebSettings.LOAD_NO_CACHE else WebSettings.LOAD_DEFAULT
@@ -1748,6 +1774,7 @@ class MainActivity : Activity() {
             controlDescargas.instalarPuente(w)
         } else {
             anuncios.instalar(w)
+            anonimato.instalar(w)
             controlDescargas.instalarPuenteWeb(w)
         }
         agenteDev.instalar(w)
@@ -2156,17 +2183,42 @@ class MainActivity : Activity() {
      * Punto único para cargar una URL. Un sitio por http (salvo la red local) nunca se abre sin más:
      * con «HTTPS primero» se intenta https y, si falla, se pregunta; sin él, se pregunta directamente.
      */
+    /** Reglas de anonimato antes de cargar: .onion solo con Tor, y con proxy configurado nada sale por la conexión directa. */
+    private fun anonimatoPermiteCargar(p: Pestana, w: WebView, url: String, esEnlace: Boolean): Boolean {
+        if (!url.startsWith("http", ignoreCase = true)) return true
+        if (Anonimato.esOnion(Omnibox.hostDe(url)) && !Anonimato.tor) {
+            toast("Las direcciones .onion necesitan Tor: activa «Proxy o Tor» con Orbot en el escudo")
+            return false
+        }
+        if (!Anonimato.configurado) return true
+        if (Anonimato.proxyJava == null || Anonimato.webViewSinProxy) {
+            toast("El proxy no es válido o este WebView no lo admite: corrígelo en el escudo › Anonimato")
+            return false
+        }
+        if (p.privada && !ajustes.anonPrivadasProxy) {
+            toast("Con proxy activo las pestañas privadas no se abren (no se garantiza que usen el proxy). Se puede permitir en Anonimato")
+            return false
+        }
+        if (!Anonimato.puedeNavegar()) {
+            // El proxy del WebView aún se está aplicando: se espera en vez de salir por la conexión directa.
+            Anonimato.cuandoListo(Runnable { cargarUrl(p, w, url, esEnlace) })
+            return false
+        }
+        return true
+    }
+
     private fun cargarUrl(p: Pestana, w: WebView, url: String, esEnlace: Boolean = false) {
+        if (!anonimatoPermiteCargar(p, w, url, esEnlace)) return
         val sinCifrar = url.startsWith("http://", ignoreCase = true)
         val host = Omnibox.hostDe(url).lowercase()
         prepararNavegacion(p, w, host)
         if (!sinCifrar || httpPermitido.contains(host) || Omnibox.esLocal(host)) {
-            w.loadUrl(url)
+            w.loadUrl(url, anonimato.cabeceras())
             return
         }
         if (ajustes.httpsPrimero) {
             p.mejoradoDesde = url
-            w.loadUrl("https://" + url.substring(7))
+            w.loadUrl("https://" + url.substring(7), anonimato.cabeceras())
         } else {
             preguntarHttp(p, w, url, null, esEnlace)
         }
@@ -3157,7 +3209,10 @@ class MainActivity : Activity() {
     private fun reinstalarAnuncios() {
         for (q in pestanas) {
             val w = q.web
-            if (w != null) anuncios.instalar(w)
+            if (w != null) {
+                anuncios.instalar(w)
+                if (!q.appWeb) anonimato.instalar(w)
+            }
         }
     }
 
