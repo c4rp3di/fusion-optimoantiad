@@ -242,7 +242,7 @@ class ControlDescargas(
     // ---------------------------------------------------------------- páginas web normales: descargas blob: con confirmación (1.78.0)
 
     /** Descarga `blob:` anunciada por el script de una página (llega antes que el aviso del WebView); [proxy] responde a ese marco. */
-    private class PendienteWeb(val url: String, val nombre: String, val origen: String, val proxy: androidx.webkit.JavaScriptReplyProxy, val ms: Long)
+    private class PendienteWeb(val url: String, val nombre: String, val origen: String, val proxy: androidx.webkit.JavaScriptReplyProxy, val ms: Long, val tamano: Long = 0L)
 
     private val pendientesWeb = ArrayList<PendienteWeb>()
     @Volatile private var blobWeb = false
@@ -272,7 +272,7 @@ class ControlDescargas(
             while (pendientesWeb.size >= 8) pendientesWeb.removeAt(0)
             val host = origen.host?.removePrefix("www.").orEmpty()
             val sitio = if (host.isNotEmpty()) host else "una página web"
-            pendientesWeb.add(PendienteWeb(u, j.optString("n").take(200), sitio, respuesta, ahora))
+            pendientesWeb.add(PendienteWeb(u, j.optString("n").take(200), sitio, respuesta, ahora, j.optLong("s", 0L).coerceAtLeast(0L)))
             return
         }
         alMensaje(origen, texto, respuesta)
@@ -301,7 +301,7 @@ class ControlDescargas(
         val sugerido = if (pen.nombre.isNotEmpty()) pen.nombre
             else if (disposicion != null && disposicion.contains("filename", true)) URLUtil.guessFileName(url, disposicion, tipo)
             else "descarga"
-        confirmarDescarga(act, paleta, privada, sugerido, pen.origen, tipo) { nombre ->
+        confirmarDescarga(act, paleta, privada, sugerido, pen.origen, tipo, if (pen.tamano > 0L) pen.tamano else -1L) { nombre ->
             if (tokenBlob != null || descargaBlob != null) {
                 g.avisar("Ya hay una descarga en curso")
                 return@confirmarDescarga
