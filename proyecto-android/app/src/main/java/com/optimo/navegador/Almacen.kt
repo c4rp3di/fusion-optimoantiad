@@ -259,6 +259,13 @@ class Ajustes(contexto: Context) {
         }
 
     /** Descargar solo con Wi-Fi (si no hay, la descarga espera). */
+    /** Descargar con el descargador de Optimo (cola, pausar y reanudar, red segura) en vez del gestor de descargas de Android. */
+    var descargasPropias: Boolean
+        get() = sp.getBoolean("descargas_propias", true)
+        set(v) {
+            sp.edit().putBoolean("descargas_propias", v).apply()
+        }
+
     var descargaSoloWifi: Boolean
         get() = sp.getBoolean("descarga_wifi", false)
         set(v) {
