@@ -13,8 +13,9 @@ class DescargaFlujo(
     private val g: AnfitrionControlDescargas
 ) {
     fun iniciar(url: String, ua: String?, referer: String?, privada: Boolean, titulo: String) {
-        if (ServicioDescargaFlujo.ocupado()) {
-            g.avisar("Ya hay un vídeo descargándose; mira la notificación")
+        // «Solo con Wi-Fi» vale también aquí (antes solo valía para las descargas normales).
+        if (ajustes.descargaSoloWifi && MotorDescargas.estadoRed(act) == 2) {
+            g.avisar("«Descargar solo con Wi-Fi» está activado: conéctate a una red Wi-Fi o desactívalo en Descargas › Ajustes")
             return
         }
         if (!g.permisoAlmacenamiento { iniciar(url, ua, referer, privada, titulo) }) return
@@ -60,8 +61,12 @@ class DescargaFlujo(
             val v = if (p.tipo == "video") p else null
             val a = if (p.tipo == "video") plan.audioPara(p) else p
             val t = TrabajoFlujo(url, ua, referer, cookie, nombreArchivo, !privada && ajustes.descargaRecordar, plan, v, a)
-            if (ServicioDescargaFlujo.iniciar(act, t)) g.avisar("Descargando el vídeo; el avance está en la notificación")
-            else g.avisar("No se pudo iniciar la descarga del vídeo")
+            val enCola = ServicioDescargaFlujo.ocupado()
+            if (ServicioDescargaFlujo.iniciar(act, t)) {
+                g.avisar(if (enCola) "Vídeo en cola: empezará cuando termine el que se está descargando" else "Descargando el vídeo; el avance está en la notificación")
+            } else {
+                g.avisar("No se pudo iniciar la descarga del vídeo")
+            }
         }
         if (lista.size == 1) lanzar(lista[0]) else Dialogos.elegir(act, paleta, privada, "Calidad del vídeo", etiquetas, 0) { i -> lanzar(lista[i]) }
     }
