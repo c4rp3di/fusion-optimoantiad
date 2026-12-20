@@ -114,6 +114,24 @@ class ClienteWebPagina(private val p: Pestana, private val ajustes: Ajustes, pri
                     return true
                 }
             }
+            // Con proxy, una pestaña privada no se garantiza que lo use (perfil aislado): no se sigue navegando en ella.
+            if (request.isForMainFrame && p.privada && Anonimato.configurado && !ajustes.anonPrivadasProxy) {
+                g.avisar("Con proxy activo las pestañas privadas no navegan (no se garantiza que usen el proxy)")
+                return true
+            }
+            // Direcciones .onion: solo con Tor activo; sin él no se resuelve el nombre en ningún sitio (ni siquiera en el DNS local).
+            if (request.isForMainFrame && Anonimato.esOnion(uri.host ?: "") && !Anonimato.tor) {
+                g.avisar("Las direcciones .onion necesitan Tor: activa «Proxy o Tor» con Orbot en el escudo")
+                return true
+            }
+            // Enlaces limpios (1.90.0): sin utm_*, fbclid, gclid… La dirección ya limpia no vuelve a cambiar, así que no hay bucle.
+            if (request.isForMainFrame && ajustes.anonLimpiarUrl && !p.appWeb && !p.sinConexion) {
+                val limpia = Anonimato.limpiarUrl(uri.toString())
+                if (limpia != null) {
+                    view.post { g.cargarUrl(p, view, limpia, true) }
+                    return true
+                }
+            }
             if (request.isForMainFrame) {
                 if (p.esEmergente && !p.libre) {
                     if (g.vigilarEmergente(p, uri)) return true
