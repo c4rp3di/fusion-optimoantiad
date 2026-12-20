@@ -320,7 +320,7 @@ class CentroProteccion(
         hoja.seccion("Anonimato")
         val niveles = listOf("Desactivado", "Estándar", "Estricto")
         hoja.fila("Huella digital del navegador", "Lo que una web puede medir para reconocerte", niveles[ajustes.anonHuella]) {
-            Dialogos.elegir(act, paleta, p.privada, "Huella digital del navegador", listOf(
+            Dialogos.elegir(act, paleta, privada, "Huella digital del navegador", listOf(
                 "Desactivado",
                 "Estándar: «no me rastrees», sin batería, red ni núcleos",
                 "Estricto: además altera canvas, WebGL y audio, sin referer entre sitios y sin WebRTC"
@@ -378,12 +378,12 @@ class CentroProteccion(
             g.aplicarAnonimato()
             repintar()
         }
-        Dialogos.elegir(act, paleta, p.privada, "Proxy o Tor", opciones, sel) { i ->
+        Dialogos.elegir(act, paleta, privada, "Proxy o Tor", opciones, sel) { i ->
             when (i) {
                 0 -> fijar("")
                 1 -> fijar(Anonimato.PROXY_TOR_HTTP)
                 2 -> fijar(Anonimato.PROXY_TOR_SOCKS)
-                else -> Dialogos.texto(act, paleta, p.privada, "Proxy (http://equipo:puerto o socks5://equipo:puerto)", actual) { t -> fijar(t) }
+                else -> Dialogos.texto(act, paleta, privada, "Proxy (http://equipo:puerto o socks5://equipo:puerto)", actual) { t -> fijar(t) }
             }
         }
     }
@@ -407,11 +407,11 @@ class CentroProteccion(
             g.aplicarAnonimato()
             repintar()
         }
-        Dialogos.elegir(act, paleta, p.privada, "Hora e idioma", nombres, sel) { i ->
+        Dialogos.elegir(act, paleta, privada, "Hora e idioma", nombres, sel) { i ->
             when {
                 i == 0 -> fijar("")
                 i <= Anonimato.REGIONES.size -> Anonimato.REGIONES[i - 1].let { fijar(it.second + "|" + it.third) }
-                else -> Dialogos.texto(act, paleta, p.privada, "Zona e idioma, p. ej. Europe/Berlin|de-DE", actual) { t ->
+                else -> Dialogos.texto(act, paleta, privada, "Zona e idioma, p. ej. Europe/Berlin|de-DE", actual) { t ->
                     val x = Anonimato.partesRegion(t)
                     val valida = x != null && (x.first == "UTC" || java.util.TimeZone.getAvailableIDs().contains(x.first))
                     if (x != null && valida) fijar(x.first + "|" + x.second)
@@ -426,7 +426,7 @@ class CentroProteccion(
         Thread {
             val texto = try { Anonimato.comprobarIp() } catch (e: Exception) { "No se pudo comprobar: " + (e.message ?: e.javaClass.simpleName) }
             manejadorUi.post {
-                val h = Hoja(act, paleta, p.privada)
+                val h = Hoja(act, paleta, privada)
                 h.encabezado("Tu salida a internet")
                 for (linea in texto.split('\n')) h.nota(linea)
                 h.nota("Esto lo ve la red propia de Optimo. Para las páginas, abre check.torproject.org o una web de IP en una pestaña.")
