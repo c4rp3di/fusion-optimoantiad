@@ -1543,7 +1543,7 @@ Para que una pestaña (p. ej. un cuaderno de Colab con una celda en marcha) siga
 - Pruebas: `probar_script_propio.py` (blob:, data: base64 y con %, inválido, sin toque, sin uso del canal).
 
 
-## 1.90.0 — Anonimato: huella, hora e idioma, enlaces limpios, proxy/Tor en toda la red y .onion (sobre 1.89.1)
+## 1.90.1 — Anonimato: huella, hora e idioma, enlaces limpios, proxy/Tor en toda la red y .onion (sobre 1.89.1)
 
 - **`Anonimato.kt` (nuevo).** Escudo › «Anonimato»: *Huella digital* (Desactivado / Estándar, por defecto / Estricto), *Hora e idioma*, *Quitar rastreadores de los enlaces*, *Proxy o Tor*, *Comprobar mi IP y país*.
 - **Huella.** Estándar: `Sec-GPC` y `navigator.globalPrivacyControl`/`doNotTrack`; batería, `connection`, memoria y núcleos con valores fijos. Estricto: ruido estable en canvas, WebGL (fabricante/renderizador) y audio, sin `document.referrer` ni referer entre sitios, sin lista de dispositivos multimedia y sin WebRTC. Ya no deja ninguna marca en `window`.
