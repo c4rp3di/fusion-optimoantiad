@@ -1532,3 +1532,13 @@ Para que una pestaña (p. ej. un cuaderno de Colab con una celda en marcha) siga
 - **Vídeo por trozos:** «Solo con Wi-Fi» también vale; los vídeos se ponen en cola (uno a uno, en orden) en vez de rechazarse; la notificación final abre el vídeo.
 - `pruebas/descargas/`: servidor de pruebas para el ordenador (`servidor_pruebas.py`: rangos, cortes, ETag que cambia, `Referer`, 503, redirecciones, tipos mal declarados), su comprobación (`probar_servidor.py`) y un modelo de la lógica de reanudación (`modelo_motor.py`).
 
+
+## 1.89.1 — GM_download acepta blob: y data:, siempre con confirmación y tamaño (sobre el descargador de 1.89.0)
+
+- `GM_download` con una dirección `blob:` o `data:` ya no se rechaza. No usa la red ni el canal de los scripts (no necesita `@connect`): la plantilla lanza una descarga normal de la página (`<a download>`; los `data:` se convierten antes en un Blob sin pasar por `fetch`, para no depender de la CSP) y la app la trata como cualquier descarga `blob:` de una web (`ControlDescargas.descargarBlobWeb`).
+- **Pregunta siempre**, sea cual sea el tamaño y aunque «Confirmar antes de descargar» esté desactivado, con el nombre editable, el sitio, el tipo y el **tamaño** (el script de `GUION_WEB` ahora avisa del tamaño del blob en el mensaje `pedir`; también lo muestra para las descargas blob: de cualquier web). Si el tamaño no se conoce, no se muestra.
+- Solo funciona justo después de un toque del usuario (`navigator.userActivation`), como `GM_openInTab` y `GM_setClipboard`; sin toque da `onerror` con el motivo. Los `data:` inválidos también dan `onerror`.
+- Límites: lo que ya había para blob: (hasta 128 MB guardados en memoria de la página; si no, se pide con `fetch`). El diálogo muestra el sitio de la página, no el nombre del script. `onload` significa «descarga lanzada», no «terminada».
+- Las direcciones `http(s)` siguen yendo por `@connect` y sin red local, como antes.
+- Pruebas: `probar_script_propio.py` (blob:, data: base64 y con %, inválido, sin toque, sin uso del canal).
+
