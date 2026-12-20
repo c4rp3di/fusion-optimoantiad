@@ -102,7 +102,14 @@ class ControlDescargas(
             return
         }
         if (!g.permisoAlmacenamiento { descargar(url, ua, disposicion, mime, privada, nombreElegido, tamano, referer, true) }) return
-        if (ajustes.descargasPropias && descargarPropia(url, nombreElegido ?: URLUtil.guessFileName(url, disposicion, mime), ua, mime, privada, referer)) return
+        if ((ajustes.descargasPropias || Anonimato.configurado) &&
+            descargarPropia(url, nombreElegido ?: URLUtil.guessFileName(url, disposicion, mime), ua, mime, privada, referer)
+        ) return
+        if (Anonimato.configurado) {
+            // El gestor de descargas de Android no usa el proxy: saldría con tu IP real.
+            g.avisar("Con proxy activo la descarga no puede hacerse con el gestor de Android (saldría sin proxy)")
+            return
+        }
         try {
             val nombre = nombreElegido ?: URLUtil.guessFileName(url, disposicion, mime)
             val pet = DownloadManager.Request(Uri.parse(url))
