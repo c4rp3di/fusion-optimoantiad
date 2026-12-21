@@ -4050,7 +4050,11 @@ class MainActivity : Activity() {
         override fun abrirPestana(vista: WebView?, url: String, segundoPlano: Boolean) {
             val priv = privadaDe(vista)
             val p = if (segundoPlano) crearPestana(priv, url, false, false) else crearPestana(priv, url, false)
-            if (p != null) toast(if (segundoPlano) "Un script abrió una pestaña en segundo plano" else "Un script abrió una pestaña")
+            if (p != null) {
+                // En segundo plano no se activa nada: se repinta la barra para que el contador de pestañas ya la cuente.
+                if (segundoPlano) actualizarUi()
+                toast(if (segundoPlano) "Un script abrió una pestaña en segundo plano" else "Un script abrió una pestaña")
+            }
         }
 
         override fun aviso(script: String, titulo: String, texto: String) {
