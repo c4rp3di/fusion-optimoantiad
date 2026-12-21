@@ -31,6 +31,8 @@
             <action android:name="android.intent.action.TTS_SERVICE" />
         </intent>
         <package android:name="com.optimo.play" />
+        <!-- Orbot: saber si está instalado, abrirlo y arrancarlo desde «Proxy o Tor». -->
+        <package android:name="org.torproject.android" />
         <!-- Gestor de archivos propio: «Descargas» lo abre en la carpeta de descargas. -->
         <package android:name="com.carpe.gestorarchivos" />
         <!-- «Abrir con otra app»: apps que reproducen vídeo/audio/listas/torrents o abren magnets, y navegadores (para no listarlos). -->
