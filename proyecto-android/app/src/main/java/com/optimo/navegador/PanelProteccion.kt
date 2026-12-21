@@ -33,9 +33,43 @@ class PanelProteccion(
     private val hoja = Hoja(act, paleta, p.privada, true)
     private val host = ReglasUsuario.clave(Omnibox.hostDe(p.url))
 
+    /** Estado de Orbot (null mientras se comprueba). Se mide una vez al abrir y tras cada acción, no al repintar. */
+    private var estadoOrbot: String? = null
+
     fun mostrar() {
         pintar()
         hoja.mostrar()
+        refrescarOrbot()
+    }
+
+    private fun refrescarOrbot() {
+        Thread {
+            val t = OrbotControl.textoEstado(act, ajustes.anonProxy)
+            manejadorUi.post { estadoOrbot = t; repintar() }
+        }.also { it.isDaemon = true }.start()
+    }
+
+    private fun menuOrbot() {
+        Dialogos.elegir(act, paleta, privada, "Orbot", listOf("Iniciar Orbot", "Detener Orbot", "Abrir Orbot", "Actualizar estado"), -1) { i ->
+            if (i == 3) { estadoOrbot = null; repintar(); refrescarOrbot(); return@elegir }
+            if (!OrbotControl.instalado(act)) { g.avisar("Orbot no está instalado"); return@elegir }
+            when (i) {
+                0 -> {
+                    OrbotControl.iniciar(act)
+                    g.avisar("Iniciando Orbot… (si no arranca solo, se abrirá para que pulses Conectar)")
+                    OrbotControl.esperarConexion(act, ajustes.anonProxy) { ok ->
+                        g.avisar(if (ok) "Orbot en marcha" else "Orbot no respondió: ábrelo y pulsa Conectar")
+                        refrescarOrbot()
+                    }
+                }
+                1 -> {
+                    OrbotControl.detener(act)
+                    g.avisar("Orden de parada enviada a Orbot. Si sigue en marcha, páralo desde Orbot")
+                    manejadorUi.postDelayed({ refrescarOrbot() }, 2500)
+                }
+                else -> if (!OrbotControl.abrir(act)) g.avisar("No se pudo abrir Orbot")
+            }
+        }
     }
 
     /** Se vuelve a pintar después de que termine la acción actual (no dentro del propio evento del interruptor). */
@@ -335,6 +369,10 @@ class CentroProteccion(
             ajustes.anonLimpiarUrl = v
         }
         hoja.fila("Proxy o Tor", "Oculta tu IP: todo el tráfico sale por otro equipo", Anonimato.nombreProxy(ajustes.anonProxy)) { elegirProxy() }
+        hoja.fila("Orbot", "Toca para iniciar, detener o abrirlo", estadoOrbot ?: "comprobando…") { menuOrbot() }
+        if (Anonimato.hayVpn(act)) {
+            hoja.fila("VPN activa", "El tráfico sale por ella aunque el proxy esté desactivado. Si es la de Orbot, quita Optimo de su lista de apps o apágala", null, true) { }
+        }
         if (ajustes.anonProxy.isNotEmpty()) {
             hoja.interruptor(
                 "Permitir pestañas privadas con proxy", "Su perfil aislado puede no usar el proxy: compruébalo antes con «Comprobar mi IP» en una pestaña privada",
@@ -429,6 +467,7 @@ class CentroProteccion(
                 val h = Hoja(act, paleta, privada)
                 h.encabezado("Tu salida a internet")
                 for (linea in texto.split('\n')) h.nota(linea)
+                if (Anonimato.hayVpn(act)) h.nota("Hay una VPN activa: esta salida puede ser la de la VPN (p. ej. Orbot) y no la del proxy de Optimo.")
                 h.nota("Esto lo ve la red propia de Optimo. Para las páginas, abre check.torproject.org o una web de IP en una pestaña.")
                 h.boton("Cerrar") { h.cerrar() }
                 h.mostrar()
