@@ -2232,6 +2232,7 @@ class MainActivity : Activity() {
 
     private fun cargarUrl(p: Pestana, w: WebView, url: String, esEnlace: Boolean = false) {
         if (!anonimatoPermiteCargar(p, w, url, esEnlace)) return
+        if (cargarEnWebLimpia(p, w, url)) return
         val sinCifrar = url.startsWith("http://", ignoreCase = true)
         val host = Omnibox.hostDe(url).lowercase()
         prepararNavegacion(p, w, host)
@@ -2245,6 +2246,34 @@ class MainActivity : Activity() {
         } else {
             preguntarHttp(p, w, url, null, esEnlace)
         }
+    }
+
+    /**
+     * YouTube no carga si se llega desde otra página en el mismo WebView, pero sí en uno recién creado (como al abrir en
+     * pestaña nueva): se recrea el de la pestaña. Se pierde el historial de «atrás» de esa pestaña.
+     */
+    private fun cargarEnWebLimpia(p: Pestana, w: WebView, url: String): Boolean {
+        if (p.web !== w || p.sinConexion || p.appWeb || p.lectura || p.esEmergente) return false
+        // Un WebView sin estrenar no tiene dirección: así no se recrea en bucle.
+        val anterior = w.url ?: return false
+        if (!esHostYoutube(Omnibox.hostDe(url)) || esHostYoutube(Omnibox.hostDe(anterior))) return false
+        contenedor.removeView(w)
+        w.stopLoading()
+        w.destroy()
+        p.web = null
+        p.inicio = false
+        p.url = url
+        p.pendiente = url
+        p.cargada = false
+        p.suspendida = false
+        p.estadoSuspendida = null
+        if (p === actual) activar(p)
+        return true
+    }
+
+    private fun esHostYoutube(host: String): Boolean {
+        val h = host.lowercase()
+        return h == "youtube.com" || h.endsWith(".youtube.com") || h == "youtu.be"
     }
 
     private fun preguntarHttp(p: Pestana, w: WebView, url: String, motivo: String?, esEnlace: Boolean) {
@@ -2322,6 +2351,8 @@ class MainActivity : Activity() {
 
     private fun fijarUrl(p: Pestana, url: String?) {
         if (url == null || p.sinConexion) return
+        // Dirección interna que el WebView da a las páginas generadas por la app: nunca se muestra en la barra.
+        if (url == "data:text/html;charset=utf-8;base64,") return
         if (p.appWeb && url.startsWith("http") && !AppLocal.esHostApp(Omnibox.hostDe(url).lowercase())) {
             // La pestaña salió de la aplicación web hacia otra web: vuelve a ser una pestaña normal.
             p.appWeb = false
