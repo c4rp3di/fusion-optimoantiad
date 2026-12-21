@@ -28,7 +28,7 @@ object Omnibox {
         Motor("bing", "Bing", "https://www.bing.com/search?q="),
         Motor("brave", "Brave Search", "https://search.brave.com/search?q="),
         Motor("ecosia", "Ecosia", "https://www.ecosia.org/search?q="),
-        Motor("youtube", "YouTube", "https://www.youtube.com/results?search_query=")
+        Motor("youtube", "YouTube", "https://m.youtube.com/results?search_query=")
     )
 
     fun motor(id: String): Motor {
