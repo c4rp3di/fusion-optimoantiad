@@ -1560,3 +1560,8 @@ Para que una pestaña (p. ej. un cuaderno de Colab con una celda en marcha) siga
 ## 1.90.5 — `GM_openInTab` en segundo plano: el contador de pestañas se actualiza
 
 - La pestaña abierta en segundo plano por un script se creaba bien (queda en la lista del gestor, sin cargar hasta que se abre), pero la barra de abajo no repintaba el contador y parecía que no había pasado nada (se arreglaba al recargar). Ahora se repinta al crearla (`actualizarUi()` en `accionesScripts.abrirPestana`).
+
+## 1.91 — Elegir buscador desde la página de inicio
+
+- Flecha al final de la caja de búsqueda: el buscador elegido vale solo para esa búsqueda; el predeterminado sigue siendo el de Ajustes.
+- Nuevo buscador: YouTube (también disponible en Ajustes).
