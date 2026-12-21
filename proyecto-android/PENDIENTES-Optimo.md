@@ -1,13 +1,13 @@
 # Pendientes de Optimo y Optimo Play
 
-Estado a **1.90.2**. Reescrito a partir del diario por versiones (conservado en `docs/historial-pendientes.md`) y contrastado con el código.
+Estado a **1.90.3**. Reescrito a partir del diario por versiones (conservado en `docs/historial-pendientes.md`) y contrastado con el código.
 El historial de lo hecho está en el README. Cuatro bloques: **1** por probar en el móvil, **2** pendiente, **3** decidido no hacer, **4** retirado por estar hecho.
 Mientras no haya SDK en el entorno de trabajo, el Kotlin se comprueba con `pruebas/estatica/verificar.py` y el JS con Playwright (`pruebas/`); nada de eso sustituye a compilar y probar en el móvil.
 
 ## 1. Por probar en el móvil
 Tacha lo que ya hayas visto funcionar. Si algo falla, el apartado entre paréntesis dice dónde mirar.
 
-**Orbot desde Optimo (1.90.2, sin compilar)**
+**Orbot desde Optimo (1.90.3, sin compilar)**
 - [ ] Escudo › Anonimato › fila «Orbot»: con Orbot parado dice «parado»; con Tor conectado «en marcha (puertos…)». «Actualizar estado» lo repite.
 - [ ] «Iniciar Orbot»: si tu Orbot acepta el intent, arranca solo; si no, a los 8 s se abre Orbot para pulsar Conectar. Si no funciona, quitar el inicio (`OrbotControl.iniciar` / `esperarConexion`) y dejar solo estado y «Abrir Orbot».
 - [ ] «Detener Orbot»: igual, mejor esfuerzo; si no para, pararlo desde Orbot.
