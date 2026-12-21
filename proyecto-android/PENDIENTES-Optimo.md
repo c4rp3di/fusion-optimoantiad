@@ -1,6 +1,6 @@
 # Pendientes de Optimo y Optimo Play
 
-Estado a **1.90.5**. Reescrito a partir del diario por versiones (conservado en `docs/historial-pendientes.md`) y contrastado con el código.
+Estado a **1.91**. Reescrito a partir del diario por versiones (conservado en `docs/historial-pendientes.md`) y contrastado con el código.
 El historial de lo hecho está en el README. Cuatro bloques: **1** por probar en el móvil, **2** pendiente, **3** decidido no hacer, **4** retirado por estar hecho.
 Mientras no haya SDK en el entorno de trabajo, el Kotlin se comprueba con `pruebas/estatica/verificar.py` y el JS con Playwright (`pruebas/`); nada de eso sustituye a compilar y probar en el móvil.
 
@@ -41,6 +41,7 @@ Tacha lo que ya hayas visto funcionar. Si algo falla, el apartado entre parénte
 - [ ] Ajustes por sitio en webs reales: emergentes (3 modos), cookies de terceros con un inicio de sesión, imágenes, suspensión; «Ajustes por sitio» (ver, restablecer); que `setAcceptThirdPartyCookies` se respeta al saltar de sitio en la misma pestaña.
 - [ ] «Al abrir Optimo» en los dos modos con varias pestañas; abrir un enlace desde otra app con «pantalla de inicio» (sin pestaña de inicio de más) y con el guardado de pestañas apagado.
 
+- [ ] 1.91 (sin compilar): flecha del buscador en el inicio: elegir YouTube y buscar; volver atrás y comprobar que vuelve el predeterminado; el menú se cierra al tocar fuera.
 - [ ] 1.90.5 (sin compilar): botón «🗂 Pestaña» de `Prueba-GM.user.js`: el contador de la barra de abajo sube en uno al momento, sin recargar, y la pestaña (example.com) aparece en el gestor sin cargar hasta abrirla.
 - [ ] 1.89.1 (sin compilar): `GM_download({url:URL.createObjectURL(new Blob(['hola'])),name:'a.txt'})` y `GM_download({url:'data:text/plain;base64,SG9sYQ==',name:'b.txt'})` dentro de un clic en la página: sale el diálogo de descarga con el nombre y el tamaño (aunque «Confirmar antes de descargar» esté apagado) y se guarda en Descargas. Sin tocar la página antes, no hace nada y la consola lo explica. En cualquier descarga blob: de una web, el diálogo muestra ahora el tamaño si se conoce.
 - [ ] Scripts 1.88.0 (sin compilar): un script con `@grant GM_notification`, `GM_setClipboard`, `GM_openInTab`, `GM_download` (+ `@connect`) y `@resource css https://…/x.css`. Tocando un botón de la página: se abre la pestaña (también en segundo plano) y sale el aviso; copiar muestra «copió un texto»; descargar pide confirmación si está activa; `GM_getResourceText('css')` devuelve el texto. Sin toque previo, abrir y copiar no hacen nada (la consola lo explica). Si falla la compilación, mirar `RedScripts.operacion`, `accionesScripts` en `MainActivity` y `Userscripts.recursos`.
