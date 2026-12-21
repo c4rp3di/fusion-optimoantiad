@@ -140,6 +140,16 @@ class ClienteWebPagina(private val p: Pestana, private val ajustes: Ajustes, pri
                 }
             }
             val host = (uri.host ?: "").lowercase()
+            // YouTube tocado o buscado desde otra página: lo carga cargarUrl, que estrena WebView (ver cargarEnWebLimpia).
+            if (request.isForMainFrame && request.hasGesture() && request.method == "GET" && !p.esEmergente && !p.appWeb &&
+                (host == "youtube.com" || host.endsWith(".youtube.com") || host == "youtu.be")
+            ) {
+                val anterior = Omnibox.hostDe(view.url ?: "").lowercase()
+                if (!(anterior == "youtube.com" || anterior.endsWith(".youtube.com"))) {
+                    view.post { g.cargarUrl(p, view, uri.toString(), true) }
+                    return true
+                }
+            }
             if (request.isForMainFrame) g.prepararNavegacion(p, view, host)
             if (esquema == "http" && request.isForMainFrame &&
                 !g.httpPermitido().contains(host) && !Omnibox.esLocal(host)
