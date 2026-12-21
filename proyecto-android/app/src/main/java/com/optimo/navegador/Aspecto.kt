@@ -896,7 +896,7 @@ class PanelAspecto(
                 if (url == null) {
                     g.avisar("Dirección no válida")
                 } else {
-                    Dialogos.texto(act, paleta, privada, "Nombre", Omnibox.hostDe(url).removePrefix("www.")) { nombre ->
+                    Dialogos.textoPropuesto(act, paleta, privada, "Nombre", Omnibox.hostDe(url).removePrefix("www.")) { nombre ->
                         ajustes.guardarAccesosPropios(ajustes.accesosPropios() + Pair(nombre, url))
                         g.refrescarInicio()
                         repintar()
