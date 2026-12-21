@@ -1561,6 +1561,12 @@ Para que una pestaña (p. ej. un cuaderno de Colab con una celda en marcha) siga
 
 - La pestaña abierta en segundo plano por un script se creaba bien (queda en la lista del gestor, sin cargar hasta que se abre), pero la barra de abajo no repintaba el contador y parecía que no había pasado nada (se arreglaba al recargar). Ahora se repinta al crearla (`actualizarUi()` en `accionesScripts.abrirPestana`).
 
+## 1.91.3 — Los formularios con un valor propuesto ya no abren el teclado
+
+- **Molestia:** al pulsar «descargar», la hoja de guardado daba el foco al nombre y abría el teclado, que había que ocultar para poder guardar, aunque casi nunca se cambia el nombre.
+- **Arreglo:** `Hoja.sinFocoInicial()` (sin teclado y con el foco retenido por la propia hoja); tocar el campo lo edita con normalidad, con el nombre seleccionado como antes. Se aplica a: guardar descarga (`Descargas.confirmarDescarga`), nombre al instalar una app web (`InstalarApp`), «Espacio de datos» al abrir un archivo como app web (`DialogoHoja.sinFocoInicial()`, nuevo) y el «Nombre» al añadir un acceso a inicio (`Dialogos.textoPropuesto`, nuevo).
+- **Sin cambios** en `Dialogos.texto` y el resto de formularios donde se escribe de verdad (campos vacíos o «https://», renombrar, buscadores, editores de scripts y CSS): siguen abriendo el teclado.
+
 ## 1.91 — Elegir buscador desde la página de inicio
 
 - Flecha al final de la caja de búsqueda: el buscador elegido vale solo para esa búsqueda; el predeterminado sigue siendo el de Ajustes.
