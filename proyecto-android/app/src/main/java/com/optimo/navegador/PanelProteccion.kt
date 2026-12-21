@@ -202,24 +202,17 @@ class CentroProteccion(
     }
 
     private fun menuOrbot() {
-        Dialogos.elegir(act, paleta, privada, "Orbot", listOf("Iniciar Orbot", "Detener Orbot", "Abrir Orbot", "Actualizar estado"), -1) { i ->
-            if (i == 3) { estadoOrbot = null; repintar(); refrescarOrbot(); return@elegir }
-            if (!OrbotControl.instalado(act)) { g.avisar("Orbot no está instalado"); return@elegir }
-            when (i) {
-                0 -> {
-                    OrbotControl.iniciar(act)
-                    g.avisar("Iniciando Orbot… (si no arranca solo, se abrirá para que pulses Conectar)")
-                    OrbotControl.esperarConexion(act, ajustes.anonProxy) { ok ->
-                        g.avisar(if (ok) "Orbot en marcha" else "Orbot no respondió: ábrelo y pulsa Conectar")
-                        refrescarOrbot()
-                    }
-                }
-                1 -> {
-                    OrbotControl.detener(act)
-                    g.avisar("Orden de parada enviada a Orbot. Si sigue en marcha, páralo desde Orbot")
-                    manejadorUi.postDelayed({ refrescarOrbot() }, 2500)
-                }
-                else -> if (!OrbotControl.abrir(act)) g.avisar("No se pudo abrir Orbot")
+        Dialogos.elegir(act, paleta, privada, "Orbot", listOf("Abrir Orbot", "Actualizar estado"), -1) { i ->
+            if (i == 1) {
+                estadoOrbot = null
+                repintar()
+                refrescarOrbot()
+            } else if (!OrbotControl.instalado(act)) {
+                g.avisar("Orbot no está instalado")
+            } else if (!OrbotControl.abrir(act)) {
+                g.avisar("No se pudo abrir Orbot")
+            } else {
+                g.avisar("Pulsa Conectar en Orbot y vuelve: usa «Actualizar estado»")
             }
         }
     }
@@ -369,7 +362,7 @@ class CentroProteccion(
             ajustes.anonLimpiarUrl = v
         }
         hoja.fila("Proxy o Tor", "Oculta tu IP: todo el tráfico sale por otro equipo", Anonimato.nombreProxy(ajustes.anonProxy)) { elegirProxy() }
-        hoja.fila("Orbot", "Toca para iniciar, detener o abrirlo", estadoOrbot ?: "comprobando…") { menuOrbot() }
+        hoja.fila("Orbot", "Toca para abrirlo o actualizar el estado", estadoOrbot ?: "comprobando…") { menuOrbot() }
         if (Anonimato.hayVpn(act)) {
             hoja.fila("VPN activa", "El tráfico sale por ella aunque el proxy esté desactivado. Si es la de Orbot, quita Optimo de su lista de apps o apágala", null, true) { }
         }
