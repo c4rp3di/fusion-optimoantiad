@@ -1,19 +1,18 @@
 # Pendientes de Optimo y Optimo Play
 
-Estado a **1.90.3**. Reescrito a partir del diario por versiones (conservado en `docs/historial-pendientes.md`) y contrastado con el código.
+Estado a **1.90.4**. Reescrito a partir del diario por versiones (conservado en `docs/historial-pendientes.md`) y contrastado con el código.
 El historial de lo hecho está en el README. Cuatro bloques: **1** por probar en el móvil, **2** pendiente, **3** decidido no hacer, **4** retirado por estar hecho.
 Mientras no haya SDK en el entorno de trabajo, el Kotlin se comprueba con `pruebas/estatica/verificar.py` y el JS con Playwright (`pruebas/`); nada de eso sustituye a compilar y probar en el móvil.
 
 ## 1. Por probar en el móvil
 Tacha lo que ya hayas visto funcionar. Si algo falla, el apartado entre paréntesis dice dónde mirar.
 
-**Orbot desde Optimo (1.90.3, sin compilar)**
-- [ ] Escudo › Anonimato › fila «Orbot»: con Orbot parado dice «parado»; con Tor conectado «en marcha (puertos…)». «Actualizar estado» lo repite.
-- [ ] «Iniciar Orbot»: si tu Orbot acepta el intent, arranca solo; si no, a los 8 s se abre Orbot para pulsar Conectar. Si no funciona, quitar el inicio (`OrbotControl.iniciar` / `esperarConexion`) y dejar solo estado y «Abrir Orbot».
-- [ ] «Detener Orbot»: igual, mejor esfuerzo; si no para, pararlo desde Orbot.
-- [ ] Activar «Proxy o Tor» (HTTP/SOCKS) con Orbot parado: aviso con botón «Iniciar»; con Orbot en marcha: toast «Proxy Tor activo (Orbot en marcha)».
+**Orbot desde Optimo (1.90.4, sin compilar)**
+- [ ] Centro de protección › Anonimato › fila «Orbot»: con Orbot parado dice «parado»; con Tor conectado «en marcha (puertos…)». «Actualizar estado» lo repite. «Abrir Orbot» lo abre.
+- [ ] Activar «Proxy o Tor» (HTTP/SOCKS) con Orbot parado: aviso con botón «Abrir Orbot»; con Orbot en marcha: toast «Proxy Tor activo (Orbot en marcha)».
 - [ ] Con la VPN de Orbot activa: aparece la fila roja «VPN activa» y «Comprobar mi IP» añade el aviso. Sin VPN no sale. Con la VPN de Orbot solo para otras apps, no debe salir en Optimo.
-- [ ] Si no compila: `OrbotControl.kt`, `PanelProteccion.menuOrbot`, `MainActivity.avisarSiOrbotParado`, `Anonimato.hayVpn`.
+- [ ] Si no compila: `OrbotControl.kt`, `CentroProteccion.menuOrbot`, `MainActivity.avisarSiOrbotParado`, `Anonimato.hayVpn`.
+- Hecho y descartado: iniciar/detener Orbot desde Optimo (Orbot 17.9.9 ignora los intents). Para Tor solo como proxy sin VPN: Orbot › Ajustes › General › «Modo de usuario avanzado».
 
 **Lectura y voz (1.76 – 1.78)**
 - [ ] 🔊 lee; ⏸ pausa; ▶ sigue donde se dejó (también con velocidad alta).
