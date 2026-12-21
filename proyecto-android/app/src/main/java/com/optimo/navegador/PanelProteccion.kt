@@ -33,43 +33,9 @@ class PanelProteccion(
     private val hoja = Hoja(act, paleta, p.privada, true)
     private val host = ReglasUsuario.clave(Omnibox.hostDe(p.url))
 
-    /** Estado de Orbot (null mientras se comprueba). Se mide una vez al abrir y tras cada acción, no al repintar. */
-    private var estadoOrbot: String? = null
-
     fun mostrar() {
         pintar()
         hoja.mostrar()
-        refrescarOrbot()
-    }
-
-    private fun refrescarOrbot() {
-        Thread {
-            val t = OrbotControl.textoEstado(act, ajustes.anonProxy)
-            manejadorUi.post { estadoOrbot = t; repintar() }
-        }.also { it.isDaemon = true }.start()
-    }
-
-    private fun menuOrbot() {
-        Dialogos.elegir(act, paleta, privada, "Orbot", listOf("Iniciar Orbot", "Detener Orbot", "Abrir Orbot", "Actualizar estado"), -1) { i ->
-            if (i == 3) { estadoOrbot = null; repintar(); refrescarOrbot(); return@elegir }
-            if (!OrbotControl.instalado(act)) { g.avisar("Orbot no está instalado"); return@elegir }
-            when (i) {
-                0 -> {
-                    OrbotControl.iniciar(act)
-                    g.avisar("Iniciando Orbot… (si no arranca solo, se abrirá para que pulses Conectar)")
-                    OrbotControl.esperarConexion(act, ajustes.anonProxy) { ok ->
-                        g.avisar(if (ok) "Orbot en marcha" else "Orbot no respondió: ábrelo y pulsa Conectar")
-                        refrescarOrbot()
-                    }
-                }
-                1 -> {
-                    OrbotControl.detener(act)
-                    g.avisar("Orden de parada enviada a Orbot. Si sigue en marcha, páralo desde Orbot")
-                    manejadorUi.postDelayed({ refrescarOrbot() }, 2500)
-                }
-                else -> if (!OrbotControl.abrir(act)) g.avisar("No se pudo abrir Orbot")
-            }
-        }
     }
 
     /** Se vuelve a pintar después de que termine la acción actual (no dentro del propio evento del interruptor). */
@@ -214,6 +180,9 @@ class CentroProteccion(
 ) {
     private val hoja = Hoja(act, paleta, privada, true)
 
+    /** Estado de Orbot (null mientras se comprueba). Se mide una vez al abrir y tras cada acción, no al repintar. */
+    private var estadoOrbot: String? = null
+
     fun mostrar() {
         pintar()
         hoja.interceptarAtras {
@@ -222,6 +191,37 @@ class CentroProteccion(
             true
         }
         hoja.mostrar()
+        refrescarOrbot()
+    }
+
+    private fun refrescarOrbot() {
+        Thread {
+            val t = OrbotControl.textoEstado(act, ajustes.anonProxy)
+            manejadorUi.post { estadoOrbot = t; repintar() }
+        }.also { it.isDaemon = true }.start()
+    }
+
+    private fun menuOrbot() {
+        Dialogos.elegir(act, paleta, privada, "Orbot", listOf("Iniciar Orbot", "Detener Orbot", "Abrir Orbot", "Actualizar estado"), -1) { i ->
+            if (i == 3) { estadoOrbot = null; repintar(); refrescarOrbot(); return@elegir }
+            if (!OrbotControl.instalado(act)) { g.avisar("Orbot no está instalado"); return@elegir }
+            when (i) {
+                0 -> {
+                    OrbotControl.iniciar(act)
+                    g.avisar("Iniciando Orbot… (si no arranca solo, se abrirá para que pulses Conectar)")
+                    OrbotControl.esperarConexion(act, ajustes.anonProxy) { ok ->
+                        g.avisar(if (ok) "Orbot en marcha" else "Orbot no respondió: ábrelo y pulsa Conectar")
+                        refrescarOrbot()
+                    }
+                }
+                1 -> {
+                    OrbotControl.detener(act)
+                    g.avisar("Orden de parada enviada a Orbot. Si sigue en marcha, páralo desde Orbot")
+                    manejadorUi.postDelayed({ refrescarOrbot() }, 2500)
+                }
+                else -> if (!OrbotControl.abrir(act)) g.avisar("No se pudo abrir Orbot")
+            }
+        }
     }
 
     private fun repintar() {
