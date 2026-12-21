@@ -1556,3 +1556,7 @@ Para que una pestaña (p. ej. un cuaderno de Colab con una celda en marcha) siga
 - **Seguridad de red (hallazgos de revisión):** nuevo `DescargaSegura.abrir` (redirecciones a mano, máx. 5 saltos, cada uno con https/host/IP pública/sin bajar de esquema, por `ClienteSeguro`). `Listas.kt` ya no sigue redirecciones automáticas. `VisorArchivos.kt` usa la red segura y pide las cookies del sitio de **cada** salto, no las del primero.
 - Sigue fuera del proxy (por diseño): lo que se entrega a otras apps (Optimo Play, reproductores externos, «Abrir con»).
 
+
+## 1.90.5 — `GM_openInTab` en segundo plano: el contador de pestañas se actualiza
+
+- La pestaña abierta en segundo plano por un script se creaba bien (queda en la lista del gestor, sin cargar hasta que se abre), pero la barra de abajo no repintaba el contador y parecía que no había pasado nada (se arreglaba al recargar). Ahora se repinta al crearla (`actualizarUi()` en `accionesScripts.abrirPestana`).
