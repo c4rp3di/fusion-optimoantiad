@@ -292,7 +292,7 @@ fun confirmarDescarga(
     alAceptar: (String) -> Unit
 ) {
     val h = Hoja(act, paleta, privada)
-    h.teclado(true)
+    h.sinFocoInicial() // el nombre propuesto casi siempre se acepta: sin teclado hasta que toques el campo
     h.encabezado("Descargar archivo")
     h.parrafo("De " + host + (if (mime.isNotEmpty()) " · " + mime else "") + (if (tamano > 0L) " · " + formatoTamano(tamano) else ""))
     h.etiqueta("Nombre")
@@ -305,5 +305,4 @@ fun confirmarDescarga(
     }
     h.boton("Cancelar") { h.cerrar() }
     h.mostrar()
-    campo.requestFocus()
 }
