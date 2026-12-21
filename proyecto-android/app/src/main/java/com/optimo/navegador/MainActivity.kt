@@ -2183,7 +2183,7 @@ class MainActivity : Activity() {
         if (p === actual) actualizarUi()
     }
 
-    /** Con proxy Tor activado: si Orbot no está escuchando, lo dice con un botón para iniciarlo; si lo está, lo confirma. */
+    /** Con proxy Tor activado: si Orbot no está escuchando, lo dice con un botón para abrirlo; si lo está, lo confirma. */
     private fun avisarSiOrbotParado() {
         val dir = ajustes.anonProxy
         Thread {
@@ -2194,12 +2194,8 @@ class MainActivity : Activity() {
                 } else if (!OrbotControl.instalado(this)) {
                     toast("Proxy Tor activo, pero Orbot no está instalado: no cargará nada")
                 } else {
-                    avisoAccion.mostrar("Orbot no está en marcha: sin él no carga nada", "Iniciar", 8000L) {
-                        OrbotControl.iniciar(this)
-                        toast("Iniciando Orbot…")
-                        OrbotControl.esperarConexion(this, dir) { ok ->
-                            toast(if (ok) "Orbot en marcha. Recarga las páginas" else "Orbot no respondió: ábrelo y pulsa Conectar")
-                        }
+                    avisoAccion.mostrar("Orbot no está en marcha: sin él no carga nada", "Abrir Orbot", 8000L) {
+                        if (!OrbotControl.abrir(this)) toast("No se pudo abrir Orbot")
                     }
                 }
             }
