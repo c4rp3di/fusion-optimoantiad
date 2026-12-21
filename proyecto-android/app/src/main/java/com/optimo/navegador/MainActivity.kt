@@ -1401,10 +1401,14 @@ class MainActivity : Activity() {
             reinstalarAnuncios()
             actual?.let { actualizarEscudo(it) }
             val privadas = Anonimato.configurado && !ajustes.anonPrivadasProxy && pestanas.any { it.privada && it.web != null }
+            if (Anonimato.configurado && ok && !privadas && Anonimato.tor) {
+                avisarSiOrbotParado()
+                return
+            }
             toast(
                 if (Anonimato.configurado && !ok) "El proxy no es válido o este WebView no lo admite: no se navegará hasta corregirlo"
                 else if (privadas) "Cierra las pestañas privadas abiertas: con proxy no se garantiza que lo usen"
-                else if (Anonimato.configurado) "Proxy activo: si no conecta, comprueba que Orbot esté en marcha"
+                else if (Anonimato.configurado) "Proxy activo: si no conecta, comprueba que el proxy esté en marcha"
                 else "Anonimato actualizado. Recarga las páginas abiertas"
             )
         }
@@ -2177,6 +2181,29 @@ class MainActivity : Activity() {
         asegurarInicio()
         cargarUrl(p, webDe(p), url)
         if (p === actual) actualizarUi()
+    }
+
+    /** Con proxy Tor activado: si Orbot no está escuchando, lo dice con un botón para iniciarlo; si lo está, lo confirma. */
+    private fun avisarSiOrbotParado() {
+        val dir = ajustes.anonProxy
+        Thread {
+            val abiertos = OrbotControl.puertosAbiertos(dir)
+            runOnUiThread {
+                if (abiertos.isNotEmpty()) {
+                    toast("Proxy Tor activo (Orbot en marcha). Recarga las páginas abiertas")
+                } else if (!OrbotControl.instalado(this)) {
+                    toast("Proxy Tor activo, pero Orbot no está instalado: no cargará nada")
+                } else {
+                    avisoAccion.mostrar("Orbot no está en marcha: sin él no carga nada", "Iniciar", 8000L) {
+                        OrbotControl.iniciar(this)
+                        toast("Iniciando Orbot…")
+                        OrbotControl.esperarConexion(this, dir) { ok ->
+                            toast(if (ok) "Orbot en marcha. Recarga las páginas" else "Orbot no respondió: ábrelo y pulsa Conectar")
+                        }
+                    }
+                }
+            }
+        }.also { it.isDaemon = true }.start()
     }
 
     /**
