@@ -237,6 +237,7 @@ class ControlLocales(
         campo.setText(AppLocal.espacioPorDefecto(nombre))
         campo.setSelection(campo.text.length)
         g.nuevoDialogo()
+            .sinFocoInicial()
             .setTitle("Abrir como aplicación web")
             .setMessage(
                 "Este archivo podrá usar internet y guardar datos en Optimo, como una web. Ábrelo solo si confías en él.\n\n" +
