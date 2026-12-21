@@ -7,6 +7,9 @@ Mientras no haya SDK en el entorno de trabajo, el Kotlin se comprueba con `prueb
 ## 1. Por probar en el móvil
 Tacha lo que ya hayas visto funcionar. Si algo falla, el apartado entre paréntesis dice dónde mirar.
 
+**Sin teclado al abrir (1.91.3, sin compilar)**
+- [ ] Sin teclado al abrir (1.91.3): guardar una descarga, instalar una app web, abrir un archivo como app web («Espacio de datos») y el «Nombre» al añadir un acceso a inicio no deben abrir el teclado ni dar foco al campo; al tocar el campo, el teclado sale y el nombre queda seleccionado. Los demás formularios (nuevo grupo, bloquear dominio, renombrar…) siguen abriéndolo. Si algún campo sigue sacando el teclado, mirar `Hoja.sinFocoInicial`.
+
 **Orbot desde Optimo (1.90.4, sin compilar)**
 - [ ] Centro de protección › Anonimato › fila «Orbot»: con Orbot parado dice «parado»; con Tor conectado «en marcha (puertos…)». «Actualizar estado» lo repite. «Abrir Orbot» lo abre.
 - [ ] Activar «Proxy o Tor» (HTTP/SOCKS) con Orbot parado: aviso con botón «Abrir Orbot»; con Orbot en marcha: toast «Proxy Tor activo (Orbot en marcha)».
