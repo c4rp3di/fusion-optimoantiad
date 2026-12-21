@@ -511,6 +511,18 @@ class Hoja(private val act: Activity, private val paleta: Paleta, private val pr
         )
     }
 
+    /**
+     * Para formularios cuyo valor casi siempre se acepta tal cual (un nombre propuesto): no abre el teclado y ningún campo toma el
+     * foco al mostrarse (lo retiene la propia hoja). Al tocar un campo se edita con normalidad.
+     */
+    fun sinFocoInicial() {
+        teclado(false)
+        val r = raizVista ?: return
+        r.isFocusableInTouchMode = true
+        r.defaultFocusHighlightEnabled = false
+        r.requestFocus()
+    }
+
     /** Campo de texto de una línea con el estilo de Optimo. [alCambiar] se llama a cada pulsación. */
     fun campo(pista: String, inicial: String, uri: Boolean = false, alCambiar: ((String) -> Unit)? = null): EditText {
         val c = EditText(act)
