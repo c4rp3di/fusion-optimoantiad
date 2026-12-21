@@ -1,5 +1,8 @@
 package com.optimo.navegador
 
+import android.content.Context
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
 import android.os.Handler
 import android.os.Looper
 import android.webkit.WebView
@@ -145,6 +148,18 @@ class Anonimato(private val ajustes: Ajustes) {
             if (quedan.isNotEmpty()) sb.append('?').append(quedan.joinToString("&"))
             sb.append(url.substring(fin))
             return sb.toString()
+        }
+
+        /**
+         * ¿La red por la que sale Optimo es una VPN (p. ej. la de Orbot)? Entonces el tráfico va por ella aunque el proxy de
+         * Optimo esté desactivado: el sistema lo decide, no la app.
+         */
+        fun hayVpn(ctx: Context): Boolean = try {
+            val cm = ctx.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
+            val red = cm.activeNetwork
+            red != null && cm.getNetworkCapabilities(red)?.hasTransport(NetworkCapabilities.TRANSPORT_VPN) == true
+        } catch (e: Throwable) {
+            false
         }
 
         /** ¿Es [host] una dirección .onion? */
