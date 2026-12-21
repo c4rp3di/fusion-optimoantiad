@@ -11,7 +11,7 @@ android {
         applicationId 'com.optimo.navegador'
         minSdk 26
         targetSdk 34
-        versionCode 192
+        versionCode 193
         versionName '1.91'
     }
 
