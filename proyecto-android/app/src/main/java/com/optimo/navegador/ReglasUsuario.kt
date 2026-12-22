@@ -52,6 +52,9 @@ object ReglasUsuario {
     @Volatile
     private var scripts: List<ReglaJs> = emptyList()
 
+    /** Sitios donde NO se ejecutan los scripts globales (el sitio y sus subdominios). */
+    private var sinGlobales: List<String> = emptyList()
+
     @Volatile
     private var urls: List<ReglaUrl> = emptyList()
 
@@ -246,6 +249,11 @@ object ReglasUsuario {
 
     /** Máximo de scripts por sitio y en total. */
     const val MAX_SCRIPTS_SITIO = 20
+
+    /** «Sitio» de los scripts globales: se ejecutan en todas las páginas http/https salvo en [sitiosSinGlobales]. */
+    const val GLOBAL = "*"
+    const val MAX_GLOBALES = 10
+    private const val MAX_SIN_GLOBALES = 200
     private const val MAX_SCRIPTS = 200
 
     /** Nombre del script donde la consola de desarrollo (💾) va añadiendo código. */
@@ -261,7 +269,7 @@ object ReglasUsuario {
         val h = clave(host)
         val c = js.trim()
         if (h.isEmpty() || c.isEmpty() || c.length > MAX_JS) return null
-        if (scripts.count { it.host == h } >= MAX_SCRIPTS_SITIO || scripts.size >= MAX_SCRIPTS) return null
+        if (scripts.count { it.host == h } >= (if (h == GLOBAL) MAX_GLOBALES else MAX_SCRIPTS_SITIO) || scripts.size >= MAX_SCRIPTS) return null
         val r = ReglaJs(h, c, nombre.trim().take(80))
         scripts = scripts + r
         guardar()
@@ -309,7 +317,51 @@ object ReglasUsuario {
     /** Scripts activos del usuario que aplican a la página en [host] (el suyo y los de sus dominios padre). */
     fun jsPara(host: String): List<ReglaJs> {
         val h = host.lowercase()
-        return scripts.filter { it.activa && (h == it.host || h.endsWith("." + it.host)) }
+        val globales = !sitioSinGlobales(h)
+        return scripts.filter { it.activa && (h == it.host || h.endsWith("." + it.host) || (it.host == GLOBAL && globales)) }
+    }
+
+    /** Scripts (activos o no) que afectan a [host]: los suyos y, si no está excluido, los globales. Para mostrarlos en las listas. */
+    fun scriptsQueAfectan(host: String): List<ReglaJs> {
+        val h = clave(host)
+        return scripts.filter { it.host == h } + (if (h.isEmpty() || sitioSinGlobales(h)) emptyList() else scripts.filter { it.host == GLOBAL })
+    }
+
+    /** Sitios con algún script guardado (incluido [GLOBAL]); ahí se instalan los scripts y, si piden red, se abre el canal. */
+    fun hostsConScripts(): List<String> = scripts.map { it.host }.distinct()
+
+    fun hayGlobalesActivos(): Boolean = scripts.any { it.host == GLOBAL && it.activa }
+
+    // ---- sitios donde no se ejecutan los scripts globales
+
+    fun sitiosSinGlobales(): List<String> = sinGlobales
+
+    fun sitioSinGlobales(host: String): Boolean {
+        if (sinGlobales.isEmpty()) return false
+        val h = host.lowercase()
+        return sinGlobales.any { h == it || h.endsWith(".$it") }
+    }
+
+    /** Añade [host] a la lista de exclusión. False si no es un sitio válido, ya estaba o la lista está llena. */
+    fun agregarSinGlobal(host: String): Boolean {
+        val h = clave(host.trim())
+        if (h.isEmpty() || h == GLOBAL || !Regex("^[a-z0-9]([a-z0-9.-]*[a-z0-9])?$").matches(h) || h.length > 253) return false
+        if (sinGlobales.contains(h) || sinGlobales.size >= MAX_SIN_GLOBALES) return false
+        sinGlobales = sinGlobales + h
+        guardar()
+        return true
+    }
+
+    /** Quita las exclusiones que dejan fuera a [host] (la suya y las de sus dominios padre). */
+    fun quitarSinGlobalQueAfecta(host: String) {
+        val h = clave(host)
+        sinGlobales = sinGlobales.filter { !(h == it || h.endsWith(".$it")) }
+        guardar()
+    }
+
+    fun quitarSinGlobal(host: String) {
+        sinGlobales = sinGlobales.filter { it != clave(host) }
+        guardar()
     }
 
     /** Sitio normalizado: minúsculas y sin «www.» (la regla vale también para sus subdominios). */
@@ -355,7 +407,7 @@ object ReglasUsuario {
         return ocultar.filter { h == it.host || h.endsWith("." + it.host) }.map { it.sel }
     }
 
-    fun hostsConReglas(): List<String> = (ocultar.map { it.host } + estilos.map { it.host } + scripts.map { it.host } + urls.map { it.sitio } + toques.map { it.host }).distinct()
+    fun hostsConReglas(): List<String> = (ocultar.map { it.host } + estilos.map { it.host } + scripts.map { it.host } + urls.map { it.sitio } + toques.map { it.host }).distinct().filter { it != GLOBAL }
 
     /** True si [host] o alguno de sus dominios padre está en los dominios bloqueados por el usuario. */
     fun bloqueaDominio(host: String): Boolean {
@@ -413,6 +465,8 @@ object ReglasUsuario {
             }
             val d = HashSet<String>()
             j.optJSONArray("dominios")?.let { for (i in 0 until it.length()) d.add(it.getString(i)) }
+            val sg = ArrayList<String>()
+            j.optJSONArray("sinGlobales")?.let { for (i in 0 until minOf(it.length(), MAX_SIN_GLOBALES)) { val x = clave(it.optString(i)); if (x.isNotEmpty() && x !in sg) sg.add(x) } }
             val pm = ArrayList<ReglaPermiso>()
             j.optJSONArray("permisos")?.let {
                 for (i in 0 until it.length()) {
@@ -426,6 +480,7 @@ object ReglasUsuario {
             urls = uj
             toques = tj
             dominios = d
+            sinGlobales = sg
             permisos = pm
         } catch (e: Exception) {
             // Archivo dañado: se empieza sin reglas.
@@ -453,6 +508,9 @@ object ReglasUsuario {
         val d = JSONArray()
         for (x in dominios.sorted()) d.put(x)
         j.put("dominios", d)
+        val sg = JSONArray()
+        for (x in sinGlobales) sg.put(x)
+        j.put("sinGlobales", sg)
         val pm = JSONArray()
         for (r in permisos) pm.put(JSONObject().put("sitio", r.sitio).put("dominio", r.dominio))
         j.put("permisos", pm)
@@ -488,10 +546,15 @@ object ReglasUsuario {
                     val nuevo = agregarJs(h, js, x.optString("nombre"))
                     if (nuevo != null) {
                         n++
-                        if (!x.optBoolean("activa", true)) activarJs(nuevo, false)
+                        // Un script global que llega de una copia entra en pausa: hay que activarlo a propósito (ve todas las páginas).
+                        if (!x.optBoolean("activa", true) || h == GLOBAL) activarJs(nuevo, false)
                     }
                 }
             }
+        }
+        val sgj = j.optJSONArray("sinGlobales")
+        if (sgj != null) {
+            for (i in 0 until minOf(sgj.length(), 300)) if (agregarSinGlobal(sgj.optString(i))) n++
         }
         val uj = j.optJSONArray("urls")
         if (uj != null) {
