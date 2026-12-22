@@ -154,7 +154,7 @@ object Userscripts {
     fun paraExportar(titulo: String, host: String, js: String): String {
         if (cabecera(js).hay) return js
         val n = titulo.replace(Regex("[\\r\\n]+"), " ").trim().ifEmpty { "Script de Optimo" }
-        return "// ==UserScript==\n// @name        $n\n// @match       *://*.$host/*\n// @run-at      document-end\n// ==/UserScript==\n\n" + js
+        return "// ==UserScript==\n// @name        $n\n// @match       ${if (host == ReglasUsuario.GLOBAL) "*://*/*" else "*://*.$host/*"}\n// @run-at      document-end\n// ==/UserScript==\n\n" + js
     }
 
     /** Nombre de archivo seguro para exportar: letras, cifras y guiones, terminado en .user.js. */
