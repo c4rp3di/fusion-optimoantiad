@@ -111,6 +111,17 @@ Tacha lo que ya hayas visto funcionar. Si algo falla, el apartado entre parénte
 
 **Medir (sin medir hasta hoy):** `adb shell dumpsys batterystats` y la pantalla de batería, 30 min con pantalla apagada en cada app; y el arranque en frío (`adb shell am start -W`).
 
+### OptimoTor integrada (1.92.0, sin compilar)
+- [ ] Con OptimoTor instalada ANTES que Optimo: en el escudo, la fila OptimoTor muestra «apagado» (o el estado) y no «sin permiso».
+- [ ] Elegir «Tor (SOCKS)»: aparece «Conectando Tor…», OptimoTor se conecta sola y vuelve a Optimo; al terminar sale «Tor conectado · IP (país)».
+- [ ] Abrir una web mientras conecta: avisa «Tor está conectando» y carga sola al terminar (no sale por la IP real).
+- [ ] La dirección v3 de DuckDuckGo `.onion` abre con «Tor (SOCKS)».
+- [ ] Quitar el proxy (Desactivado) desconecta OptimoTor; cerrar Optimo con el botón de salir y desde «apps recientes» también.
+- [ ] «Conectar OptimoTor solo» desactivado: no arranca ni para nada solo; las opciones del menú OptimoTor sí funcionan a mano.
+- [ ] Cambiar el puerto SOCKS en OptimoTor (p. ej. 9055): tras reconectar, Optimo sigue navegando por Tor (usa el puerto real).
+- [ ] Abrir Optimo con Tor ya elegido: conecta OptimoTor al arrancar.
+- [ ] Sin OptimoTor instalada y con Orbot: todo funciona como en 1.91.3.
+
 ## 2. Pendiente
 
 ### Optimo Play (el código de Play no está en este zip: sin verificar)
