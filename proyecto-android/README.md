@@ -28,6 +28,14 @@ proyecto y lo conserva: firma propia, distinta de cualquier otra app, estable en
 `Omnibox.kt`, `Silenciador.kt` (silenciar pestañas), `AppsMedia.kt` (apps externas para multimedia/magnets), `AdBlock.kt`, `Paginas.kt` (logica pura), `Almacen.kt` (marcadores, historial, ajustes), `AlmacenSeguro.kt` (cifrado local), `Marcadores.kt` (marcadores y carpetas), `Modelo.kt`, `ServicioSegundoPlano.kt` (reproducción con la pantalla bloqueada), `PanelDev.kt` / `DevAgente.kt` / `DevDatos.kt` (herramientas de desarrollo).
 
 
+## 1.92.0 — OptimoTor integrada: Tor se conecta y desconecta solo
+- **Proxy o Tor** conecta **OptimoTor** (la app de Tor hecha para Optimo) al elegir «Tor (SOCKS)» o «Tor (HTTP)», y también al abrir Optimo si ya estaba elegido. Mientras Tor conecta, las páginas **esperan** (no fallan ni salen por tu IP real) y cargan solas al terminar; si no responde en 90 s se dejan de retener y fallan cerradas.
+- **Se desconecta** al quitar el proxy o elegir otro que no sea Tor, al cerrar Optimo, y al quitarla de «apps recientes» (servicio sin notificación `VigilanteTor`).
+- Si OptimoTor eligió otros puertos que los habituales, Optimo usa los suyos (los dos ajustes de Tor son «direcciones tipo» que se resuelven al aplicar).
+- Escudo › Anonimato: fila **OptimoTor** (estado, IP y país de salida; conectar/desconectar, nueva identidad, abrir) y el interruptor **Conectar OptimoTor solo** (por defecto activado). La fila de Orbot solo sale si Orbot está instalado.
+- Los avisos de `.onion` recomiendan **Tor (SOCKS)**: el túnel HTTP de Tor solo admite conexiones https (CONNECT) y no abre bien las `http://`. «Tor (HTTP)» pasa a llamarse «solo https».
+- Control por permiso de firma `com.optimo.tor.permission.CONTROL` (misma clave en las dos apps; **instala OptimoTor antes que Optimo**). Nuevo: `OptimoTorControl.kt`, `VigilanteTor.kt`; cambios en `Anonimato.kt`, `MainActivity.kt`, `PanelProteccion.kt`, `Almacen.kt` (`anonTorAuto`, entra en la copia) y el manifiesto. Sin compilar.
+
 ## 1.6.0 — Integración con Optimo Play
 
 Si está instalada la app **Optimo Play** (`com.optimo.play`), Optimo le entrega el contenido multimedia:
