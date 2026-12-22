@@ -64,8 +64,8 @@ object RedScripts {
 
     fun coincide(host: String, dominio: String): Boolean = host == dominio || host.endsWith(".$dominio")
 
-    /** Sitios (hosts de las reglas) con algún script activo que pide red con dominios válidos: ahí se abre el canal. */
-    fun hostsConRed(): List<String> = ReglasUsuario.hostsConReglas().filter { h ->
+    /** Sitios (también «*», los scripts globales) con algún script activo que pide red con dominios válidos: ahí se abre el canal. */
+    fun hostsConRed(): List<String> = ReglasUsuario.hostsConScripts().filter { h ->
         ReglasUsuario.jsDe(h).any { Userscripts.pideCanal(Userscripts.cabecera(it.js)) }
     }
 
