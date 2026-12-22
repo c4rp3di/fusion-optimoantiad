@@ -2647,7 +2647,7 @@ class PanelDev(
         act, paleta,
         GanchosScripts(
             sitio = { ReglasUsuario.clave(hostDeLaPagina()) },
-            propios = { val s = ReglasUsuario.clave(hostDeLaPagina()); if (s.isEmpty()) emptyList() else ReglasUsuario.scriptsDe(s) },
+            propios = { val s = ReglasUsuario.clave(hostDeLaPagina()); if (s.isEmpty()) emptyList() else ReglasUsuario.scriptsQueAfectan(s) },
             activar = { r, activa -> ReglasUsuario.activarJs(r, activa); alCambiarScripts() },
             gestionar = { scriptsDelSitio() },
             evaluar = { expr, cb ->
