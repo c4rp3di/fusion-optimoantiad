@@ -1602,3 +1602,11 @@ Para que una pestaña (p. ej. un cuaderno de Colab con una celda en marcha) siga
 
 - `AccesosMenu.MAX` pasa de 8 a 12 (Aspecto › Accesos rápidos del menú). Los que ya tenías elegidos no cambian. Con 7 o más accesos el menú los reparte en filas de 4, así que 12 son tres filas.
 - Entran al catálogo de accesos: 🔴 Mantener activa, 🗃 Guardar como…, 📉 Ahorro de datos, 📲 Instalar como aplicación, 📋 Listas de enlaces, 📊 Ver último rastreo, 🔒 Privacidad y datos, 📜 Scripts de este sitio y 🌍 Scripts globales. Con los que ya había (Personalizar, Cargar imágenes, Compartir reglas, Copia de seguridad…), todos los botones nuevos de las barras de 1.94.0 están también aquí.
+
+## 1.95.0 — El candado se personaliza (Aspecto › Interfaz de Optimo › Candado)
+
+- **Qué sale al pulsar el candado** ahora lo eliges tú. Por defecto es exactamente lo de antes (conexión, «mantenida activa», dominio; y las opciones silenciar, mantener activa, certificado, privacidad del sitio, bloquear, copiar y compartir). Se guarda en `Ajustes.candadoOpciones` (ids separados por comas y en orden; vacío = por defecto, «-» = ninguno).
+- **Datos que se pueden mostrar arriba** (cada uno en su línea): tipo de conexión, aviso de mantenida activa, dominio, **bloqueos en esta página**, **certificado (quién lo emitió y cuándo caduca)**, **proxy, Tor y VPN** (con el estado de OptimoTor), **huella digital** y **hora e idioma** que anuncia el navegador.
+- **Opciones nuevas**: Protección de este sitio, Anonimato (abre el centro de protección), Comprobar mi IP y país, Abrir la versión segura (HTTPS; solo en páginas http), Versión de escritorio, Personalizar este sitio y Copiar solo el dominio. Se ordenan y se activan o quitan con ▲ ▼ y el interruptor; datos y opciones se ordenan por separado.
+- Cada elemento solo sale cuando tiene sentido en esa página (el certificado, solo en HTTPS; «mantener activa» y «bloquear», solo en webs normales…).
+- Código nuevo en `OpcionesCandado.kt` (catálogo y elección) y `PanelCandado.kt` (el panel y su interfaz `AnfitrionCandado`); `MainActivity.mostrarInfoSitio` solo lo abre. El buscador tiene la entrada «Candado: qué sale al pulsarlo».
