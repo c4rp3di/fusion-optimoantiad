@@ -225,6 +225,15 @@ class PanelSitio(
             g.editarJs(p, sitio)
         }
 
+        if (ReglasUsuario.scriptsDe(ReglasUsuario.GLOBAL).isNotEmpty()) {
+            val globales = ReglasUsuario.scriptsDe(ReglasUsuario.GLOBAL).count { it.activa }
+            hoja.interruptor("Scripts globales en este sitio", "Hay $globales activos que se ejecutan en todas las páginas", !ReglasUsuario.sitioSinGlobales(sitio)) { v ->
+                if (v) ReglasUsuario.quitarSinGlobalQueAfecta(sitio) else ReglasUsuario.agregarSinGlobal(sitio)
+                g.reinstalarAnuncios()
+                cambio()
+            }
+        }
+
         // ---- pie
         hoja.seccion("Este sitio")
         hoja.fila("Datos del sitio", "Cookies, permisos, historial y almacenamiento", icono = "🗂") {
