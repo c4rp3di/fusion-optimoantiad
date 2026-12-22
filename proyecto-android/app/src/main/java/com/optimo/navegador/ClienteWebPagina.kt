@@ -121,7 +121,7 @@ class ClienteWebPagina(private val p: Pestana, private val ajustes: Ajustes, pri
             }
             // Direcciones .onion: solo con Tor activo; sin él no se resuelve el nombre en ningún sitio (ni siquiera en el DNS local).
             if (request.isForMainFrame && Anonimato.esOnion(uri.host ?: "") && !Anonimato.tor) {
-                g.avisar("Las direcciones .onion necesitan Tor: activa «Proxy o Tor» con Orbot en el escudo")
+                g.avisar("Las direcciones .onion necesitan Tor: activa «Proxy o Tor» (Tor con SOCKS) en el escudo")
                 return true
             }
             // Enlaces limpios (1.90.0): sin utm_*, fbclid, gclid… La dirección ya limpia no vuelve a cambiar, así que no hay bucle.
