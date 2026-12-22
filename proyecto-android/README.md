@@ -1579,3 +1579,13 @@ Para que una pestaña (p. ej. un cuaderno de Colab con una celda en marcha) siga
 
 - Flecha al final de la caja de búsqueda: el buscador elegido vale solo para esa búsqueda; el predeterminado sigue siendo el de Ajustes.
 - Nuevo buscador: YouTube (también disponible en Ajustes).
+
+## 1.93.0 — Scripts globales: un script para todos los sitios, con exclusiones
+
+- **Scripts globales.** Un script puede guardarse para «Todos los sitios» (el «sitio» interno es `*`, `ReglasUsuario.GLOBAL`): se ejecuta en todas las páginas http/https salvo en los sitios excluidos. Máximo 10 (`MAX_GLOBALES`).
+- **Cómo se instala** (nunca por accidente): al importar un `.user.js` que pide todas las páginas (`@match *://*/*`) sale el interruptor «Instalar para todos los sitios» (apagado por defecto), con la lista de lo que podrá hacer (red hacia los `@connect`, abrir pestañas, avisos, portapapeles, descargas) y, al pulsar «Instalar», una confirmación aparte. También se pueden escribir a mano: Todos mis scripts › 🌍 Scripts globales › «＋ Nuevo script global». Un script global que llega dentro de una copia de seguridad entra **en pausa**.
+- **Sitios sin scripts globales** (banco, pagos, correo…): lista nueva (`ScriptsGlobales.kt`) en Todos mis scripts, con «Excluir el sitio actual»; también un interruptor «Scripts globales en este sitio» en «Personalizar este sitio». Vale para el sitio y sus subdominios. Se aplica en la propia página (se pasa a la plantilla como `@exclude` en forma de expresión regular, `MotorAnuncios.excluirSitio`) y la app lo vuelve a comprobar (`ReglasUsuario.jsPara`) antes de dar red o acciones a un script.
+- **Red de los scripts globales.** Si un script global pide red (`@connect`), el canal `__optimoXhr` se registra en todas las páginas de esa pestaña (antes nunca se registraba en «*»). La seguridad no cambia: cada mensaje lleva el testigo del script (hash de su código y un secreto de la app), que solo existe en las páginas donde el script corre, y la app valida `@grant`, `@connect`, límites y red local como siempre. En un sitio excluido no hay testigo: la petición se rechaza.
+- **Avisos.** «Todos mis scripts» muestra un aviso mientras haya globales activos; en la pestaña Script de las herramientas de desarrollo, los globales salen marcados con «🌍 Global».
+- `hostsConReglas()` ya no devuelve «*» (así Datos del sitio y Limpieza no lo tratan como un sitio); `hostsConScripts()` sí.
+- Pruebas: `pruebas/scripts/probar_globales.py` (corre en cualquier sitio; no en el excluido, `www.` ni subdominios; sí en dominios que solo se le parecen).
