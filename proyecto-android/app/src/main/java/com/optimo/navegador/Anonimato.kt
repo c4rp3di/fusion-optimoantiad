@@ -67,7 +67,7 @@ class Anonimato(private val ajustes: Ajustes) {
         /** El proxy de [java.net.Proxy] para la red propia; null si no hay o la dirección no es válida (con [configurado], se falla cerrado). */
         @Volatile var proxyJava: Proxy? = null
 
-        /** El proxy es Tor (Orbot): solo entonces se abren las direcciones .onion. */
+        /** El proxy es Tor (OptimoTor u Orbot): solo entonces se abren las direcciones .onion. */
         @Volatile var tor: Boolean = false
 
         /** El WebView ya aplicó el proxy (la configuración es asíncrona). */
@@ -79,13 +79,38 @@ class Anonimato(private val ajustes: Ajustes) {
         private val pendientes = ArrayList<Runnable>()
         private val principal = Handler(Looper.getMainLooper())
 
+        /** Optimo está esperando a que OptimoTor termine de conectar Tor: las páginas se retienen en vez de fallar. */
+        @Volatile var torEnArranque: Boolean = false
+            private set
+
+        /** La dirección de proxy que se aplicó la última vez (ya resueltos los puertos de OptimoTor). */
+        @Volatile var direccionAplicada: String = ""
+
+        fun fijarTorEnArranque(v: Boolean) {
+            torEnArranque = v
+            if (!v && (webViewListo || !configurado)) vaciarPendientes()
+        }
+
+        /**
+         * La dirección real a usar para la guardada: los dos ajustes de Tor son «direcciones tipo»; si OptimoTor está conectada y
+         * eligió otros puertos (porque los habituales estaban ocupados o los cambió el usuario), se usan los suyos.
+         */
+        fun direccionEfectiva(guardada: String): String {
+            val t = guardada.trim()
+            if (OptimoTorControl.estado == OptimoTorControl.CONECTADO) {
+                if (t == PROXY_TOR_SOCKS && OptimoTorControl.socks > 0) return "socks5://127.0.0.1:" + OptimoTorControl.socks
+                if (t == PROXY_TOR_HTTP && OptimoTorControl.http > 0) return "http://127.0.0.1:" + OptimoTorControl.http
+            }
+            return t
+        }
+
         /** ¿Se puede cargar una página ahora? Sin proxy configurado, siempre. */
-        fun puedeNavegar(): Boolean = !configurado || (webViewListo && proxyJava != null)
+        fun puedeNavegar(): Boolean = !configurado || (webViewListo && proxyJava != null && !torEnArranque)
 
         /** Ejecuta [r] (en el hilo principal) cuando el proxy del WebView esté aplicado; de inmediato si ya lo está o no hay proxy. */
         fun cuandoListo(r: Runnable) {
             synchronized(pendientes) {
-                if (configurado && !webViewListo && !webViewSinProxy) {
+                if (configurado && (!webViewListo || torEnArranque) && !webViewSinProxy) {
                     pendientes.add(r)
                     return
                 }
@@ -168,8 +193,8 @@ class Anonimato(private val ajustes: Ajustes) {
         /** Nombre corto del proxy para las pantallas de ajustes. */
         fun nombreProxy(p: String): String = when (p) {
             "" -> "desactivado"
-            PROXY_TOR_HTTP -> "Tor (Orbot, HTTP)"
-            PROXY_TOR_SOCKS -> "Tor (Orbot, SOCKS)"
+            PROXY_TOR_HTTP -> "Tor (HTTP)"
+            PROXY_TOR_SOCKS -> "Tor (SOCKS)"
             else -> p
         }
 
@@ -239,10 +264,12 @@ class Anonimato(private val ajustes: Ajustes) {
      * WebView no admite proxy; con proxy configurado eso significa que no se navega (falla cerrado).
      */
     fun aplicarProxy(): Boolean {
-        val dir = ajustes.anonProxy.trim()
+        val guardada = ajustes.anonProxy.trim()
+        val dir = direccionEfectiva(guardada)
+        direccionAplicada = dir
         configurado = dir.isNotEmpty()
         proxyJava = parsearProxy(dir)
-        tor = configurado && esDeTor(dir)
+        tor = configurado && esDeTor(guardada)
         webViewSinProxy = false
         val ejecutor = Executor { r -> r.run() }
         try {
