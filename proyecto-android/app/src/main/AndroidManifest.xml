@@ -2,6 +2,8 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Control de OptimoTor (permiso de firma que define esa app: solo se concede si las dos van firmadas con la misma clave). -->
+    <uses-permission android:name="com.optimo.tor.permission.CONTROL" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.CAMERA" />
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
@@ -33,6 +35,8 @@
         <package android:name="com.optimo.play" />
         <!-- Orbot: saber si está instalado, abrirlo y arrancarlo desde «Proxy o Tor». -->
         <package android:name="org.torproject.android" />
+        <!-- OptimoTor: Tor hecho para Optimo; Optimo la conecta y desconecta sola. -->
+        <package android:name="com.optimo.tor" />
         <!-- Gestor de archivos propio: «Descargas» lo abre en la carpeta de descargas. -->
         <package android:name="com.carpe.gestorarchivos" />
         <!-- «Abrir con otra app»: apps que reproducen vídeo/audio/listas/torrents o abren magnets, y navegadores (para no listarlos). -->
@@ -142,6 +146,12 @@
             android:documentLaunchMode="intoExisting"
             android:windowSoftInputMode="adjustResize"
             android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden|keyboard|navigation|density|layoutDirection|fontScale" />
+
+        <!-- Apaga OptimoTor si Optimo se cierra desde «apps recientes». Sin notificación ni trabajo propio. -->
+        <service
+            android:name=".VigilanteTor"
+            android:exported="false"
+            android:stopWithTask="false" />
 
         <service
             android:name=".ServicioSegundoPlano"
