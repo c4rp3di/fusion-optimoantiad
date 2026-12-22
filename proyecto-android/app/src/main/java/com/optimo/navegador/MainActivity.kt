@@ -238,6 +238,10 @@ class MainActivity : Activity() {
         anuncios = MotorAnuncios(this, ajustes)
         anonimato = Anonimato(ajustes)
         anonimato.aplicarProxy()
+        OptimoTorControl.alCambiar = { anterior -> alEventoTor(anterior) }
+        OptimoTorControl.registrar(this)
+        // Con Tor ya elegido de antes, se conecta OptimoTor al abrir Optimo (con la actividad ya en marcha, no durante su creación).
+        Handler(Looper.getMainLooper()).post { if (Anonimato.tor && !isFinishing) gestionarOptimoTor() }
         silenciador = Silenciador(this)
         agenteDev = AgenteDev(this, ajustes)
         ReglasUsuario.iniciar(this)
@@ -706,6 +710,9 @@ class MainActivity : Activity() {
 
     override fun onDestroy() {
         rastreoUI.parar("descartado")
+        OptimoTorControl.alCambiar = null
+        OptimoTorControl.quitar(this)
+        if (isFinishing && OptimoTorControl.gestionado && ajustes.anonTorAuto) OptimoTorControl.detener(this)
         if (isFinishing) {
             limpieza.limpiarAlSalir()
             ExcepcionesSsl.olvidarSesion()
@@ -1393,6 +1400,8 @@ class MainActivity : Activity() {
 
         override fun aplicarAnonimato() {
             val ok = anonimato.aplicarProxy()
+            // Dejar de usar Tor (o desactivar el proxy) apaga OptimoTor si la encendió Optimo.
+            if (!Anonimato.tor && OptimoTorControl.gestionado && ajustes.anonTorAuto) OptimoTorControl.detener(this@MainActivity)
             for (q in pestanas) {
                 val w = q.web ?: continue
                 w.settings.safeBrowsingEnabled = !Anonimato.configurado
@@ -1402,7 +1411,7 @@ class MainActivity : Activity() {
             actual?.let { actualizarEscudo(it) }
             val privadas = Anonimato.configurado && !ajustes.anonPrivadasProxy && pestanas.any { it.privada && it.web != null }
             if (Anonimato.configurado && ok && !privadas && Anonimato.tor) {
-                avisarSiOrbotParado()
+                if (!gestionarOptimoTor()) avisarSiOrbotParado()
                 return
             }
             toast(
@@ -2183,6 +2192,42 @@ class MainActivity : Activity() {
         if (p === actual) actualizarUi()
     }
 
+    /**
+     * Con Tor elegido y OptimoTor instalada: la conecta (si no lo está ya). Devuelve true si OptimoTor se encarga (aunque haya fallado
+     * con un aviso) y false si no aplica (ajuste apagado u OptimoTor no instalada: entonces vale Orbot).
+     */
+    private fun gestionarOptimoTor(): Boolean {
+        if (!ajustes.anonTorAuto || !OptimoTorControl.instalado(this)) return false
+        if (!OptimoTorControl.permitido(this)) {
+            toast("OptimoTor está instalada pero Optimo no tiene permiso para controlarla: instálalas con la misma firma, OptimoTor primero")
+            return true
+        }
+        val e = OptimoTorControl.estado
+        if (e == OptimoTorControl.CONECTADO || e == OptimoTorControl.INICIANDO) {
+            OptimoTorControl.gestionado = true
+            return true
+        }
+        if (OptimoTorControl.iniciar(this)) toast("Conectando Tor con OptimoTor… las páginas se abrirán al terminar")
+        else toast("No se pudo abrir OptimoTor para conectar Tor")
+        return true
+    }
+
+    /** OptimoTor avisa de un cambio: al conectar se ajustan los puertos si son otros y se avisa; si falla, se dice. */
+    private fun alEventoTor(anterior: String) {
+        val e = OptimoTorControl.estado
+        if (e == OptimoTorControl.CONECTADO) {
+            if (Anonimato.configurado && Anonimato.direccionEfectiva(ajustes.anonProxy) != Anonimato.direccionAplicada) anonimato.aplicarProxy()
+            actual?.let { actualizarEscudo(it) }
+            if (anterior != e && Anonimato.tor) {
+                val salida = if (OptimoTorControl.ip.isNotEmpty()) ". Sales por " + OptimoTorControl.ip +
+                    (if (OptimoTorControl.pais.isNotEmpty()) " (" + OptimoTorControl.pais + ")" else "") else ""
+                toast("Tor conectado$salida")
+            }
+        } else if (e == OptimoTorControl.ERROR && anterior != e && Anonimato.tor) {
+            toast("OptimoTor no pudo conectar Tor: ábrela para ver el motivo")
+        }
+    }
+
     /** Con proxy Tor activado: si Orbot no está escuchando, lo dice con un botón para abrirlo; si lo está, lo confirma. */
     private fun avisarSiOrbotParado() {
         val dir = ajustes.anonProxy
@@ -2210,8 +2255,13 @@ class MainActivity : Activity() {
     private fun anonimatoPermiteCargar(p: Pestana, w: WebView, url: String, esEnlace: Boolean): Boolean {
         if (!url.startsWith("http", ignoreCase = true)) return true
         if (Anonimato.esOnion(Omnibox.hostDe(url)) && !Anonimato.tor) {
-            toast("Las direcciones .onion necesitan Tor: activa «Proxy o Tor» con Orbot en el escudo")
+            toast("Las direcciones .onion necesitan Tor: activa «Proxy o Tor» (Tor con SOCKS) en el escudo")
             return false
+        }
+        if (Anonimato.configurado && Anonimato.esOnion(Omnibox.hostDe(url)) && url.startsWith("http://", ignoreCase = true) &&
+            ajustes.anonProxy.trim() == Anonimato.PROXY_TOR_HTTP
+        ) {
+            toast("Con el túnel HTTP de Tor las direcciones .onion por http:// pueden no abrir: usa «Tor (SOCKS)»")
         }
         if (!Anonimato.configurado) return true
         if (Anonimato.proxyJava == null || Anonimato.webViewSinProxy) {
@@ -2223,7 +2273,8 @@ class MainActivity : Activity() {
             return false
         }
         if (!Anonimato.puedeNavegar()) {
-            // El proxy del WebView aún se está aplicando: se espera en vez de salir por la conexión directa.
+            // El proxy del WebView aún se está aplicando (o Tor conectando): se espera en vez de salir por la conexión directa.
+            if (Anonimato.torEnArranque) toast("Tor está conectando: la página se abrirá en cuanto termine")
             Anonimato.cuandoListo(Runnable { cargarUrl(p, w, url, esEnlace) })
             return false
         }
