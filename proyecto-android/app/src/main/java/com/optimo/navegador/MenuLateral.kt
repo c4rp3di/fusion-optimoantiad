@@ -22,7 +22,7 @@ class AccesoMenu(val accion: AccionMenu, val icono: String, val etiqueta: String
 
 /** Accesos rápidos del menú: los posibles, los de por defecto y cuáles ha elegido el usuario (Aspecto › Accesos rápidos). */
 object AccesosMenu {
-    const val MAX = 8
+    const val MAX = 12
 
     val POOL: List<AccesoMenu> = listOf(
         AccesoMenu(AccionMenu.OCULTAR_ELEMENTO, "👆", "Ocultar", "Ocultar un elemento (tocar)"),
@@ -50,7 +50,16 @@ object AccesosMenu {
         AccesoMenu(AccionMenu.RASTREAR, "🕸", "Rastrear", "Rastrear los enlaces de la página"),
         AccesoMenu(AccionMenu.REABRIR, "↩", "Reabrir", "Reabrir una pestaña cerrada"),
         AccesoMenu(AccionMenu.COMPARTIR_REGLAS, "📤", "Compartir reglas", "Compartir las reglas de este sitio"),
-        AccesoMenu(AccionMenu.COPIA, "🗄", "Copia", "Copia de seguridad")
+        AccesoMenu(AccionMenu.COPIA, "🗄", "Copia", "Copia de seguridad"),
+        AccesoMenu(AccionMenu.MANTENER_ACTIVA, "🔴", "Activa", "Mantener activa con la pantalla bloqueada"),
+        AccesoMenu(AccionMenu.EXPORTAR_PAGINA, "🗃", "Guardar como", "Guardar la página como… (HTML, ZIP, PDF)"),
+        AccesoMenu(AccionMenu.AHORRO, "📉", "Ahorro", "Ahorro de datos (cambia de modo)"),
+        AccesoMenu(AccionMenu.INSTALAR_APP, "📲", "Instalar", "Instalar como aplicación"),
+        AccesoMenu(AccionMenu.LISTAS_ENLACES, "📋", "Listas", "Listas de enlaces"),
+        AccesoMenu(AccionMenu.VER_RASTREO, "📊", "Rastreo", "Ver el último rastreo"),
+        AccesoMenu(AccionMenu.PRIVACIDAD, "🔒", "Privacidad", "Privacidad y datos"),
+        AccesoMenu(AccionMenu.SCRIPTS_SITIO, "📜", "Scripts", "Scripts de este sitio"),
+        AccesoMenu(AccionMenu.SCRIPTS_GLOBALES, "🌍", "Globales", "Scripts globales (todos los sitios)")
     )
 
     private val DEFECTO = listOf(
