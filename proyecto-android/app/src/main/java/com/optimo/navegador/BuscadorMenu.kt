@@ -135,6 +135,7 @@ object BuscadorMenu {
             // Aspecto e interfaz
             e("Contador de bloqueos sobre el escudo", asp, "🔢", "escudo numero insignia contador barra", AccionMenu.BARRA),
             e("Buscador del menú", asp, "🔍", "campo buscar opciones ajustes menu", AccionMenu.ASPECTO),
+            e("Candado: qué sale al pulsarlo", asp, "🔒", "candado conexion red anonimato proxy tor vpn certificado panel opciones datos personalizar barra", AccionMenu.ASPECTO),
             e("Gestos de arrastre, tirador y paneles", asp, "↕", "gestos arrastrar plegar tirador hoja panel cerrar barras", AccionMenu.ASPECTO),
             e("Mostrar accesos en el inicio", asp, "🏠", "accesos directos inicio marcadores iconos", AccionMenu.INICIO_AJUSTES),
             e("Escudo y enlace «Personalizar» en el inicio", asp, "🏠", "icono escudo atajo personalizar pie inicio", AccionMenu.INICIO_AJUSTES),
