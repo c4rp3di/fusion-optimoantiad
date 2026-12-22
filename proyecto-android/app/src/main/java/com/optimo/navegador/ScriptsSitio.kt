@@ -34,20 +34,29 @@ class ScriptsSitio(
     fun mostrar() {
         val h = Hoja(act, paleta, p.privada)
         hoja = h
-        h.encabezado("Scripts de $sitio")
+        val global = sitio == ReglasUsuario.GLOBAL
+        h.encabezado(if (global) "Scripts globales (todos los sitios)" else "Scripts de $sitio")
+        if (global) {
+            h.nota(
+                "⚠ Estos scripts se ejecutan en TODAS las páginas http/https, menos en los sitios que excluyas. Instala aquí solo lo que entiendas: " +
+                    "ve lo que lees y escribes en cualquier web."
+            )
+        }
         val zona = h.zona()
         pintar(h, zona)
-        h.boton("＋ Nuevo script") {
+        h.boton(if (global) "＋ Nuevo script global" else "＋ Nuevo script") {
             h.cerrar()
             editar(null)
         }
-        h.boton("🪄 Asistente: crear un script sin programar") {
-            h.cerrar()
-            AsistenteScripts(act, paleta, g, p, sitio).mostrar()
-        }
-        h.boton("📥 Importar un archivo .user.js…") {
-            h.cerrar()
-            g.importar(sitio) { mostrar() }
+        if (!global) {
+            h.boton("🪄 Asistente: crear un script sin programar") {
+                h.cerrar()
+                AsistenteScripts(act, paleta, g, p, sitio).mostrar()
+            }
+            h.boton("📥 Importar un archivo .user.js…") {
+                h.cerrar()
+                g.importar(sitio) { mostrar() }
+            }
         }
         h.boton("📚 Todos mis scripts (de todos los sitios)") {
             h.cerrar()
@@ -62,7 +71,8 @@ class ScriptsSitio(
             val lista = ReglasUsuario.scriptsDe(sitio)
             if (lista.isEmpty()) {
                 h.nota(
-                    "Aún no hay scripts en este sitio. Un script es JavaScript que se ejecuta solo en cada visita: " +
+                    if (sitio == ReglasUsuario.GLOBAL) "Aún no hay scripts globales. Para instalar uno de un archivo .user.js, impórtalo desde un sitio y elige «Todos los sitios»."
+                    else "Aún no hay scripts en este sitio. Un script es JavaScript que se ejecuta solo en cada visita: " +
                         "puede cerrar un aviso, esconder algo o rellenar un campo."
                 )
                 return@llenar
@@ -95,7 +105,7 @@ class ScriptsSitio(
         h.etiqueta("Código")
         val codigo = h.campoMultilinea("document.querySelector('.modal')?.remove();", r?.js ?: "", 10)
         h.nota(
-            "Se ejecuta en la ventana principal, solo en este sitio. Cabecera de userscript opcional: @name, @match / @include / @exclude (en qué páginas), " +
+            (if (sitio == ReglasUsuario.GLOBAL) "Se ejecuta en la ventana principal de TODAS las páginas (salvo los sitios excluidos). " else "Se ejecuta en la ventana principal, solo en este sitio. ") + "Cabecera de userscript opcional: @name, @match / @include / @exclude (en qué páginas), " +
                 "@run-at (document-start o document-end), @require y @resource (se descargan una vez y se guardan), @connect (dominios a los que puede pedir datos) " +
                 "y @grant. Funciones: GM_addStyle, GM_getValue / GM_setValue / GM_deleteValue / GM_listValues, GM_log, GM_registerMenuCommand " +
                 "(botones en la pestaña Script), GM_xmlhttpRequest (solo a los @connect, sin cookies ni red local), GM_openInTab y GM_setClipboard (tras un toque tuyo), " +
@@ -120,7 +130,7 @@ class ScriptsSitio(
             h.cerrar()
             g.reinstalar()
             val al = Userscripts.alcance(Userscripts.cabecera(texto))
-            val fuera = !al.global && al.hosts.isNotEmpty() && al.hosts.none { sitio == it || sitio.endsWith(".$it") || it.endsWith(".$sitio") }
+            val fuera = sitio != ReglasUsuario.GLOBAL && !al.global && al.hosts.isNotEmpty() && al.hosts.none { sitio == it || sitio.endsWith(".$it") || it.endsWith(".$sitio") }
             g.avisar(
                 if (fuera) "Guardado, pero sus @match no incluyen $sitio: aquí no se ejecutará"
                 else "Guardado. Se ejecutará en tus visitas; recarga la página para verlo"
@@ -229,7 +239,9 @@ class ImportarUserscript(private val act: Activity, private val paleta: Paleta, 
      * Muestra el script para revisarlo y lo instala si se acepta. En los sitios que nombra con @match; si pide todas las páginas
      * (o no se entiende), en [sitioPorDefecto], o, si es null (enlace tocado en una web de scripts), en el que escriba el usuario.
      */
-    fun revisarTexto(texto: String, sitioPorDefecto: String?, alTerminar: (() -> Unit)?) {
+    fun revisarTexto(texto: String, sitioDado: String?, alTerminar: (() -> Unit)?) {
+        // «*» (el sitio de los scripts globales) nunca se toma como destino por defecto: lo global se elige a propósito abajo.
+        val sitioPorDefecto = sitioDado?.takeIf { it != ReglasUsuario.GLOBAL }
         val cab = Userscripts.cabecera(texto)
         val al = Userscripts.alcance(cab)
         val propio = al.global || al.hosts.isEmpty()
@@ -254,7 +266,16 @@ class ImportarUserscript(private val act: Activity, private val paleta: Paleta, 
         h.fila("Cuándo arranca", Userscripts.resumenArranque(cab), null, false, "⏱") {}
         if (!cab.hay) h.nota("No lleva cabecera de userscript: se ejecutará en todo el sitio, al terminar de cargar la página.")
         val dondeTexto = if (sitioPorDefecto == null) "el sitio que indiques" else destinoBase
-        if (al.global) h.nota("⚠ Pide ejecutarse en todas las páginas. Optimo solo admite scripts por sitio: se instala en $dondeTexto.")
+        var comoGlobal = false
+        if (al.global) {
+            h.nota("⚠ Pide ejecutarse en todas las páginas. Por defecto se instala solo en $dondeTexto; si quieres, puedes instalarlo para todos los sitios.")
+            h.interruptor("Instalar para todos los sitios", "Se ejecutará en cualquier página (menos los sitios que excluyas)", false) { v -> comoGlobal = v }
+            val permisos = permisosDe(cab)
+            h.nota(
+                "Como script global podrá: " + (if (permisos.isEmpty()) "solo leer y cambiar las páginas donde se ejecute" else permisos.joinToString(", ")) +
+                    ". Verá todo lo que leas y escribas en esas páginas."
+            )
+        }
         if (al.indeterminado && !al.global) h.nota("⚠ Algún @match no se pudo leer; se instalará en $dondeTexto.")
         if (al.hosts.size > MAX_SITIOS) h.nota("⚠ Nombra " + al.hosts.size + " sitios: se instalará solo en los " + MAX_SITIOS + " primeros.")
         for (a in Userscripts.avisos(cab, texto)) h.nota("⚠ $a")
@@ -264,7 +285,9 @@ class ImportarUserscript(private val act: Activity, private val paleta: Paleta, 
         vista.setTextIsSelectable(true)
         h.boton("Instalar") {
             var lista = destinos
-            if (campoSitio != null) {
+            if (comoGlobal) {
+                lista = listOf(ReglasUsuario.GLOBAL)
+            } else if (campoSitio != null) {
                 val escrito = ReglasUsuario.clave(Omnibox.hostDe(campoSitio.text.toString().trim().let { if (it.contains("://")) it else "https://$it" }))
                 if (escrito.isEmpty() || !escrito.contains('.')) {
                     g.avisar("Escribe el sitio donde instalarlo (por ejemplo songsterr.com)")
@@ -272,20 +295,55 @@ class ImportarUserscript(private val act: Activity, private val paleta: Paleta, 
                 }
                 lista = listOf(escrito)
             }
-            h.cerrar()
-            var n = 0
-            for (d in lista) {
-                if (ReglasUsuario.scriptsDe(d).any { it.js == texto.trim() }) continue
-                if (ReglasUsuario.agregarJs(d, texto, nombre.text.toString()) != null) n++
+            if (comoGlobal) {
+                val permisos = permisosDe(cab)
+                android.app.AlertDialog.Builder(act)
+                    .setTitle("Instalar para todos los sitios")
+                    .setMessage(
+                        "«" + nombre.text.toString().ifBlank { cab.nombre.ifBlank { "Script" } } + "» se ejecutará en TODAS las páginas http/https" +
+                            (if (permisos.isEmpty()) "." else " y podrá: " + permisos.joinToString(", ") + ".") +
+                            "\n\nPodrás excluir sitios (banco, pagos) desde Todos mis scripts o desde «Personalizar este sitio». ¿Instalarlo?"
+                    )
+                    .setPositiveButton("Instalar") { _, _ -> h.cerrar(); instalarEn(lista, texto, nombre.text.toString(), alTerminar) }
+                    .setNegativeButton("Cancelar", null)
+                    .show()
+                return@boton
             }
-            g.reinstalar()
-            g.avisar(if (n == 0) "Ya estaba instalado (o no cabe)" else "Instalado en $n " + (if (n == 1) "sitio" else "sitios") + ". Recarga la página")
-            alTerminar?.invoke()
+            h.cerrar()
+            instalarEn(lista, texto, nombre.text.toString(), alTerminar)
         }
         h.boton("Cancelar") {
             h.cerrar()
             alTerminar?.invoke()
         }
         h.mostrar()
+    }
+
+    /** Frases cortas de lo que el script puede hacer además de tocar la página (según sus @grant y @connect). */
+    private fun permisosDe(cab: CabeceraUserscript): List<String> {
+        val r = ArrayList<String>()
+        if (Userscripts.pideRed(cab) && Userscripts.dominiosRed(cab).isNotEmpty()) r.add("enviar y pedir datos a " + Userscripts.dominiosRed(cab).joinToString(", "))
+        if (Userscripts.tieneGrant(cab, "gm_openintab", "gm.openintab")) r.add("abrir pestañas")
+        if (Userscripts.tieneGrant(cab, "gm_notification", "gm.notification")) r.add("mostrar avisos")
+        if (Userscripts.tieneGrant(cab, "gm_setclipboard", "gm.setclipboard")) r.add("copiar al portapapeles")
+        if (Userscripts.tieneGrant(cab, "gm_download", "gm.download")) r.add("descargar archivos")
+        return r
+    }
+
+    private fun instalarEn(lista: List<String>, texto: String, nombre: String, alTerminar: (() -> Unit)?) {
+        run {
+            var n = 0
+            for (d in lista) {
+                if (ReglasUsuario.scriptsDe(d).any { it.js == texto.trim() }) continue
+                if (ReglasUsuario.agregarJs(d, texto, nombre) != null) n++
+            }
+            g.reinstalar()
+            g.avisar(
+                if (n == 0) "Ya estaba instalado (o no cabe)"
+                else if (lista.size == 1 && lista[0] == ReglasUsuario.GLOBAL) "Instalado para todos los sitios. Abre las páginas en pestañas nuevas"
+                else "Instalado en $n " + (if (n == 1) "sitio" else "sitios") + ". Recarga la página"
+            )
+            alTerminar?.invoke()
+        }
     }
 }
