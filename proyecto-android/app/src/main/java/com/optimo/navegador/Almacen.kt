@@ -286,6 +286,13 @@ class Ajustes(contexto: Context) {
             sp.edit().putString("menu_rapidos", v).apply()
         }
 
+    /** Qué sale al pulsar el candado: ids separados por comas y en orden (ver [OpcionesCandado]). Vacío = los de por defecto; «-» = ninguno. */
+    var candadoOpciones: String
+        get() = sp.getString("candado_opciones", "") ?: ""
+        set(v) {
+            sp.edit().putString("candado_opciones", v.take(400)).apply()
+        }
+
     /** Al abrir o cambiar de pestaña con audio sonando: 0 preguntar, 1 seguir sonando, 2 pausar. */
     var audioPestanas: Int
         get() = sp.getInt("audio_pestanas", 0).coerceIn(0, 2)
