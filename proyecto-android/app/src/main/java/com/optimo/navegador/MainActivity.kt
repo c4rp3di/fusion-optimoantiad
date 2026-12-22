@@ -2960,6 +2960,11 @@ class MainActivity : Activity() {
             AccionMenu.COPIA -> controlCopia.mostrar()
             AccionMenu.ACERCA -> acercaDe()
             AccionMenu.BUSCADOR -> abrirBuscador()
+            AccionMenu.SCRIPTS_GLOBALES -> if (p != null) ScriptsSitio(this, paleta, anfitrionScripts, p, ReglasUsuario.GLOBAL).mostrar()
+            AccionMenu.SCRIPTS_SITIO -> {
+                val sitio = if (p != null && !p.inicio && p.url.startsWith("http")) ReglasUsuario.clave(Omnibox.hostDe(p.url)) else ""
+                if (p != null && sitio.isNotEmpty()) editarJsSitio(p, sitio) else toast("Abre primero una página web")
+            }
         }
     }
 
