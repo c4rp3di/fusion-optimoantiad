@@ -192,6 +192,10 @@ class CentroProteccion(
         }
         hoja.mostrar()
         refrescarOrbot()
+        // Mientras el panel está abierto, se repinta cuando OptimoTor avisa de un cambio (conectando, conectada, IP de salida…).
+        OptimoTorControl.alCambiarPanel = { repintar() }
+        hoja.alCerrar { OptimoTorControl.alCambiarPanel = null }
+        if (OptimoTorControl.instalado(act) && OptimoTorControl.estado == OptimoTorControl.DESCONOCIDO) OptimoTorControl.pedirEstado(act)
     }
 
     private fun refrescarOrbot() {
@@ -199,6 +203,45 @@ class CentroProteccion(
             val t = OrbotControl.textoEstado(act, ajustes.anonProxy)
             manejadorUi.post { estadoOrbot = t; repintar() }
         }.also { it.isDaemon = true }.start()
+    }
+
+    private fun menuOptimoTor() {
+        if (!OptimoTorControl.instalado(act)) {
+            g.avisar("OptimoTor no está instalada. Con ella, Optimo conecta y desconecta Tor solo")
+            return
+        }
+        if (!OptimoTorControl.permitido(act)) {
+            g.avisar("Optimo no tiene permiso para controlar OptimoTor: deben ir firmadas con la misma clave y OptimoTor instalarse primero")
+            return
+        }
+        val enMarcha = OptimoTorControl.estado == OptimoTorControl.CONECTADO || OptimoTorControl.estado == OptimoTorControl.INICIANDO
+        val opciones = listOf(
+            if (enMarcha) "Desconectar Tor" else "Conectar Tor",
+            "Nueva identidad",
+            "Abrir OptimoTor",
+            "Actualizar estado"
+        )
+        Dialogos.elegir(act, paleta, privada, "OptimoTor", opciones, -1) { i ->
+            when (i) {
+                0 -> if (enMarcha) {
+                    OptimoTorControl.detener(act)
+                    g.avisar("Desconectando Tor…")
+                } else if (OptimoTorControl.iniciar(act)) {
+                    g.avisar("Conectando Tor…")
+                } else {
+                    g.avisar("No se pudo abrir OptimoTor")
+                }
+                1 -> if (OptimoTorControl.estado == OptimoTorControl.CONECTADO) {
+                    OptimoTorControl.nuevaIdentidad(act)
+                    g.avisar("Identidad nueva pedida. Recarga las páginas para usar la nueva salida")
+                } else {
+                    g.avisar("Tor no está conectado")
+                }
+                2 -> if (!OptimoTorControl.abrir(act)) g.avisar("No se pudo abrir OptimoTor")
+                else -> OptimoTorControl.pedirEstado(act)
+            }
+            manejadorUi.postDelayed({ repintar() }, 1500L)
+        }
     }
 
     private fun menuOrbot() {
@@ -362,7 +405,20 @@ class CentroProteccion(
             ajustes.anonLimpiarUrl = v
         }
         hoja.fila("Proxy o Tor", "Oculta tu IP: todo el tráfico sale por otro equipo", Anonimato.nombreProxy(ajustes.anonProxy)) { elegirProxy() }
-        hoja.fila("Orbot", "Toca para abrirlo o actualizar el estado", estadoOrbot ?: "comprobando…") { menuOrbot() }
+        hoja.fila("OptimoTor", "Tor hecho para Optimo: toca para conectar, desconectar o cambiar de identidad", OptimoTorControl.textoEstado(act)) { menuOptimoTor() }
+        if (OptimoTorControl.instalado(act)) {
+            hoja.interruptor(
+                "Conectar OptimoTor solo",
+                "Se conecta al elegir Tor o abrir Optimo con Tor, y se desconecta al dejar de usar Tor o al cerrar Optimo",
+                ajustes.anonTorAuto
+            ) { v ->
+                ajustes.anonTorAuto = v
+                repintar()
+            }
+        }
+        if (estadoOrbot != null && estadoOrbot != "no instalado") {
+            hoja.fila("Orbot", "Alternativa a OptimoTor: toca para abrirlo o actualizar el estado", estadoOrbot) { menuOrbot() }
+        }
         if (Anonimato.hayVpn(act)) {
             hoja.fila("VPN activa", "El tráfico sale por ella aunque el proxy esté desactivado. Si es la de Orbot, quita Optimo de su lista de apps o apágala", null, true) { }
         }
@@ -376,7 +432,7 @@ class CentroProteccion(
             }
         }
         hoja.fila("Comprobar mi IP y país", "Con el proxy activo, debe salir el del proxy") { comprobarIp() }
-        hoja.nota("Con un proxy, si no está en marcha las páginas no cargan ni se descarga (no se vuelve a la conexión directa). Para Tor instala Orbot y arráncalo antes; solo con Tor se abren las direcciones .onion. Con proxy se desactivan WebRTC, la ubicación y Safe Browsing. En un sitio que se rompa, usa «Protección en este sitio».")
+        hoja.nota("Con un proxy, si no está en marcha las páginas no cargan ni se descarga (no se vuelve a la conexión directa). Para Tor usa OptimoTor (Optimo la conecta sola) u Orbot arrancado antes; elige «Tor (SOCKS)»: solo con Tor se abren las direcciones .onion, y el túnel HTTP de Tor no abre bien las de http://. Con proxy se desactivan WebRTC, la ubicación y Safe Browsing. En un sitio que se rompa, usa «Protección en este sitio».")
 
         // ---- privacidad
         hoja.seccion("Privacidad y datos")
@@ -402,8 +458,8 @@ class CentroProteccion(
 
     private fun elegirProxy() {
         val actual = ajustes.anonProxy
-        val opciones = listOf("Desactivado", "Tor con Orbot (HTTP 127.0.0.1:8118)", "Tor con Orbot (SOCKS 127.0.0.1:9050)", "Otro proxy…")
-        val sel = when (actual) { "" -> 0; Anonimato.PROXY_TOR_HTTP -> 1; Anonimato.PROXY_TOR_SOCKS -> 2; else -> 3 }
+        val opciones = listOf("Desactivado", "Tor (SOCKS 127.0.0.1:9050) · recomendado, abre .onion", "Tor (HTTP 127.0.0.1:8118) · solo https", "Otro proxy…")
+        val sel = when (actual) { "" -> 0; Anonimato.PROXY_TOR_SOCKS -> 1; Anonimato.PROXY_TOR_HTTP -> 2; else -> 3 }
         val fijar = { dir: String ->
             ajustes.anonProxy = dir
             g.aplicarAnonimato()
@@ -412,8 +468,8 @@ class CentroProteccion(
         Dialogos.elegir(act, paleta, privada, "Proxy o Tor", opciones, sel) { i ->
             when (i) {
                 0 -> fijar("")
-                1 -> fijar(Anonimato.PROXY_TOR_HTTP)
-                2 -> fijar(Anonimato.PROXY_TOR_SOCKS)
+                1 -> fijar(Anonimato.PROXY_TOR_SOCKS)
+                2 -> fijar(Anonimato.PROXY_TOR_HTTP)
                 else -> Dialogos.texto(act, paleta, privada, "Proxy (http://equipo:puerto o socks5://equipo:puerto)", actual) { t -> fijar(t) }
             }
         }
