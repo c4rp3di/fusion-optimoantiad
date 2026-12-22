@@ -58,6 +58,12 @@ class ScriptsSitio(
                 g.importar(sitio) { mostrar() }
             }
         }
+        if (global) {
+            h.boton("🚫 Sitios sin scripts globales") {
+                h.cerrar()
+                ScriptsGlobales(act, paleta, g, p).mostrar()
+            }
+        }
         h.boton("📚 Todos mis scripts (de todos los sitios)") {
             h.cerrar()
             TodosScripts(act, paleta, g, p).mostrar()
