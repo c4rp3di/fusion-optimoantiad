@@ -14,7 +14,7 @@ enum class AccionMenu(val cierra: Boolean = true) {
     MEDIA, SEGUNDO_PLANO, LECTURA_VOZ,
     BARRA, INICIO_AJUSTES, OSCURECER(false), AHORRO(false),
     INSTALAR_APP, MOTOR, ARRANQUE, DEV_CAPTURA(false), COPIA, ACERCA, BUSCADOR,
-    COMPARTIR_REGLAS
+    COMPARTIR_REGLAS, SCRIPTS_GLOBALES, SCRIPTS_SITIO
 }
 
 /** Un botón de los accesos rápidos del menú. */
