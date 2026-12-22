@@ -1534,52 +1534,37 @@ class MainActivity : Activity() {
         }
     }
 
-    /** Candado: estado de la conexión y acciones rápidas del sitio, entre ellas silenciar la pestaña. */
+    /** Candado: lo que sale al pulsarlo lo elige el usuario (Aspecto › Interfaz de Optimo › Candado); el panel está en PanelCandado.kt. */
     private fun mostrarInfoSitio() {
         val p = actual ?: return
-        val estado = when {
-            p.appWeb -> "Archivo de este dispositivo abierto como aplicación web (almacenamiento y red)"
-            p.archivoLocal -> "Archivo de este dispositivo (sin conexión)"
-            p.sinConexion -> "Página guardada (sin conexión)"
-            p.privada -> "Pestaña privada"
-            p.inicio -> "Página de inicio de Optimo"
-            p.url.startsWith("https://") && ExcepcionesSsl.hayParaSitio(ExcepcionesSsl.clave(p.url), p.privada) ->
-                "Conexión cifrada, pero con un certificado no válido que autorizaste"
-            p.url.startsWith("https://") -> "Conexión segura (HTTPS)"
-            p.url.startsWith("http://") -> "Conexión sin cifrar (HTTP)"
-            else -> "Sin conexión"
-        }
-        val items = ArrayList<Pair<String, () -> Unit>>()
-        items.add(Pair(if (p.silenciada) "🔊 Activar el sonido de esta pestaña" else "🔇 Silenciar esta pestaña") {
-            alternarSilencio(p)
-        })
-        if (!p.privada && !p.inicio && !p.sinConexion && !p.appWeb && p.url.startsWith("http")) {
-            items.add(Pair(if (marcadaFondo(p)) "🔴 Dejar de mantener activa esta pestaña" else "🔴 Mantener activa con la pantalla bloqueada") {
-                alternarMantenerActiva()
-            })
-        }
-        if (!p.sinConexion && !p.appWeb && !p.inicio && p.url.startsWith("https://")) {
-            items.add(Pair("🔒 Certificado de la conexión…") { mostrarCertificado(p) })
-        }
-        if (!p.privada && !p.inicio && !p.appWeb && p.url.startsWith("http")) {
-            items.add(Pair("🛡 Privacidad de este sitio…") { abrirPrivacidad(CentroPrivacidad.SITIO, ReglasUsuario.clave(Omnibox.hostDe(p.url))) })
-        }
-        if (!p.privada && !p.inicio && !p.sinConexion && !p.appWeb && p.url.startsWith("http")) {
-            if (ReglasUsuario.bloqueaDominio(Omnibox.hostDe(p.url).lowercase())) {
-                items.add(Pair("✅ Desbloquear este sitio…") { desbloquearSitio(p) })
-            } else {
-                items.add(Pair("🚫 Bloquear este sitio…") { bloquearSitio(p) })
+        PanelCandado(this, paleta, ajustes, anfitrionCandado, p).mostrar()
+    }
+
+    private val anfitrionCandado = object : AnfitrionCandado, ConAviso by comun, ConCopia by comun, ConCompartir by comun {
+        override fun silenciar(p: Pestana) = alternarSilencio(p)
+        override fun mantenidaActiva(p: Pestana) = marcadaFondo(p)
+        override fun alternarMantenerActiva() = this@MainActivity.alternarMantenerActiva()
+        override fun certificado(p: Pestana) = mostrarCertificado(p)
+
+        override fun resumenCertificado(p: Pestana): String? {
+            val c: android.net.http.SslCertificate? = try {
+                p.web?.certificate
+            } catch (e: Exception) {
+                null
             }
+            if (c == null) return null
+            return "Certificado de " + nombreDn(c.issuedBy) + " · caduca " + fechaCert(c.validNotAfterDate)
         }
-        if (!p.inicio && p.url.isNotEmpty()) {
-            items.add(Pair("Copiar dirección") { copiar(p.url) })
-            items.add(Pair("Compartir página") { compartir(p.url) })
-        }
-        opciones(
-            estado + (if (marcadaFondo(p)) "\nMantenida activa en segundo plano" else "") +
-                (if (!p.inicio && p.url.isNotEmpty()) "\n" + Omnibox.hostDe(p.url) else ""),
-            items
-        )
+
+        override fun privacidadSitio(host: String) = abrirPrivacidad(CentroPrivacidad.SITIO, ReglasUsuario.clave(host))
+        override fun bloquear(p: Pestana) = bloquearSitio(p)
+        override fun desbloquear(p: Pestana) = desbloquearSitio(p)
+        override fun abrirProteccion() = alPulsarEscudo()
+        override fun abrirCentro() = this@MainActivity.abrirCentro()
+        override fun alternarEscritorio() = this@MainActivity.alternarEscritorio()
+        override fun personalizar(p: Pestana) = mostrarPersonalizarSitio(p)
+        override fun cargar(p: Pestana, url: String) = cargarEn(p, url)
+        override fun opciones(titulo: String, items: List<Pair<String, () -> Unit>>) = this@MainActivity.opciones(titulo, items)
     }
 
     private fun nombreDn(d: android.net.http.SslCertificate.DName?): String {
