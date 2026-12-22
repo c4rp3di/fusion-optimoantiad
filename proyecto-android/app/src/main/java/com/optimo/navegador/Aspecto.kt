@@ -165,6 +165,7 @@ class PanelAspecto(
         const val ACCESOS_INICIO = "accesos_inicio"
         const val ACCESOS_MENU = "accesos_menu"
         const val GESTOS = "gestos"
+        const val CANDADO = "candado"
         const val ANADIR = "anadir_boton"
         const val MOVER = "mover_boton"
         private val NOMBRES_OSCURO = listOf("auto", "siempre", "nunca", "claro")
@@ -204,7 +205,7 @@ class PanelAspecto(
 
     private fun atras() {
         when (pagina) {
-            BARRA, INICIO, ACCESOS_MENU, GESTOS -> ir(RAIZ)
+            BARRA, INICIO, ACCESOS_MENU, GESTOS, CANDADO -> ir(RAIZ)
             ANADIR, MOVER -> ir(BARRA)
             TEMAS, COLORES, ACCESOS_INICIO -> ir(INICIO)
             else -> {
@@ -232,6 +233,7 @@ class PanelAspecto(
             ACCESOS_INICIO -> pintarAccesosInicio()
             ACCESOS_MENU -> pintarAccesosMenu()
             GESTOS -> pintarGestos()
+            CANDADO -> pintarCandado()
             ANADIR -> pintarAnadir()
             MOVER -> pintarMover()
             else -> pintarRaiz()
@@ -372,6 +374,10 @@ class PanelAspecto(
             Gestos.cuantosActivos().toString() + "/" + Gestos.TODOS.size
         ) { ir(GESTOS) }
         hoja.fila("Pantalla de inicio", "Colores, accesos, buscador y título") { ir(INICIO) }
+        hoja.fila(
+            "Candado", "Qué datos y opciones salen al pulsar el candado: conexión, red, anonimato…",
+            OpcionesCandado.ids(ajustes).size.toString()
+        ) { ir(CANDADO) }
         hoja.seccion("Toque automático")
         hoja.interruptor("Mostrar aviso al tocar", "Un mensaje breve cada vez que Optimo toca un elemento por una regla de sitio", ajustes.toqueAviso) { v -> ajustes.toqueAviso = v }
         hoja.rotulo("Cómo se entera de que apareció")
@@ -472,6 +478,58 @@ class PanelAspecto(
         }
         hoja.boton("Restablecer los accesos", true) {
             ajustes.accesosMenu = ""
+            repintar()
+        }
+    }
+
+    // ---------------------------------------------------------------- candado
+
+    private fun pintarCandado() {
+        titulo("Candado")
+        hoja.nota(
+            "Elige qué sale al pulsar el candado de la barra: arriba, los datos; debajo, las opciones. Cada grupo se ordena por separado. " +
+                "Algunos elementos solo salen cuando la página lo permite (por ejemplo, el certificado solo en páginas HTTPS)."
+        )
+        val sel = ArrayList(OpcionesCandado.ids(ajustes))
+        for (info in listOf(true, false)) {
+            hoja.seccion(if (info) "Datos que se muestran arriba" else "Opciones")
+            val grupo = OpcionesCandado.CATALOGO.filter { it.info == info }.map { it.id }
+            val activos = sel.filter { grupo.contains(it) }
+            for (id in activos + grupo.filter { !sel.contains(it) }) {
+                val d = OpcionesCandado.CATALOGO.first { it.id == id }
+                val activo = sel.contains(id)
+                val pos = activos.indexOf(id)
+                hoja.filaOrden(
+                    d.icono + "  " + d.nombre, activo,
+                    activo && pos > 0, activo && pos < activos.size - 1,
+                    {
+                        val otro = activos[pos - 1]
+                        val a = sel.indexOf(id)
+                        val b = sel.indexOf(otro)
+                        sel[a] = otro
+                        sel[b] = id
+                        OpcionesCandado.guardar(ajustes, sel)
+                        repintar()
+                    },
+                    {
+                        val otro = activos[pos + 1]
+                        val a = sel.indexOf(id)
+                        val b = sel.indexOf(otro)
+                        sel[a] = otro
+                        sel[b] = id
+                        OpcionesCandado.guardar(ajustes, sel)
+                        repintar()
+                    },
+                    { v ->
+                        if (v) sel.add(id) else sel.remove(id)
+                        OpcionesCandado.guardar(ajustes, sel)
+                        repintar()
+                    }
+                )
+            }
+        }
+        hoja.boton("Restablecer el candado", true) {
+            ajustes.candadoOpciones = ""
             repintar()
         }
     }
