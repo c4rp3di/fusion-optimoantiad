@@ -456,7 +456,7 @@ class VistaScripts(
                 nombre.ellipsize = TextUtils.TruncateAt.END
                 tx.addView(nombre, LinearLayout.LayoutParams(MATCH, WRAP))
                 val cab = Userscripts.cabecera(r.js)
-                val detalle = (if (r.activa) "Activo" else "En pausa") + " · " + r.js.length + " caracteres" +
+                val detalle = (if (r.host == ReglasUsuario.GLOBAL) "🌍 Global · " else "") + (if (r.activa) "Activo" else "En pausa") + " · " + r.js.length + " caracteres" +
                     (if (cab.hay) " · " + Userscripts.resumenPaginas(cab) else "")
                 tx.addView(texto(detalle, 11f, paleta.tenue), LinearLayout.LayoutParams(MATCH, WRAP))
                 val est = estadoTexto(r)
