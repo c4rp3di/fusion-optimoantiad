@@ -337,6 +337,13 @@ class MotorAnuncios(contexto: Context, private val ajustes: Ajustes) {
     /** Nombre apto para una URL de fuente: solo letras y cifras, el resto guiones. */
     fun nombreFuente(t: String): String = t.lowercase().replace(Regex("[^a-z0-9]+"), "-").trim('-').take(40).ifEmpty { "script" }
 
+    /** @exclude del script; en un script global se suman los sitios donde el usuario no quiere scripts globales. */
+    private fun excluidos(r: ReglaJs, cab: CabeceraUserscript): List<String> =
+        if (r.host == ReglasUsuario.GLOBAL) cab.excludes + ReglasUsuario.sitiosSinGlobales().map { excluirSitio(it) } else cab.excludes
+
+    /** Patrón (expresión regular, formato «/…/i» de la plantilla) del sitio y sus subdominios; los sitios solo llevan letras, cifras, puntos y guiones. */
+    private fun excluirSitio(sitio: String): String = "/^https?:\\/\\/(?:[^\\/]+\\.)?" + sitio.replace(".", "\\.") + "(?::\\d+)?\\//i"
+
     fun guionJs(scripts: List<ReglaJs>, instalado: Boolean): List<String> {
         if (scripts.isEmpty()) return emptyList()
         val plantilla = leerTexto("script_propio.js")
@@ -352,7 +359,7 @@ class MotorAnuncios(contexto: Context, private val ajustes: Ajustes) {
                 .replace("__NOMBRE__", JSONObject.quote(r.titulo))
                 .replace("__MATCH__", JSONArray(cab.matches).toString())
                 .replace("__INCLUDE__", JSONArray(cab.includes).toString())
-                .replace("__EXCLUDE__", JSONArray(cab.excludes).toString())
+                .replace("__EXCLUDE__", JSONArray(excluidos(r, cab)).toString())
                 .replace("__ARRANQUE__", JSONObject.quote(Userscripts.arranque(cab)))
                 .replace("__FORZAR__", (!instalado).toString())
                 .replace("__FUENTE__", JSONObject.quote(fuente))
@@ -467,7 +474,8 @@ class MotorAnuncios(contexto: Context, private val ajustes: Ajustes) {
     private val canalRed = java.util.WeakHashMap<WebView, Set<String>>()
 
     /**
-     * Canal de la página hacia la app para GM_xmlhttpRequest: solo en los sitios con un script que pida red y declare @connect, nunca «*».
+     * Canal de la página hacia la app para GM_xmlhttpRequest: solo en los sitios con un script que pida red y declare @connect; «*» solo si
+     * el usuario instaló a propósito un script global que lo pide (cada mensaje lleva el testigo del script y la app lo vuelve a comprobar).
      * La app valida cada mensaje (testigo del script, @connect, sin red local); ver RedScripts. Si el sitio se añade luego a una pestaña
      * que ya tenía el canal, hace falta una pestaña nueva.
      */
@@ -516,8 +524,8 @@ class MotorAnuncios(contexto: Context, private val ajustes: Ajustes) {
                 lista.add(WebViewCompat.addDocumentStartJavaScript(web, js, reglasDeOrigen(h)))
             } catch (e: Exception) { }
         }
-        // Scripts propios por sitio: el origen de cada sitio cubre también sus subdominios.
-        for (h in ReglasUsuario.hostsConReglas()) {
+        // Scripts propios por sitio (el origen de cada sitio cubre también sus subdominios) y los globales («*»: todas las páginas).
+        for (h in ReglasUsuario.hostsConScripts()) {
             for (js in guionJs(ReglasUsuario.jsDe(h), true)) {
                 try {
                     lista.add(WebViewCompat.addDocumentStartJavaScript(web, js, reglasDeOrigen(h)))
