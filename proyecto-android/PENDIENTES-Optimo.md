@@ -1,6 +1,6 @@
 # Pendientes de Optimo y Optimo Play
 
-Estado a **1.95.1**. Reescrito a partir del diario por versiones (conservado en `docs/historial-pendientes.md`) y contrastado con el código.
+Estado a **1.95.2**. Reescrito a partir del diario por versiones (conservado en `docs/historial-pendientes.md`) y contrastado con el código.
 El historial de lo hecho está en el README. Cuatro bloques: **1** por probar en el móvil, **2** pendiente, **3** decidido no hacer, **4** retirado por estar hecho.
 Mientras no haya SDK en el entorno de trabajo, el Kotlin se comprueba con `pruebas/estatica/verificar.py` y el JS con Playwright (`pruebas/`); nada de eso sustituye a compilar y probar en el móvil.
 
@@ -45,6 +45,7 @@ Tacha lo que ya hayas visto funcionar. Si algo falla, el apartado entre parénte
 - [ ] «Al abrir Optimo» en los dos modos con varias pestañas; abrir un enlace desde otra app con «pantalla de inicio» (sin pestaña de inicio de más) y con el guardado de pestañas apagado.
 
 - [ ] 1.91 (sin compilar): flecha del buscador en el inicio: elegir YouTube y buscar; volver atrás y comprobar que vuelve el predeterminado; el menú se cierra al tocar fuera.
+- [ ] 1.95.2 (sin compilar): Con Tor activo, pausa el bloqueo en un sitio («Ver sin protección») y pasa la Autoprueba con «Bloqueo: pausado» y «Proxy: Tor»: «WebRTC desactivado» y «WebRTC y tu IP» deben salir OK (antes fallaban). Sin proxy, la pausa sigue apagando todo (WebRTC existe).
 - [ ] 1.95.1 (sin compilar): **a)** Activa «Conectar o desconectar Tor (un toque)» en Candado › Opciones. **b)** Sin proxy: el candado muestra «Conectar Tor»; al pulsar, avisa «Conectando Tor…» y las páginas esperan. **c)** Ya conectado, el candado muestra «Desconectar Tor»; al pulsar, OptimoTor se apaga y la conexión vuelve a ser directa. **d)** Mientras conecta sale «Cancelar la conexión de Tor». **e)** Con un proxy propio, sale «Desconectar el proxy (…)».
 - [ ] 1.95.0 (sin compilar): **a)** Sin tocar nada, pulsar el candado muestra lo mismo que antes. **b)** Aspecto › Interfaz de Optimo › Candado: salen «Datos que se muestran arriba» (8) y «Opciones» (14), con ▲ ▼ e interruptor; «Restablecer el candado» vuelve a lo de antes. **c)** Activa «Proxy, Tor y VPN», «Bloqueos en esta página», «Certificado» y «Huella digital»: al pulsar el candado en una web https salen en el panel (con proxy elegido, también el nombre del proxy y el estado de OptimoTor). **d)** Activa «Comprobar mi IP y país»: sale la pantalla «Tu salida a internet». **e)** En una página http (no https) «Abrir la versión segura (HTTPS)» recarga con https; en una https no sale. **f)** Quita todos los elementos: el panel avisa de dónde volver a añadirlos. **g)** En la pantalla de inicio o en una pestaña privada no salen las opciones que no aplican (certificado, bloquear…).
 - [ ] 1.94.1 (sin compilar): Aspecto › Accesos rápidos del menú: se pueden elegir hasta 12 (el aviso dice «Máximo 12 botones»), salen los 9 nuevos (Mantener activa, Guardar como, Ahorro, Instalar, Listas, Rastreo, Privacidad, Scripts, Globales) y el menú los pinta en 3 filas de 4. Con 12 elegidos, todo cabe sin recortes en la pantalla del móvil.
