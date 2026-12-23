@@ -1610,3 +1610,8 @@ Para que una pestaña (p. ej. un cuaderno de Colab con una celda en marcha) siga
 - **Opciones nuevas**: Protección de este sitio, Anonimato (abre el centro de protección), Comprobar mi IP y país, Abrir la versión segura (HTTPS; solo en páginas http), Versión de escritorio, Personalizar este sitio y Copiar solo el dominio. Se ordenan y se activan o quitan con ▲ ▼ y el interruptor; datos y opciones se ordenan por separado.
 - Cada elemento solo sale cuando tiene sentido en esa página (el certificado, solo en HTTPS; «mantener activa» y «bloquear», solo en webs normales…).
 - Código nuevo en `OpcionesCandado.kt` (catálogo y elección) y `PanelCandado.kt` (el panel y su interfaz `AnfitrionCandado`); `MainActivity.mostrarInfoSitio` solo lo abre. El buscador tiene la entrada «Candado: qué sale al pulsarlo».
+
+## 1.95.1 — Candado: conectar y desconectar Tor con un toque
+
+- Opción nueva del candado, «Conectar o desconectar Tor (un toque)» (Aspecto › Interfaz de Optimo › Candado › Opciones; viene desactivada). Sin proxy sale «🧅 Conectar Tor»: elige Tor (SOCKS) y lo conecta con OptimoTor (o avisa si hay que abrir Orbot). Con Tor elegido sale «🧅 Desconectar Tor» (mientras conecta, «Cancelar la conexión de Tor»); con otro proxy, «Desconectar el proxy (…)». Quitar el proxy apaga OptimoTor si la encendió Optimo.
+- Reutiliza `aplicarAnonimato()` del centro de protección (nueva función `AnfitrionCandado.alternarTor`), así que el comportamiento es idéntico al de elegir el proxy a mano.
