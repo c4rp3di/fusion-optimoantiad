@@ -45,6 +45,7 @@ object BuscadorMenu {
             e("Cerrar Optimo", "Menú", "⏻", "salir apagar", AccionMenu.SALIR),
             e("Ocultar un elemento", "Menú", "👆", "quitar banner anuncio tocar", AccionMenu.OCULTAR_ELEMENTO),
             e("Quitar capa que tapa la página", "Menú", "🧹", "overlay capa cookies cartel", AccionMenu.QUITAR_CAPA),
+            e("Correo temporal", "Menú", "✉", "email desechable duckmail guerrilla codigo verificacion registro regex", AccionMenu.CORREO_TEMPORAL),
             // Protección
             e("Protección", "Menú", "🛡", "escudo bloqueo anuncios rastreadores adblock centro", AccionMenu.CENTRO),
             e("Protección en este sitio", "Protección", "🛡", "pausar escudo sitio tecnicas ventanas emergentes cookies terceros", AccionMenu.PROTECCION_PAGINA),
