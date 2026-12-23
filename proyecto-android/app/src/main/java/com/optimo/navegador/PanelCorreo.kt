@@ -68,7 +68,7 @@ class PanelCorreo(
             tag = host
             elevation = 24f
         }
-        caja.addView(TextView(act).apply { text = "¿Registrarte con correo desechable?" })
+        caja.addView(TextView(act).apply { text = "¿Usar un correo desechable?" })
         val fila = LinearLayout(act)
         fun boton(t: String, f: () -> Unit) = fila.addView(
             Button(act).apply { text = t; setOnClickListener { quitarAviso(); f() } },
@@ -80,7 +80,7 @@ class PanelCorreo(
         boton("Nunca aquí") { prefs.edit().putStringSet("no", prefs.getStringSet("no", emptySet())!! + host).apply() }
         caja.addView(fila)
         act.findViewById<ViewGroup>(android.R.id.content)
-            .addView(caja, FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM))
+            .addView(caja, FrameLayout.LayoutParams(-1, -2, Gravity.TOP))
         aviso = caja
     }
 
