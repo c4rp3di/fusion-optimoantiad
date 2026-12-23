@@ -1561,6 +1561,15 @@ class MainActivity : Activity() {
         override fun desbloquear(p: Pestana) = desbloquearSitio(p)
         override fun abrirProteccion() = alPulsarEscudo()
         override fun abrirCentro() = this@MainActivity.abrirCentro()
+
+        override fun alternarTor() {
+            val quitar = ajustes.anonProxy.trim().isNotEmpty()
+            ajustes.anonProxy = if (quitar) "" else Anonimato.PROXY_TOR_SOCKS
+            // Es la misma ruta que el centro de protección: aplica el proxy, conecta o apaga OptimoTor y avisa.
+            anfitrion.aplicarAnonimato()
+            if (quitar) toast("Proxy desactivado: conexión directa. Recarga las páginas abiertas")
+        }
+
         override fun alternarEscritorio() = this@MainActivity.alternarEscritorio()
         override fun personalizar(p: Pestana) = mostrarPersonalizarSitio(p)
         override fun cargar(p: Pestana, url: String) = cargarEn(p, url)
