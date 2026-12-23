@@ -44,16 +44,19 @@ class Buzon(val proveedor: String, val direccion: String, private val credencial
                 return Buzon(proveedor, o.getString("email_addr"), URLEncoder.encode(o.getString("sid_token"), "UTF-8"))
             }
             val dominio = dominioMailTm() ?: run { Thread.sleep(1500); dominioMailTm() }
-                ?: throw java.io.IOException("Mail.tm no ofrece ningún dominio ahora mismo")
+                ?: throw java.io.IOException("Mail.tm no ofrece ningún dominio. Respondió: $ultimaRespuesta")
             val dir = "u" + UUID.randomUUID().toString().replace("-", "").take(12) + "@" + dominio
             val datos = JSONObject().put("address", dir).put("password", UUID.randomUUID().toString()).toString()
             pedir("$TM/accounts", datos)
             return Buzon(proveedor, dir, JSONObject(pedir("$TM/token", datos)).getString("token"))
         }
 
+        @Volatile private var ultimaRespuesta = ""
+
         /** Admite la lista como array o como colección Hydra. */
         private fun dominioMailTm(): String? {
             val r = pedir("$TM/domains?page=1").trim()
+            ultimaRespuesta = r.take(300)
             val a = if (r.startsWith("[")) JSONArray(r) else JSONObject(r).optJSONArray("hydra:member") ?: return null
             return (0 until a.length()).map { a.getJSONObject(it) }
                 .firstOrNull { it.optBoolean("isActive", true) && !it.optBoolean("isPrivate") }?.optString("domain")?.ifBlank { null }
