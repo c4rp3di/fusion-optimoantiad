@@ -5,4 +5,6 @@ var d=[e.type,e.name,e.id,e.autocomplete,e.placeholder,e.getAttribute('aria-labe
 if(!/e-?mail|correo/.test(d))return false;
 var f=e.form||e.getRootNode();
 var claves=[].filter.call(f.querySelectorAll('input[type=password]'),function(p){return p.offsetParent!==null&&p.autocomplete!=='new-password'});
-return claves.length!==1})()
+if(claves.length!==1)return true;
+var s=[location.pathname+location.search,document.title].concat([].map.call(document.querySelectorAll('h1,h2'),function(x){return x.textContent}),[].map.call(f.querySelectorAll('button[type=submit],input[type=submit]'),function(x){return x.textContent||x.value})).join(' ');
+return /regist|sign.?up|create.?account|crear.{0,8}cuenta|cree.{0,8}cuenta|creaci[oó]n.{0,12}cuenta|alta.{0,6}(cliente|usuario)/i.test(s)})()
