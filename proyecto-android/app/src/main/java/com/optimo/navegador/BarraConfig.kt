@@ -109,6 +109,7 @@ object BarraConfig {
         ElementoBarra("scripts_sitio", "Scripts de este sitio", "📜", 36, G_HERR, AccionMenu.SCRIPTS_SITIO),
         ElementoBarra("scripts_globales", "Scripts globales (todos los sitios)", "🌍", 36, G_HERR, AccionMenu.SCRIPTS_GLOBALES),
 
+        ElementoBarra("correo", "Correo temporal", "✉", 36, G_OPTIMO, AccionMenu.CORREO_TEMPORAL),
         ElementoBarra("buscatodo", "Buscador universal (pestañas, marcadores, historial, ajustes…)", "🔍", 36, G_OPTIMO, AccionMenu.BUSCADOR),
         ElementoBarra("centro", "Centro de protección", "🔰", 36, G_OPTIMO, AccionMenu.CENTRO),
         ElementoBarra("aspecto", "Aspecto y barras", "🎨", 36, G_OPTIMO, AccionMenu.ASPECTO),
