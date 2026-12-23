@@ -16,6 +16,9 @@ interface AnfitrionCandado : ConAviso, ConCopia, ConCompartir {
     fun desbloquear(p: Pestana)
     fun abrirProteccion()
     fun abrirCentro()
+
+    /** Un toque: con proxy elegido lo quita (y apaga OptimoTor si la encendió Optimo); sin proxy elige Tor (SOCKS) y lo conecta. */
+    fun alternarTor()
     fun alternarEscritorio()
     fun personalizar(p: Pestana)
     fun cargar(p: Pestana, url: String)
@@ -107,6 +110,7 @@ class PanelCandado(
         "copiar" -> if (!p.inicio && p.url.isNotEmpty()) Pair("Copiar dirección") { g.copiar(p.url) } else null
         "compartir" -> if (!p.inicio && p.url.isNotEmpty()) Pair("Compartir página") { g.compartir(p.url) } else null
         "proteccion" -> if (web) Pair("🛡 Protección de este sitio…") { g.abrirProteccion() } else null
+        "tor" -> opcionTor()
         "anonimato" -> Pair("🧅 Anonimato: proxy, Tor y huella digital…") { g.abrirCentro() }
         "ip" -> Pair("📍 Comprobar mi IP y país") { comprobarIp() }
         "https" -> if (web && http) Pair("🔁 Abrir la versión segura (HTTPS)") { g.cargar(p, "https://" + p.url.removePrefix("http://")) } else null
@@ -114,6 +118,19 @@ class PanelCandado(
         "personalizar" -> if (web) Pair("🎛 Personalizar este sitio…") { g.personalizar(p) } else null
         "copiar_dominio" -> if (web) Pair("Copiar solo el dominio") { g.copiar(host) } else null
         else -> null
+    }
+
+    /** «Conectar Tor» si no hay proxy; «Desconectar» (o «Cancelar», mientras conecta) si lo hay. Siempre el mismo toque. */
+    private fun opcionTor(): Pair<String, () -> Unit> {
+        val proxy = ajustes.anonProxy.trim()
+        val esTor = proxy == Anonimato.PROXY_TOR_HTTP || proxy == Anonimato.PROXY_TOR_SOCKS
+        val texto = when {
+            proxy.isEmpty() -> "🧅 Conectar Tor"
+            esTor && OptimoTorControl.estado == OptimoTorControl.INICIANDO -> "🧅 Cancelar la conexión de Tor"
+            esTor -> "🧅 Desconectar Tor"
+            else -> "🧅 Desconectar el proxy (" + Anonimato.nombreProxy(proxy) + ")"
+        }
+        return Pair(texto) { g.alternarTor() }
     }
 
     /** Pide a un servicio de IP la dirección y el país con que sale la red propia de Optimo (con el proxy, debe salir el del proxy). */
