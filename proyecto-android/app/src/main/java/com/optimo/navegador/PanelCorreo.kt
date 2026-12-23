@@ -42,10 +42,17 @@ class PanelCorreo(
         override fun run() {
             val w = web()
             val host = host(w)
-            if (aviso != null && aviso?.tag != host) quitarAviso()
-            if (w != null && host != null && aviso == null && prefs.getBoolean("avisar", true) && host !in descartados &&
+            val url = w?.url
+            // El aviso pertenece a una dirección concreta: al volver atrás o navegar, desaparece.
+            if (aviso != null && aviso?.tag != url) quitarAviso()
+            if (w != null && url != null && host != null && prefs.getBoolean("avisar", true) && host !in descartados &&
                 host !in prefs.getStringSet("no", emptySet())!!
-            ) w.evaluateJavascript(js) { if (it == "true" && aviso == null && web() === w) mostrarAviso(host) }
+            ) w.evaluateJavascript(js) {
+                // También se quita si el campo deja de estar enfocado o desaparece sin cambiar la dirección.
+                if (web() === w && w.url == url) {
+                    if (it != "true") quitarAviso() else if (aviso == null) mostrarAviso(host, url)
+                }
+            } else quitarAviso()
             h.postDelayed(this, 1500)
         }
     }
@@ -60,12 +67,12 @@ class PanelCorreo(
         aviso = null
     }
 
-    private fun mostrarAviso(host: String) {
+    private fun mostrarAviso(host: String, url: String) {
         val caja = LinearLayout(act).apply {
             orientation = LinearLayout.VERTICAL
             setBackgroundColor(paleta().campo)
             setPadding(24, 24, 24, 24)
-            tag = host
+            tag = url
             elevation = 24f
         }
         caja.addView(TextView(act).apply { text = "¿Usar un correo desechable?" })
