@@ -74,7 +74,7 @@ class PanelCorreo(
             Button(act).apply { text = t; setOnClickListener { quitarAviso(); f() } },
             LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
         )
-        boton(Buzon.MAILTM) { crear(Buzon.MAILTM) }
+        boton(Buzon.DUCK) { crear(Buzon.DUCK) }
         boton(Buzon.GUERRILLA) { crear(Buzon.GUERRILLA) }
         boton("Ahora no") { descartados.add(host) }
         boton("Nunca aquí") { prefs.edit().putStringSet("no", prefs.getStringSet("no", emptySet())!! + host).apply() }
@@ -97,7 +97,7 @@ class PanelCorreo(
                 if (mio != turno || act.isDestroyed) return@post
                 val b = r.getOrNull()
                 if (b == null) {
-                    val otro = if (proveedor == Buzon.MAILTM) Buzon.GUERRILLA else Buzon.MAILTM
+                    val otro = if (proveedor == Buzon.DUCK) Buzon.GUERRILLA else Buzon.DUCK
                     DialogoHoja(act, paleta(), oculto).setTitle("$proveedor no responde")
                         .setMessage(r.exceptionOrNull()?.message)
                         .setPositiveButton("Probar $otro") { _, _ -> crear(otro) }
@@ -147,12 +147,12 @@ class PanelCorreo(
     fun abrir() {
         val activo = prefs.getBoolean("avisar", true)
         val opciones = arrayOf<CharSequence>(
-            "Nueva dirección Mail.tm", "Nueva dirección Guerrilla", "Ver último correo" + (buzon?.let { " (${it.direccion})" } ?: ""),
+            "Nueva dirección DuckMail", "Nueva dirección Guerrilla", "Ver último correo" + (buzon?.let { " (${it.direccion})" } ?: ""),
             "Editar regex del código", if (activo) "Desactivar aviso en registros" else "Activar aviso en registros"
         )
         DialogoHoja(act, paleta(), privada()).setTitle("Correo temporal").setItems(opciones) { _, i ->
             when (i) {
-                0 -> crear(Buzon.MAILTM)
+                0 -> crear(Buzon.DUCK)
                 1 -> crear(Buzon.GUERRILLA)
                 2 -> DialogoHoja(act, paleta(), privada()).setTitle("Último correo")
                     .setMessage(ultimoTexto.ifEmpty { "Aún no ha llegado nada" }.take(5000)).setPositiveButton("Cerrar", null).show()
