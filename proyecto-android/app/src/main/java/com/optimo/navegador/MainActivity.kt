@@ -158,6 +158,7 @@ class MainActivity : Activity() {
     }
 
     private lateinit var paleta: Paleta
+    private val correo by lazy { PanelCorreo(this, { paleta }, { actual?.web }, { actual?.privada == true }) }
     private lateinit var ajustes: Ajustes
     private lateinit var anuncios: MotorAnuncios
     private lateinit var anonimato: Anonimato
@@ -292,6 +293,7 @@ class MainActivity : Activity() {
     override fun onResume() {
         super.onResume()
         toqueAuto.iniciar()
+        correo.reanudar()
         anuncios.alSenalToque = { v -> toqueAuto.senal(v) }
         RedScripts.acciones = accionesScripts
         toqueAuto.revisarYa()
@@ -334,6 +336,7 @@ class MainActivity : Activity() {
     override fun onPause() {
         super.onPause()
         toqueAuto.parar()
+        correo.pausar()
         manejadorSonando.removeCallbacks(sondeoSonido)
         marcarFondo(true)
         iniciarSegundoPlano()
@@ -2893,6 +2896,7 @@ class MainActivity : Activity() {
                 if (p != null && !p.inicio && p.url.startsWith("http")) controlCopia.compartirSitio(ReglasUsuario.clave(Omnibox.hostDe(p.url)))
                 else toast("Abre primero una página web")
             }
+            AccionMenu.CORREO_TEMPORAL -> correo.abrir()
             AccionMenu.HERRAMIENTAS -> herramientas.alternar()
             AccionMenu.REPRODUCIR_MEDIO -> {
                 val medio = p?.medioDetectado
