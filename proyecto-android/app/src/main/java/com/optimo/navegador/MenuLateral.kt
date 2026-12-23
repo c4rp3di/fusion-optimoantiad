@@ -10,7 +10,7 @@ enum class AccionMenu(val cierra: Boolean = true) {
     PROTECCION_PAGINA, CENTRO, PRIVACIDAD, ASPECTO, OCULTAR_ELEMENTO, QUITAR_CAPA, PESTANAS,
     BUSCAR_PAGINA, LEER, ESCRITORIO(false), MANTENER_ACTIVA(false), PANTALLA, GUARDAR_SIN_CONEXION, EXPORTAR_PAGINA, BUSCAR_ENLACES, RASTREAR, VER_RASTREO,
     CARGAR_IMAGENES, PERSONALIZAR, HERRAMIENTAS, REPRODUCIR_MEDIO, GUARDAR_MEDIO, ABRIR_MEGA,
-    PAGINAS_GUARDADAS, APPS_LOCALES, LISTAS_ENLACES, REABRIR, CERRAR_TODAS, SALIR,
+    CORREO_TEMPORAL, PAGINAS_GUARDADAS, APPS_LOCALES, LISTAS_ENLACES, REABRIR, CERRAR_TODAS, SALIR,
     MEDIA, SEGUNDO_PLANO, LECTURA_VOZ,
     BARRA, INICIO_AJUSTES, OSCURECER(false), AHORRO(false),
     INSTALAR_APP, MOTOR, ARRANQUE, DEV_CAPTURA(false), COPIA, ACERCA, BUSCADOR,
@@ -357,6 +357,7 @@ class MenuLateral(
                 hoja.fila("Conservar este sitio", "Que los borrados globales no le afecten", Conservar.resumen(ajustes.conservadoDe(host)), icono = "🔒") { ir(CONSERVAR) }
             }
         }
+        hoja.fila("Correo temporal", icono = "✉") { hacer(AccionMenu.CORREO_TEMPORAL) }
         if (conPagina) hoja.fila("Herramientas de desarrollo", icono = "🛠") { hacer(AccionMenu.HERRAMIENTAS) }
         hoja.fila("Ir a la pantalla de inicio", icono = "⌂") { hacer(AccionMenu.IR_INICIO) }
     }
