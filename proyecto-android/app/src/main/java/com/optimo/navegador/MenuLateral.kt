@@ -41,6 +41,7 @@ object AccesosMenu {
         AccesoMenu(AccionMenu.PANTALLA, "⛶", "Completa", "Pantalla completa"),
         AccesoMenu(AccionMenu.IR_INICIO, "⌂", "Inicio", "Ir a la pantalla de inicio"),
         AccesoMenu(AccionMenu.PERSONALIZAR, "🎛", "Personalizar", "Personalizar este sitio"),
+        AccesoMenu(AccionMenu.CORREO_TEMPORAL, "✉", "Correo", "Correo temporal"),
         AccesoMenu(AccionMenu.HERRAMIENTAS, "🛠", "Desarrollo", "Herramientas de desarrollo"),
         AccesoMenu(AccionMenu.ESCRITORIO, "🖥", "Escritorio", "Versión de escritorio (activar o quitar)"),
         AccesoMenu(AccionMenu.OSCURECER, "🌙", "Oscurecer", "Oscurecer las páginas (activar o quitar)"),
