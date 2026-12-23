@@ -4,6 +4,7 @@ import android.app.Activity
 
 /** Lo que el panel del candado necesita de MainActivity. */
 interface AnfitrionCandado : ConAviso, ConCopia, ConCompartir {
+    fun correoTemporal()
     fun silenciar(p: Pestana)
     fun mantenidaActiva(p: Pestana): Boolean
     fun alternarMantenerActiva()
@@ -116,6 +117,7 @@ class PanelCandado(
         "https" -> if (web && http) Pair("🔁 Abrir la versión segura (HTTPS)") { g.cargar(p, "https://" + p.url.removePrefix("http://")) } else null
         "escritorio" -> if (web) Pair("🖥 Versión de escritorio (sí / no)") { g.alternarEscritorio() } else null
         "personalizar" -> if (web) Pair("🎛 Personalizar este sitio…") { g.personalizar(p) } else null
+        "correo" -> Pair("✉ Correo temporal…") { g.correoTemporal() }
         "copiar_dominio" -> if (web) Pair("Copiar solo el dominio") { g.copiar(host) } else null
         else -> null
     }
