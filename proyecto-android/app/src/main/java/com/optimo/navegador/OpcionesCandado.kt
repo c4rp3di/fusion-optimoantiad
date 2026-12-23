@@ -31,6 +31,7 @@ object OpcionesCandado {
         ElementoCandado("copiar", "Copiar la dirección", "⧉", false),
         ElementoCandado("compartir", "Compartir la página", "⤴", false),
         ElementoCandado("proteccion", "Protección de este sitio (escudo)", "🛡", false),
+        ElementoCandado("tor", "Conectar o desconectar Tor (un toque)", "🧅", false),
         ElementoCandado("anonimato", "Anonimato: proxy, Tor y huella digital", "🧅", false),
         ElementoCandado("ip", "Comprobar mi IP y país", "📍", false),
         ElementoCandado("https", "Abrir la versión segura (HTTPS)", "🔁", false),
