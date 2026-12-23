@@ -1544,6 +1544,7 @@ class MainActivity : Activity() {
     }
 
     private val anfitrionCandado = object : AnfitrionCandado, ConAviso by comun, ConCopia by comun, ConCompartir by comun {
+        override fun correoTemporal() = correo.abrir()
         override fun silenciar(p: Pestana) = alternarSilencio(p)
         override fun mantenidaActiva(p: Pestana) = marcadaFondo(p)
         override fun alternarMantenerActiva() = this@MainActivity.alternarMantenerActiva()
