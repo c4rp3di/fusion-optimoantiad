@@ -37,6 +37,7 @@ object OpcionesCandado {
         ElementoCandado("https", "Abrir la versión segura (HTTPS)", "🔁", false),
         ElementoCandado("escritorio", "Versión de escritorio (sí / no)", "🖥", false),
         ElementoCandado("personalizar", "Personalizar este sitio", "🎛", false),
+        ElementoCandado("correo", "Correo temporal", "✉", false),
         ElementoCandado("copiar_dominio", "Copiar solo el dominio", "⧉", false)
     )
 
