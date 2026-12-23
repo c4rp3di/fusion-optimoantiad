@@ -31,7 +31,7 @@ import java.util.concurrent.Executor
  *  4. **Proxy o Tor** ([Ajustes.anonProxy]): el WebView sale por el proxy ([ProxyController]) y TODA la red propia de Optimo (descargas, rastreador,
  *     miniaturas, scripts, listas, visor) también, porque pasa por [ClienteSeguro]. Falla cerrado: sin proxy disponible no se navega ni se
  *     descarga por la conexión directa. El nombre lo resuelve el proxy (sin DNS local), lo que también permite las direcciones .onion con Tor.
- *  5. «Ver sin protección» en un sitio (pausa de [ProteccionSitio]) apaga el script en ese sitio.
+ *  5. «Ver sin protección» en un sitio (pausa de [ProteccionSitio]) apaga el script en ese sitio; con proxy configurado, WebRTC sigue desactivado (1.95.2).
  */
 class Anonimato(private val ajustes: Ajustes) {
 
@@ -318,6 +318,7 @@ class Anonimato(private val ajustes: Ajustes) {
             .replace("__NIVEL__", nivel.toString())
             .replace("__SEMILLA__", semilla.toString())
             .replace("__WEBRTC__", if (sinWebrtc) "true" else "false")
+            .replace("__PROXY__", if (configurado) "true" else "false")
             .replace("__TZ__", JSONObject.quote(region?.first ?: ""))
             .replace("__LANG__", JSONObject.quote(region?.second ?: ""))
         try {
@@ -327,15 +328,18 @@ class Anonimato(private val ajustes: Ajustes) {
 }
 
 private const val GUION = """(function(){
-var PAUSA=__PAUSA__,NIVEL=__NIVEL__,SEMILLA=__SEMILLA__,SIN_WEBRTC=__WEBRTC__,TZ=__TZ__,LANG=__LANG__;
+var PAUSA=__PAUSA__,NIVEL=__NIVEL__,SEMILLA=__SEMILLA__,SIN_WEBRTC=__WEBRTC__,TZ=__TZ__,LANG=__LANG__,PROXY=__PROXY__,PAUSADO=false;
 try{var h=(location.hostname||'').toLowerCase().replace(/^www\./,'');
-for(var i=0;i<PAUSA.length;i++){if(h===PAUSA[i]||h.endsWith('.'+PAUSA[i]))return;}}catch(e){}
+for(var i=0;i<PAUSA.length;i++){if(h===PAUSA[i]||h.endsWith('.'+PAUSA[i])){PAUSADO=true;break;}}}catch(e){}
+// «Ver sin protección» apaga el script en ese sitio, salvo WebRTC con proxy: sin él la página vería tu IP real aunque salgas por Tor.
+if(PAUSADO&&!PROXY)return;
 function def(o,n,get){try{Object.defineProperty(o,n,{get:get,configurable:true,enumerable:true});}catch(e){}}
 function rng(s){return function(){s|=0;s=s+0x6D2B79F5|0;var t=Math.imul(s^s>>>15,1|s);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
 try{
 if(SIN_WEBRTC){['RTCPeerConnection','webkitRTCPeerConnection','RTCSessionDescription','RTCIceCandidate'].forEach(function(n){
 try{Object.defineProperty(window,n,{value:undefined,configurable:true,writable:true});}catch(e){}});}
 }catch(e){}
+if(PAUSADO)return;
 var N=Navigator.prototype;
 try{
 if(LANG){
