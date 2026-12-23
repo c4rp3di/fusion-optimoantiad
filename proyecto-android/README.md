@@ -1615,3 +1615,14 @@ Para que una pestaña (p. ej. un cuaderno de Colab con una celda en marcha) siga
 
 - Opción nueva del candado, «Conectar o desconectar Tor (un toque)» (Aspecto › Interfaz de Optimo › Candado › Opciones; viene desactivada). Sin proxy sale «🧅 Conectar Tor»: elige Tor (SOCKS) y lo conecta con OptimoTor (o avisa si hay que abrir Orbot). Con Tor elegido sale «🧅 Desconectar Tor» (mientras conecta, «Cancelar la conexión de Tor»); con otro proxy, «Desconectar el proxy (…)». Quitar el proxy apaga OptimoTor si la encendió Optimo.
 - Reutiliza `aplicarAnonimato()` del centro de protección (nueva función `AnfitrionCandado.alternarTor`), así que el comportamiento es idéntico al de elegir el proxy a mano.
+
+## Herramienta: Autoprueba de Optimo (`pruebas/autoprueba/`)
+
+- `Autoprueba-Optimo.html`: batería automática de pruebas que se abre en Optimo y genera un informe copiable (anonimato, bloqueos, cookies, almacenamiento, voz, scripts de usuario y enlaces limpios). Guía en `pruebas/autoprueba/LEEME.md`; la prueba de la propia página, en `probar_autoprueba.py`.
+
+## 1.95.2 — Con proxy, «Ver sin protección» ya no deja ver tu IP por WebRTC
+
+- **Hallazgo de la Autoprueba** (con Tor activo y el bloqueo pausado en el sitio): la página seguía viendo tus IP reales por WebRTC (IPv4 e IPv6) aunque el servidor viera la salida de Tor. Causa: la pausa de un sitio apagaba todo el script de anonimato, también la parte que quita WebRTC.
+- **Arreglo** (`GUION` en `Anonimato.kt`): con proxy configurado, WebRTC sigue desactivado en un sitio pausado; el resto del script (huella, región…) sí se apaga como antes. Sin proxy, la pausa lo apaga todo igual que siempre (así siguen funcionando las videollamadas en un sitio pausado).
+- Prueba: `pruebas/scripts/probar_webrtc_pausa.py` ejecuta el script real en Chromium con y sin pausa y con y sin proxy.
+- La Autoprueba ya no espera protección de huella cuando indicas «Bloqueo: pausado» (la pausa también apaga la huella, a propósito); sí sigue exigiendo WebRTC desactivado con proxy.
