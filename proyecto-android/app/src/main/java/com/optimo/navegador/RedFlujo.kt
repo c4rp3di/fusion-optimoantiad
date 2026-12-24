@@ -27,18 +27,22 @@ class RedFlujo(private val ua: String?, private val referer: String?, private va
     /** Abre [url] y devuelve la conexión ya con respuesta (el código es 200 o 206 si se pidió un rango). */
     fun abrir(url: String, rango: String?): HttpURLConnection {
         var actual = url
+        var huboHttps = false
         for (salto in 0..5) {
             val u = URL(actual)
             val host = u.host.lowercase()
-            if (u.protocol != "https" && !(u.protocol == "http" && permitirHttp)) throw ErrorFlujo("Dirección sin cifrar no permitida")
+            val cifrada = u.protocol == "https"
+            if (!cifrada && (huboHttps || !(u.protocol == "http" && permitirHttp))) throw ErrorFlujo("Dirección sin cifrar no permitida")
+            if (cifrada) huboHttps = true
             if (!RedSegura.permitido(host, hostOrigen)) throw ErrorFlujo("Dirección de la red local bloqueada")
             val c = ClienteSeguro.abrir(actual, hostOrigen)
             c.instanceFollowRedirects = false
             c.connectTimeout = 15000
             c.readTimeout = 30000
             if (!ua.isNullOrEmpty()) c.setRequestProperty("User-Agent", ua)
-            if (!referer.isNullOrEmpty()) c.setRequestProperty("Referer", referer)
-            if (origen != null) c.setRequestProperty("Origin", origen)
+            val exponeHttps = !cifrada && referer?.startsWith("https://") == true
+            if (!referer.isNullOrEmpty() && !exponeHttps) c.setRequestProperty("Referer", referer)
+            if (origen != null && !exponeHttps) c.setRequestProperty("Origin", origen)
             if (!cookie.isNullOrEmpty() && host == hostOrigen) c.setRequestProperty("Cookie", cookie)
             c.setRequestProperty("Accept", "*/*")
             c.setRequestProperty("Accept-Encoding", "identity")
