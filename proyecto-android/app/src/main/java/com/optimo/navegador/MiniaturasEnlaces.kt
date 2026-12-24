@@ -206,7 +206,7 @@ class MiniaturasEnlaces(
                 c.instanceFollowRedirects = false
                 c.setRequestProperty("User-Agent", ua)
                 c.setRequestProperty("Accept", "image/avif,image/webp,image/*;q=0.8,*/*;q=0.3")
-                if (referencia.startsWith("http")) c.setRequestProperty("Referer", referencia)
+                PoliticaRed.referer(referencia, url)?.let { c.setRequestProperty("Referer", it) }
                 val codigo = c.responseCode
                 if (codigo in 301..308 && codigo != 304) {
                     val destino = c.getHeaderField("Location") ?: return null
