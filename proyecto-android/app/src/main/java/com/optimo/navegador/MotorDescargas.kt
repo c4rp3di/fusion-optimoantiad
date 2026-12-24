@@ -414,6 +414,13 @@ object MotorDescargas {
                 return
             }
             val validador = d.etag?.takeIf { !it.startsWith("W/") } ?: d.modificado
+            // Sin ETag fuerte ni Last-Modified no se sabe si el archivo es el mismo: desde cero.
+            if (desde > 0L && validador == null) {
+                parcial.delete()
+                desde = 0L
+                d.actual = 0L
+                d.total = -1L
+            }
             val c = red.abrir(d.url, if (desde > 0L) "bytes=$desde-" else null, if (desde > 0L) validador else null)
             d.conexion = c
             try {
