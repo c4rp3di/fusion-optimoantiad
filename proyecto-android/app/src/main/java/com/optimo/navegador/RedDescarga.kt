@@ -32,13 +32,15 @@ class RedDescarga(
     /** Abre [url] y devuelve la conexión ya con respuesta; las redirecciones se siguen aquí, una a una. */
     fun abrir(url: String, rango: String?, validador: String?): HttpURLConnection {
         var actual = url
+        var huboHttps = urlOrigen.startsWith("https://")
         for (salto in 0..8) {
             val u = URL(actual)
             val host = u.host.lowercase()
             val cifrada = u.protocol == "https"
+            if (cifrada) huboHttps = true
             if (!cifrada) {
                 if (u.protocol != "http") throw ErrorDescarga(RazonDescarga.NO_COMPATIBLE, "Este tipo de descarga no es compatible")
-                if (urlOrigen.startsWith("https://")) throw ErrorDescarga(RazonDescarga.SIN_CIFRAR, "La descarga pasó a una dirección sin cifrar")
+                if (huboHttps) throw ErrorDescarga(RazonDescarga.SIN_CIFRAR, "La descarga pasó a una dirección sin cifrar")
                 if (!httpPermitido(host) && !Omnibox.esLocal(host)) throw ErrorDescarga(RazonDescarga.SIN_CIFRAR, "Descarga sin cifrar bloqueada")
             }
             if (!RedSegura.permitido(host, hostOrigen)) throw ErrorDescarga(RazonDescarga.RED_LOCAL, "Dirección de la red local bloqueada")
