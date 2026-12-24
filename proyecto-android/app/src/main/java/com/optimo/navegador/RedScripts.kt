@@ -184,9 +184,13 @@ object RedScripts {
         var destino = url
         var metodo = metodoIni
         var cuerpo = cuerpoIni
+        var cabeceras = cab
+        var huboHttps = false
         try {
             for (salto in 0..5) {
                 val h = URL(destino).host.lowercase()
+                if (destino.startsWith("https://", true)) huboHttps = true
+                else if (huboHttps) return error(id, "la redirección pasa a una dirección sin cifrar")
                 if (dominios.none { coincide(h, it) }) return error(id, "redirección a «$h», que no está en @connect")
                 if (!RedSegura.permitido(RedSegura.hostDe(destino), hostPagina)) return error(id, "es una dirección de red local y la página no lo es")
                 val c = ClienteSeguro.abrir(destino, hostPagina)
@@ -197,7 +201,7 @@ object RedScripts {
                     c.requestMethod = metodo
                     c.setRequestProperty("User-Agent", ua ?: "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/120 Mobile Safari/537.36")
                     c.setRequestProperty("Accept", "*/*")
-                    for ((k, v) in cab) c.setRequestProperty(k, v)
+                    for ((k, v) in cabeceras) c.setRequestProperty(k, v)
                     if (cuerpo != null && metodo == "POST") {
                         val bytes = cuerpo.toByteArray(Charsets.UTF_8)
                         c.doOutput = true
@@ -207,7 +211,14 @@ object RedScripts {
                     val cod = c.responseCode
                     if (cod == 301 || cod == 302 || cod == 303 || cod == 307 || cod == 308) {
                         val sig = c.getHeaderField("Location") ?: return error(id, "redirección sin destino")
+                        val anterior = destino
                         destino = URL(URL(destino), sig).toString()
+                        if (!PoliticaRed.mismoOrigen(anterior, destino)) {
+                            // Las cabeceras propias del script pueden llevar claves: no pasan a otro origen.
+                            val inocuas = setOf("accept", "accept-language", "content-type")
+                            cabeceras = cabeceras.filterKeys { it.lowercase() in inocuas }
+                            if (cuerpo != null && (cod == 307 || cod == 308)) return error(id, "la redirección reenviaría los datos a otro origen")
+                        }
                         if (cod != 307 && cod != 308) {
                             if (metodo == "POST") metodo = "GET"
                             cuerpo = null
